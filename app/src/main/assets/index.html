@@ -2640,6 +2640,15 @@ html.m-fan:not(.m-handup) .hand-me.hs-on .hand-split, html.m-fan:not(.m-handup) 
 .is-mobile .hg { padding: 0 5px; gap: 3px; font-size: 10px; } .is-mobile .hg small { display: none; }
 @media (max-width: 1100px) { .hg small { display: none; } }
 
+/* v24.2: Typ-Reiter mittig UEBER der Karte (ragt nach oben heraus) + farbige Oberkante -> verdeckt weder Kosten (links) noch Might (rechts) */
+.handrow .cw .tytab { left: 50%; right: auto; top: 0; transform: translate(-50%, -78%); border-radius: 7px 7px 0 0; padding: 1px 6px 1px 5px; box-shadow: 0 -1px 4px rgba(0,0,0,.35); }
+.handrow .cw[data-ty]::before { content: ''; position: absolute; left: 6%; right: 6%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--tyc, #98a3b3); z-index: 6; pointer-events: none; }
+.is-mobile .handrow .cw .tytab { padding: 0 4px; transform: translate(-50%, -85%); }
+
+/* v24.4: aktuelle Kosten in der Hand (Rabatt gruen, Aufschlag rot) */
+.cost.cost-down { background: radial-gradient(circle at 35% 30%, #8dffb8, #149a52 70%) !important; border-color: #c9ffe0 !important; box-shadow: 0 0 8px #3dff9a; }
+.cost.cost-up { background: radial-gradient(circle at 35% 30%, #ffb0a0, #b0302a 70%) !important; border-color: #ffd5cc !important; }
+
 /* ===== mobile-fix.css ===== */
 /* mobile-fix.css - Handy/Tablet-Politur (gehoert dem Mobile-Agenten). Wird nach allen anderen CSS-Dateien angehängt; gilt nur mit html.is-mobile. */
 
@@ -9366,7 +9375,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       steps: [c => { const u = c.E.getCard(c.state, c.ev.cardId); if (u && u.exhausted && c.card && !c.card.exhausted && c.canPay({ any: 1 })) c.askMay({ key: 'rd', prompt: 'Irelia: exhaust and pay [A] to ready ' + c.E.cardName(u) + ' ready?' }); },
         c => { const u = c.E.getCard(c.state, c.ev.cardId); if (c.yes('rd') && u && c.card && !c.card.exhausted && c.pay({ any: 1 })) { c.card.exhausted = true; c.E.readyCard(c.state, u, c.controller); c.log('readies ' + c.E.cardName(u) + ' ready.'); } }] },
     { on: 'conquer', who: 'you', text: 'Conquer: pay [1] to ready Irelia?', condition: c => !!c.card && c.card.exhausted && c.canPay({ energy: 1 }),
-      steps: [c => { if (c.card && c.card.exhausted && c.canPay({ energy: 1 })) c.askMay({ key: 'rd', prompt: 'Irelia: pay [1] to ready her?' }); },
+      steps: [c => { if (c.card && c.card.exhausted && c.canPay({ energy: 1 })) c.askMay({ key: 'rd', prompt: 'Irelia is exhausted. Pay [1] to READY her again (so you can use her ability again this turn)?' }); },
         c => { if (c.yes('rd') && c.card && c.card.exhausted && c.pay({ energy: 1 })) { c.card.exhausted = false; c.log('readies Irelia.'); } }] }] });
   // Azir: Deine Sand Soldiers haben Weaponmaster. [1], T: Spiele einen Sand-Soldier-Token in deine Basis (nur, wenn du diesen Zug ein Equipment gespielt hast).
   define('sfd-197', { textDe: 'Deine Sand Soldiers haben Weaponmaster. [1], Erschöpfen: Spiele einen Sand-Soldier-Token in deine Basis (nur, wenn du diesen Zug ein Equipment gespielt hast).',
@@ -15421,6 +15430,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (dcs) { if (dcs.player === me) { const dd = JSON.parse(JSON.stringify(dcs)); delete dd.cont; v.decision = dd; } else v.decision = { player: dcs.player, kind: dcs.kind, waiting: true }; } else v.decision = null;
     v.legal = legalActions(state, me);
     // ---- v22 (additiv, nur Anzeige): playCosts[cardId][to] = {energy, power, any, base:{energy,power,any}, ok} - Kosten je Spielort inkl. Ortsrabatte (Hunters' Circle) und ob bezahlbar. Aendert keine Regeln.
+    // ---- v24.4 (additiv, nur Anzeige): handCosts[cardId] = aktuelle Energie-/Power-Kosten der Handkarten inkl. costMod/Auren (Find Your Center, Rabatte)
+    v.handCosts = {}; try { for (const card of state.players[me].hand) { const c0 = costOf(state, me, card, {}); v.handCosts[card.id] = { energy: c0.energy || 0, power: c0.power || 0 }; } } catch (e) { v.handCosts = {}; }
     v.playCosts = {};
     try { const pl0 = state.players[me]; if (state.active === me && state.phase === 'main' && !state.chain.length && !state.showdown) for (const card of pl0.hand.concat(pl0.championZone ? [pl0.championZone] : [])) {
       const d = defs[card.defId]; const deploy = d.type === 'gear' && !!d.keywords.Deploy; if (d.type !== 'unit' && !deploy) continue;
@@ -22398,7 +22409,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   W.mesh = function (fn, seed) { const b = new Builder(seed); fn(b); return new Mesh(b); };
 
   /* ================================================================ Zustand */
-  const Q = { high: { dprD: 1.5, dprM: 1, lights: 8, part: 1, oct: 4, fpsCap: 0, shadow: 1 }, low: { dprD: 1, dprM: 1, lights: 4, part: .45, oct: 2, fpsCap: 30, shadow: 1 } };
+  const Q = { high: { dprD: 1.5, dprM: 1.75, lights: 8, part: 1, oct: 4, fpsCap: 0, shadow: 1 }, low: { dprD: 1, dprM: 1.3, lights: 4, part: .45, oct: 2, fpsCap: 30, shadow: 1 } };
   const ST = { mode: 'voll', q: Q.high, qn: 'high', on: false, raf: 0, last: 0, t: 0, frames: 0, w: 0, h: 0, dpr: 1, dirty: true, lay: 0, layT: 0, auto: true, avg: 0, acc: 0, nacc: 0, slow: 0, skip: 0, draws: 0, tris: 0, pts: 0, ms: 0, mobile: false, noTable: 0, scale: 1, lean: 0 };
   W.state = ST; W._night = () => ENV.tod > 3.8 && ENV.tod < 5.8;
   const C = { pxb: 0, pyb: 0, ox: 0, oy: 0, px: 0, py: 0, d: 1300, s: .3746, c: .9272, W: 1, H: 1, shx: 0, shy: 0, vp: new Float32Array(16), ex: 0, ey: 0, ez: 0, tiltCss: 22, flat: false, bw: 0, bh: 0 };
@@ -22576,7 +22587,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   function initGL() {
     if (gl) return true; if (!GLok) return false;
     cv = document.createElement('canvas'); cv.className = 'w3d-canvas'; cv.setAttribute('aria-hidden', 'true'); cv.tabIndex = -1;
-    const aa = !(root.matchMedia && root.matchMedia('(pointer: coarse)').matches) && !/w3d=noaa/.test(String(location.hash)) && !(typeof navigator !== 'undefined' && navigator.webdriver && !/w3d=aa/.test(String(location.hash)));   // layered path + MSAA drew a pink X/ellipse artifact in headless SwiftShader: no MSAA under automation (or #w3d=noaa)
+    const aa = !/w3d=noaa/.test(String(location.hash)) && !(typeof navigator !== 'undefined' && navigator.webdriver && !/w3d=aa/.test(String(location.hash)));   // layered path + MSAA drew a pink X/ellipse artifact in headless SwiftShader: no MSAA under automation (or #w3d=noaa)
     // v22: EIN GL-Kontext auf einem losgeloesten Canvas (oc); nach jedem Durchgang kopiert drawImage das Bild SYNCHRON in die 2D-Canvases von Hintergrund (cv) und Vordergrund (fgCv)
     // => beide Schichten entstehen im selben rAF-Frame und koennen nicht auseinanderlaufen (kein transferToImageBitmap, keine zwei Kontexte).
     // "Stabiles Rendern" (Android-WebView "wv", #w3d=stable, localStorage rb.w3dstable=1): GL direkt auf cv, keine Vordergrundebene, kein Fade, kein Schuetteln/Parallax, DPR 1.
@@ -24201,7 +24212,7 @@ function cardEl(card, o) {
     const pipsEl = pips.length ? h('div', { class: 'pips', title: 'Power cost' }, pips.map(p => h('i', { class: 'pip', style: p && p.length > 1 ? { background: 'linear-gradient(135deg,' + domColor(p[0]) + ' 50%,' + domColor(p[1]) + ' 50%)' } : { background: p && p[0] ? domColor(p[0]) : '#c9ced8' } }))) : null;
     face = h('div', { class: 'face' },
       h('div', { class: 'stripe' }),
-      inf.energy != null ? h('div', { class: 'cost', title: 'Energy cost' }, inf.energy) : null,
+      inf.energy != null ? (() => { const hc = card && S.view && S.view.handCosts && S.view.handCosts[card.id]; const cur = hc ? hc.energy : inf.energy; return cur !== inf.energy ? h('div', { class: 'cost ' + (cur < inf.energy ? 'cost-down' : 'cost-up'), title: 'Energy cost: ' + cur + ' right now (printed ' + inf.energy + ')' }, cur) : h('div', { class: 'cost', title: 'Energy cost' }, inf.energy); })() : null,
       h('div', { class: 'chead' }, h('div', { class: 'cname' }, inf.name), ctypeEl),
       isFull ? ((pipsEl || mightEl || gearEl) ? h('div', { class: 'cstat' }, pipsEl, mightEl || gearEl) : null) : pipsEl,
       ctextEl(inf, card),
