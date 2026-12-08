@@ -3253,6 +3253,13 @@ html.is-mobile .brow.opp .base { margin-right: 0 !important; }
 html.is-mobile .brow.opp .rlane { align-items: center; }
 html.is-mobile .table > .ohand { right: auto; left: calc(var(--sal, 0px) + 22px); }
 
+/* Stability: the rune lane (rune cards + ready count + floating pool) has a FIXED width on desktop. It used to be content-sized, so every channel / exhaust / pool change
+   re-flowed the flex row: the base plate (flex:1) shrank or grew by 15-55px and every unit inside slid sideways in one frame while the cards themselves were FLIP-animating. */
+html:not(.is-mobile) .rlane { box-sizing: border-box; width: calc(6 * (var(--rlw) + 3px) + 14px); min-width: calc(6 * (var(--rlw) + 3px) + 14px); max-width: calc(6 * (var(--rlw) + 3px) + 14px); }
+html:not(.is-mobile) .rlane .rl-info { max-width: 100%; }
+html:not(.is-mobile) .rlane .rcnt, html:not(.is-mobile) .rlane .pool { font-variant-numeric: tabular-nums; }
+html:not(.is-mobile) .piles { min-width: min-content; }
+
 /* ===== zz-gear.css ===== */
 /* v22: gear on units + granted keywords + Might base->current (board units, all views) */
 .eqlink { position: absolute; left: 50%; bottom: -.15em; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 2px; padding: 0 5px; height: 15px; border-radius: 8px; background: rgba(12, 54, 74, .92); border: 1px solid #7fd6ff; color: #cdf1ff; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
@@ -12500,6 +12507,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Zahlungsplan; null wenn nicht bezahlbar. Reihenfolge: Pool, Runen (Energie), Quellen / Runen (Power).
   // Quellen, die sich verbrauchen (Gold: "Kill this"), kommen erst DANACH dran, wenn die Runen nicht reichen (sonst nur durch ausdrueckliches Aktivieren: die Power liegt dann im Pool).
   // isSpell: true = Zauber, 'gear' = Gear spielen/Gear-Faehigkeit (zweckgebundenes Mana), false = sonst.
+  const goldPayOn = (state, p) => !(state.goldOff && state.goldOff[p]);
+  function setGoldPay(state, p, v) { state.goldOff = state.goldOff || [false, false]; state.goldOff[p] = !v; return false; }
   function planPay(state, p, cost, isSpell) {
     const pl = state.players[p], srcs = manaSources(state, p, isSpell), used = [], spell = isSpell === true, gearOk = isSpell === 'gear';
     const free = srcs.filter(s => !s.kill), costly = srcs.filter(s => s.kill);
@@ -12522,14 +12531,15 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     let needDom = pw; needDom -= take(needDom, domAllowed);
     const addSrc = s => { used.push(s); plan.srcP.push(s); pu[s.dom] = (pu[s.dom] || 0) + (s.mana.power || 0); };
     const okDom = s => s.dom === 'any' || s.dom === 'gear' || doms.indexOf(s.dom) >= 0;
-    for (const s of free) { if (needDom <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power || !okDom(s)) continue; addSrc(s); needDom -= take(needDom, domAllowed); }
+    const goldFirst = goldPayOn(state, p) ? costly.filter(s => s.card.defId === 'gold' && !s.mana.energy) : [];   // Setting "Auto-use Gold for Power" (Standard an): bereites Gold vor dem Recyceln von Runen
+    for (const s of free.concat(goldFirst)) { if (needDom <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power || !okDom(s)) continue; addSrc(s); needDom -= take(needDom, domAllowed); }
     // verbleibende Menge der Quellen-Power wird dem Pool gutgeschrieben (siehe pay); sie zaehlt hier schon als genommen
     const runesDomAvail = pl.runes.filter(r => doms.indexOf(runeDomain(r)) >= 0).length;
     plan.runesDom = Math.min(Math.max(0, needDom), runesDomAvail); needDom -= plan.runesDom;
     for (const s of costly) { if (needDom <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power || !okDom(s)) continue; addSrc(s); needDom -= take(needDom, domAllowed); }
     if (needDom > 0) return null;
     let needAny = any; needAny -= take(needAny, allAllowed);
-    for (const s of free) { if (needAny <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power) continue; addSrc(s); needAny -= take(needAny, allAllowed); }
+    for (const s of free.concat(goldFirst)) { if (needAny <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power) continue; addSrc(s); needAny -= take(needAny, allAllowed); }
     plan.runesAny = Math.min(Math.max(0, needAny), pl.runes.length - plan.runesDom); needAny -= plan.runesAny;
     for (const s of costly) { if (needAny <= 0) break; if (used.indexOf(s) >= 0 || !s.mana.power) continue; addSrc(s); needAny -= take(needAny, allAllowed); }
     if (needAny > 0) return null;
@@ -12666,7 +12676,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     let txt = plan.energy + ' Energy'; if (plan.xp) txt += ', ' + plan.xp + ' XP';
     if (recycle.length) txt += ', ' + recycle.length + ' Power (' + names.join('/') + ' recycled)';
     const pp = Object.keys(plan.poolP).reduce((a, k) => a + plan.poolP[k], 0); if (pp) txt += ', ' + pp + ' Power from the pool';
-    if (luxUsed.length) txt += ', ' + luxUsed.join(', ') + ' activated';
+    const goldN = luxUsed.filter(n => n === 'Gold').length, otherU = luxUsed.filter(n => n !== 'Gold');
+    if (goldN) txt += ', pays [A]' + (goldN > 1 ? 'x' + goldN : '') + ' with Gold (killed)';
+    if (otherU.length) txt += ', ' + otherU.join(', ') + ' activated';
     return txt;
   }
   // srcCard: die Karte, die die Zielwahl bezahlt (Zauber/Faehigkeit): def.ignoreDeflect (Decree of Insight) oder def.ignoreDeflect(state, src, target, p) einer Quelle (Heisho: Ziele an seinem Ort) hebt Deflect auf
@@ -15222,9 +15234,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function doUndo(state, p) {
     if (!canUndo(state, p)) return fail('Undo is not possible.');
     const un = state.undo, snap = un.snaps.pop();
-    const old = JSON.parse(snap.j), log = state.log.filter(e => e.n <= snap.ln), evs = state.events || [], evSeq = state.evSeq || 0;
+    const old = JSON.parse(snap.j), log = state.log.filter(e => e.n <= snap.ln), evs = state.events || [], evSeq = state.evSeq || 0; const goldOff = state.goldOff;
     for (const k of Object.keys(state)) delete state[k];
-    Object.assign(state, old); state.log = log; state.events = evs; state.evSeq = evSeq; EV(state, { type: 'undo', player: p });
+    Object.assign(state, old); if (goldOff) state.goldOff = goldOff; else delete state.goldOff; state.log = log; state.events = evs; state.evSeq = evSeq; EV(state, { type: 'undo', player: p });
     if (un.snaps.length) state.undo = un; else (state.undoWhy = state.undoWhy || {})[p] = 'none';
     L(state, p, pn(state, p) + ' undoes the last action.');
     return { ok: true };
@@ -15234,7 +15246,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function createGame(opts) {
     const seed = opts.seed == null ? 1 : opts.seed;
     const state = { version: 1, seed, rng: seed | 0, turn: 1, active: 0, firstPlayer: 0, phase: 'mulligan', winner: null, players: [], battlefields: [], chain: [],
-      showdown: null, priority: null, passes: 0, decision: null, log: [], nextId: 1, tasks: [], pendingTriggers: [], pendingSel: null, delayed: [], mulligan: { next: 0 }, endStage: 0, beginStage: 0, turnFlags: {}, extraTurns: [], events: [], evSeq: 0, confirm: [!!(opts.confirmAlways && opts.confirmAlways[0]), !!(opts.confirmAlways && opts.confirmAlways[1])], setup: null, dice: null, manualPay: [!!(opts.manualPay && opts.manualPay[0]), !!(opts.manualPay && opts.manualPay[1])] };
+      showdown: null, priority: null, passes: 0, decision: null, log: [], nextId: 1, tasks: [], pendingTriggers: [], pendingSel: null, delayed: [], mulligan: { next: 0 }, endStage: 0, beginStage: 0, turnFlags: {}, extraTurns: [], events: [], evSeq: 0, confirm: [!!(opts.confirmAlways && opts.confirmAlways[0]), !!(opts.confirmAlways && opts.confirmAlways[1])], setup: null, dice: null, goldOff: [!!(opts.goldPay && opts.goldPay[0] === false), !!(opts.goldPay && opts.goldPay[1] === false)], manualPay: [!!(opts.manualPay && opts.manualPay[0]), !!(opts.manualPay && opts.manualPay[1])] };
     // Spielstart: Standard = offizielle Reihenfolge (Wuerfeln, Startspieler-Entscheidung, Battlefield-Wahl, Mulligan). quickStart (oder feste firstPlayer): zufaellig wie frueher.
     const quick = !!opts.quickStart || opts.firstPlayer === 0 || opts.firstPlayer === 1;
     state.firstPlayer = opts.firstPlayer === 0 || opts.firstPlayer === 1 ? opts.firstPlayer : (quick ? randInt(state, 2) : 0);
@@ -15395,7 +15407,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       v.opponentInfo = { player: 1 - me, name: op.name, deckName: op.deckName || null, deckId: op.deckId || null,
         legend: ld ? { defId: op.legend.defId, name: ld.name } : null, champion: ch ? { defId: op.championZone.defId, name: ch.name } : null,
         domains: ld ? ld.domains.slice() : [] }; }
-    v.confirm = (state.confirm || [false, false]).slice(); v.manualPay = (state.manualPay || [false, false]).slice();
+    v.confirm = (state.confirm || [false, false]).slice(); v.manualPay = (state.manualPay || [false, false]).slice(); v.goldPay = [goldPayOn(state, 0), goldPayOn(state, 1)];
     v.events = (state.events || []).filter(e => e.private === undefined || e.private === me || e.pub).map(e => { if (e.private === undefined) return e; const o = e.private === me ? Object.assign({}, e) : Object.assign({ n: e.n, turn: e.turn }, e.pub); delete o.private; delete o.pub; return o; }).map(e => JSON.parse(JSON.stringify(e)));
     v.eventSeq = state.evSeq || 0;
     v.reorderable = reorderInfo(state, me);
@@ -15505,7 +15517,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   }
 
   const Engine = {
-    createGame, applyAction, canUndo, legalActions, viewFor, clone, setConfirmAlways: setConfirm, setManualPay, explainCard, getMight: (s, c) => getMight(s, c), hasKeyword: (s, c, k) => kwValue(s, c, k), cardInfo,
+    createGame, applyAction, canUndo, legalActions, viewFor, clone, setConfirmAlways: setConfirm, setManualPay, setGoldPay, explainCard, getMight: (s, c) => getMight(s, c), hasKeyword: (s, c, k) => kwValue(s, c, k), cardInfo,
     canAfford: (s, p, cost) => canAffordPublic(s, p, cost), checkInvariants, WIN, winScore,
     // Interna fuer Tests/Werkzeuge
     _: { run, cleanup, newCard, getCard, unitsOnBoard, draw, fire, L, costOf, canPay, planPay, pay, playOptions, validAssign, hasAssignChoice, suggestAssign, E, rand, shuffle, kwList, getBf, conquer, startShowdown, killUnit, abilityTimingOk, spellDiscount,
@@ -17482,7 +17494,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     const confirm = mode === 'guest' ? [false, dflt] : mode === 'host' ? [dflt, true] : mode === 'hotseat' ? [dflt, dflt] : [dflt, false];
     const myIdx = mode === 'guest' ? 1 : 0;
     // manualPay (Standard aus): beim Bezahlen waehlt der Spieler selbst Runen/Quellen (Entscheidung kind 'pay'); KI und Auto-Pay unveraendert
-    const manual = [false, false]; manual[myIdx] = !!opts.manualPay; if (mode === 'hotseat') manual[1] = !!opts.manualPay;
+    const goldPay = [opts.goldPay !== false, opts.goldPay !== false]; const manual = [false, false]; manual[myIdx] = !!opts.manualPay; if (mode === 'hotseat') manual[1] = !!opts.manualPay;
     let state = null, destroyed = false, busy = false, aiTimer = null, aiFails = 0, lastDecider = null, firstGame = true;
     const queue = [], timers = []; let actionWatch = null;
     const emit = (fn, a, b) => { if (destroyed) return; try { if (typeof s[fn] === 'function') s[fn](a, b); } catch (e) { log(e); } };
@@ -17497,7 +17509,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       const o = { players: [deckSpec(names[0], decks[0]), deckSpec(names[1], decks[1])], seed: firstGame && opts.seed != null ? opts.seed : randomSeed() };
       if (firstGame && (opts.firstPlayer === 0 || opts.firstPlayer === 1)) o.firstPlayer = opts.firstPlayer;
       if (opts.quickStart) o.quickStart = true;   // Schnellstart: zufaellige Battlefields und zufaelliger Startspieler (Standard: Wuerfeln, Entscheidung, Battlefield-Wahl)
-      o.confirmAlways = confirm.slice(); o.manualPay = manual.slice();
+      o.confirmAlways = confirm.slice(); o.manualPay = manual.slice(); o.goldPay = goldPay.slice();
       firstGame = false;
       state = E().createGame(o);
       lastDecider = null; s.handover = false; s.handoverTo = null; s.me = 0;
@@ -17589,6 +17601,11 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       if (mode === 'guest') { peerSend({ t: 'settings', confirmAlways: v }); return; }
       if (state && s.status === 'playing') { try { E().setConfirmAlways(state, myIdx, v); } catch (e) { log(e); } afterChange(); }
     };
+    s.setGoldPay = function (v) {
+      if (destroyed) return; v = !!v; goldPay[myIdx] = v; if (mode === 'hotseat') goldPay[1] = v;
+      if (mode === 'guest') { peerSend({ t: 'settings', goldPay: v }); return; }
+      if (state && s.status === 'playing') { try { E().setGoldPay(state, myIdx, v); if (mode === 'hotseat') E().setGoldPay(state, 1, v); } catch (e) { log(e); } afterChange(); }
+    };
     Object.defineProperty(s, 'manualPay', { get() { return manual[myIdx]; }, enumerable: true });
     s.setManualPay = function (v) {
       if (destroyed) return; v = !!v; manual[myIdx] = v; if (mode === 'hotseat') manual[1] = v;
@@ -17677,13 +17694,13 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
           let deck;
           try { deck = needDeck(m.deck !== undefined ? m.deck : m.deckId); }
           catch (e) { const txt = ("The guest's deck is invalid" + (e && e.message ? ': ' + e.message : '.')).slice(0, 300); peerSend({ t: 'error', text: txt }); emit('onError', txt); return; }
-          names[1] = cleanName(m.name, 'Gast'); decks[1] = deck; guestJoined = true; if (typeof m.confirmAlways === 'boolean') confirm[1] = m.confirmAlways; if (typeof m.manualPay === 'boolean') manual[1] = m.manualPay;
+          names[1] = cleanName(m.name, 'Gast'); decks[1] = deck; guestJoined = true; if (typeof m.confirmAlways === 'boolean') confirm[1] = m.confirmAlways; if (typeof m.manualPay === 'boolean') manual[1] = m.manualPay; if (typeof m.goldPay === 'boolean') goldPay[1] = m.goldPay;
           hostWants = guestWants = false; startGame(); break;
         }
         case 'action': if (isObj(m.action) && typeof m.action.type === 'string') { queue.push({ who: 'guest', action: m.action }); drain(); } else guestSend({ t: 'error', text: 'Invalid action.' }); break;
         case 'chat': onChatMsg(Object.assign({}, m, { from: names[1] })); break;
         case 'resync': if (state) { s.stats.resyncs++; sendGuestView(); } break;
-        case 'settings': if (typeof m.manualPay === 'boolean') { manual[1] = m.manualPay; if (state && s.status === 'playing') { try { E().setManualPay(state, 1, m.manualPay); } catch (e) { log(e); } afterChange(); } }
+        case 'settings': if (typeof m.goldPay === 'boolean') { goldPay[1] = m.goldPay; if (state && s.status === 'playing') { try { E().setGoldPay(state, 1, m.goldPay); } catch (e) { log(e); } afterChange(); } } if (typeof m.manualPay === 'boolean') { manual[1] = m.manualPay; if (state && s.status === 'playing') { try { E().setManualPay(state, 1, m.manualPay); } catch (e) { log(e); } afterChange(); } }
           if (typeof m.confirmAlways === 'boolean') { confirm[1] = m.confirmAlways; if (state && s.status === 'playing') { try { E().setConfirmAlways(state, 1, m.confirmAlways); } catch (e) { log(e); } afterChange(); } } break;
         case 'rematch': if (s.status === 'gameover') { guestWants = true; if (hostWants) { hostWants = guestWants = false; startGame(); } } break;
         case 'bye': peerClosed('bye'); try { peer.close(); } catch (e) { /* ignore */ } break;
@@ -17741,7 +17758,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       peer = p;
       p.onOpen = () => {
         if (destroyed || p !== peer) return;
-        if (mode === 'guest') peerSend(Object.assign({ t: 'hello', name: names[1], resume: hadGame || !!s.view, confirmAlways: confirm[1], manualPay: manual[1] }, typeof decks[1] === 'string' ? { deckId: decks[1] } : { deck: decks[1] }));
+        if (mode === 'guest') peerSend(Object.assign({ t: 'hello', name: names[1], resume: hadGame || !!s.view, confirmAlways: confirm[1], manualPay: manual[1], goldPay: goldPay[1] }, typeof decks[1] === 'string' ? { deckId: decks[1] } : { deck: decks[1] }));
       };
       p.onMessage = m => {
         if (destroyed || p !== peer || !isObj(m) || typeof m.t !== 'string') return;
@@ -17802,7 +17819,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       if (opts._saved) {
         const sv = opts._saved; state = sv.state; firstGame = false;
         names[0] = cleanName(opts.myName, sv.names[0]); names[1] = sv.names[1]; decks[0] = sv.decks[0]; decks[1] = sv.decks[1];
-        state.players[0].name = names[0]; s._overSent = state.phase === 'gameover'; state.confirm = confirm.slice(); state.manualPay = manual.slice();
+        state.players[0].name = names[0]; s._overSent = state.phase === 'gameover'; state.confirm = confirm.slice(); state.manualPay = manual.slice(); state.goldOff = goldPay.map(x => !x);
       } else { names[0] = cleanName(opts.myName, 'Host'); decks[0] = needDeck(opts.myDeck); names[1] = 'Gast'; }
       setupPeer();
     } else if (mode === 'guest') {
@@ -22149,7 +22166,7 @@ RB.Images = { byDef, orient, get(defId) { return (this.byDef || byDef)[defId] ||
   function Builder(seed) {
     this.sol = []; this.tra = []; this.fsol = []; this.ftra = []; this.cur = this.sol; this.r = rng(seed || 1); this.T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]; this.st = [];
     this.c = [.7, .7, .7, 1]; this.jit = .05; this.sw = 0; this.sy0 = 0; this.sh = 1; this.kind = 0; this.em = 0; this.ctr = [0, 0, 0]; this.fo = 0;
-    this.pa = []; this.lights = []; this.mn = [1e9, 1e9, 1e9]; this.mx = [-1e9, -1e9, -1e9];
+    this.pa = []; this.groups = []; this.lights = []; this.mn = [1e9, 1e9, 1e9]; this.mx = [-1e9, -1e9, -1e9];
   }
   const BP = Builder.prototype;
   BP.push = function () { this.st.push(this.T.slice()); return this; };
@@ -22164,7 +22181,12 @@ RB.Images = { byDef, orient, get(defId) { return (this.byDef || byDef)[defId] ||
   BP.color = function (r, g, b, a) { if (r.length) { this.c = [r[0], r[1], r[2], r[3] == null ? 1 : r[3]]; } else this.c = [r, g, b, a == null ? 1 : a]; return this; };
   BP.sink = function (n) { this.cur = n === 'trans' ? this.tra : n === 'fg' ? this.fsol : n === 'ftrans' ? this.ftra : this.sol; return this; };
   // Vordergrund-Schicht: alles, was fn() zeichnet (feste Flaechen), landet im FG-Mesh (oberhalb der DOM-Karten); on=false => normal (Hintergrund)
-  BP.fgRun = function (on, fn) { const c = this.cur; if (on) this.cur = this.fsol; try { fn(); } finally { this.cur = c; } return this; };
+  // Jeder aeusserste fgRun(true) = eine "Prop-Gruppe": Vertexbereiche in fsol/ftra + lokale Bounding-Box. Zur Laufzeit (propsStep) wird die Gruppe je Layout skaliert/verschoben, damit sie keine Karten ueberdeckt.
+  BP.fgRun = function (on, fn) { const c = this.cur;
+    if (on && !this._g) { const g = { s0: this.fsol.length, t0: this.ftra.length, p0: this.pa.length, l0: this.lights.length }; this._g = g; this.cur = this.fsol; try { fn(); } finally { this.cur = c; this._g = null; }
+      g.s1 = this.fsol.length; g.t1 = this.ftra.length; g.p1 = this.pa.length; g.l1 = this.lights.length; if (g.s1 > g.s0) { const a = this.fsol; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let i = g.s0; i < g.s1; i += 13) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+        g.bb = [x0, y0, z0, x1, y1, z1]; g.bx = (x0 + x1) / 2; g.bz = (z0 + z1) / 2; g.by = y0; this.groups.push(g); } return this; }
+    if (on) this.cur = this.fsol; try { fn(); } finally { this.cur = c; } return this; };
   BP.setSway = function (amt, y0, h) { this.sw = amt || 0; this.sy0 = y0 || 0; this.sh = h || 1; return this; };
   BP.center = function (x, y, z) { this.ctr = this.tp(x, y, z); return this; };
   // Dreieck in lokalen Koordinaten; flache Normale, nach aussen (weg von ctr) bzw. nach oben (fo=1) ausgerichtet
@@ -22384,6 +22406,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   function Mesh(b) {
     this.fd = new Float32Array(b.fsol || []); this.ftd = new Float32Array(b.ftra || []); this.sd = new Float32Array(b.sol); this.td = new Float32Array(b.tra); this.pd = new Float32Array(b.pa); this.lights = b.lights; this.mn = b.mn; this.mx = b.mx;
     this.fn = this.fd.length / 13; this.ftn = this.ftd.length / 13; this.sn = this.sd.length / 13; this.tn = this.td.length / 13; this.pn = this.pd.length / 14; this.vis = true; this.dead = false; this.up(); MESHES.add(this);
+    this.groups = (b.groups || []).map(g => Object.assign(g, { s: 1, tg: 1, dx: 0, tdx: 0, dz: 0, tdz: 0, ang: 0, vel: 0, ok: false, dirty: false })); if (this.groups.length) { this.fd0 = this.fd.slice(); this.ftd0 = this.ftd.slice(); this.pd0 = this.pd.slice(); this.lights0 = this.lights.map(a => a.slice()); }
   }
   Mesh.prototype.up = function () {
     if (!gl) return; const mkv = (data, n) => { if (!n) return null; const vao = gl.createVertexArray(), vb = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -22663,13 +22686,76 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     for (let i = 0; i < els.length; i++) { const el = els[i]; let r, cz = -99;
       if (stand && el.classList.contains('cw') && !el.classList.contains('bfc') && !el.classList.contains('rune') && !el.classList.contains('back') && el.firstElementChild && tbd) { r = el.firstElementChild.getBoundingClientRect(); const o = offs(el, tbd); if (o) cz = (o[1] + o[3] - C.bh) / K; } else r = el.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) continue; let e = CRS.get(el); if (!e) { e = { x0: 0, y0: 0, x1: 0, y1: 0, tx0: 0, ty0: 0, tx1: 0, ty1: 0, w: 0, seen: true, cz: -99, fresh: true }; CRS.set(el, e); }
-      const m = cz > -50 ? 1 : 8; e.seen = true; e.cz = cz; e.tx0 = r.left - m; e.ty0 = r.top - m; e.tx1 = r.right + m; e.ty1 = r.bottom + m; if (e.fresh) { e.fresh = false; e.x0 = e.tx0; e.y0 = e.ty0; e.x1 = e.tx1; e.y1 = e.ty1; } }
+      const m = cz > -50 ? 1 : 8; e.seen = true; e.cz = cz; e.tx0 = r.left - m; e.ty0 = r.top - m; e.tx1 = r.right + m; e.ty1 = r.bottom + m; if (e.fresh) { if (ST.playT && ST.t - ST.playT < 1.6 && el.classList.contains('cw')) propsKick((r.left + r.right) / 2, (r.top + r.bottom) / 2); e.fresh = false; e.x0 = e.tx0; e.y0 = e.ty0; e.x1 = e.tx1; e.y1 = e.ty1; } }    keepoutRefresh(els);
   }
   function cardsStep(dt) {
     const k = clamp(dt * (ST.rm ? 40 : 9), 0, 1), kp = clamp(dt * 14, 0, 1); let n = 0;
     CRS.forEach((e, el) => { e.w += ((e.seen ? 1 : 0) - e.w) * k; e.x0 += (e.tx0 - e.x0) * kp; e.y0 += (e.ty0 - e.y0) * kp; e.x1 += (e.tx1 - e.x1) * kp; e.y1 += (e.ty1 - e.y1) * kp; if (!e.seen && e.w < .02) { CRS.delete(el); return; } if (n < 40) { CR[n * 4] = e.x0; CR[n * 4 + 1] = e.y0; CR[n * 4 + 2] = e.x1; CR[n * 4 + 3] = e.y1; CW[n] = e.w; CZ[n] = e.cz; n++; } });
     NCR = n;
   }
+
+  /* --- Keep-out fuer hohe Props (FG): Karten, Labels, Basen und die Einheiten-Zonen (auch leer, damit nichts "aufpoppt") als Bildschirmrechtecke.
+     Jede Prop-Gruppe (Baum, Saeule, Kristall, Turm ...) wird je Layout auf das groesste Mass skaliert / seitlich verschoben, bei dem ihre projizierte Bounding-Box kein Rechteck beruehrt; sonst schrumpft sie weich auf 0. */
+  const KO = []; let koSig = '', koDirty = true, koKick = null, koInit = 0;
+  const KO_M = 6;   // Rand um Karten (px)
+  function keepoutRefresh(els) {
+    KO.length = 0; const tb = document.querySelector('.table'); if (!tb) return; const push = (l, t, r, b, m) => { m = m == null ? KO_M : m; if (r - l > 2 && b - t > 2) KO.push([l - m, t - m, r + m, b + m]); };
+    for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (r.width >= 8 && r.height >= 8) push(r.left, r.top, r.right, r.bottom); }
+    tb.querySelectorAll('.bf').forEach(bf => { const R = bf.getBoundingClientRect(); if (R.width < 20) return; const mid = bf.querySelector('.bf-mid'), mr = mid && mid.getBoundingClientRect(); if (mr && mr.height > 2) push(mr.left, mr.top, mr.right, mr.bottom);
+      const nomH = R.height * .43, cwN = nomH * .74;
+      ['opp', 'me'].forEach(sd => { const se = bf.querySelector('.bf-side.' + sd); if (!se) return; const sr = se.getBoundingClientRect(), cs = getComputedStyle(se), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+        const un = se.querySelector('.units'), ur = un && un.getBoundingClientRect(), c0 = sr.left + pl, c1 = sr.right - pr, cx = (c0 + c1) / 2, hw = M.max(ur ? ur.width / 2 : 0, M.min((c1 - c0) / 2, 1.6 * cwN)), zh = M.max(sr.height, nomH);
+        if (sd === 'opp') push(cx - hw, R.top, cx + hw, M.min(R.top + zh, mr ? mr.top : R.top + zh), 10); else push(cx - hw, M.max(R.bottom - zh, mr ? mr.bottom : R.bottom - zh), cx + hw, R.bottom, 10); }); });
+    tb.querySelectorAll('.brow').forEach(el => { const cws = el.querySelectorAll('.units .cw, .cw.board'); if (!cws.length) return; let l = 1e9, r = -1e9, t = 1e9, b = -1e9, cwid = 0; cws.forEach(c => { const q = c.getBoundingClientRect(); if (q.width < 8) return; l = M.min(l, q.left); r = M.max(r, q.right); t = M.min(t, q.top); b = M.max(b, q.bottom); cwid = M.max(cwid, q.width); });
+      if (r > l) push(l, t, r + cwid * 1.1, b, 4); });   // belegter Basis-Bereich + Platz fuer die naechste Karte
+    const sg = KO.map(r => (r[0] | 0) + ',' + (r[1] | 0) + ',' + (r[2] | 0) + ',' + (r[3] | 0)).join(';'); if (sg !== koSig) { koSig = sg; koDirty = true; }
+    if (ST.camMoving) koDirty = true;
+  }
+  const _pp = { x: 0, y: 0 }, _bb = [0, 0, 0, 0];
+  // projizierte Bildschirm-Box einer Gruppe (Skalierung s um den Fusspunkt, Versatz dx/dz) in _bb
+  function groupBox(g, pos, scl, s, dx, dz, ang) {
+    const b = g.bb, bx = g.bx, bz = g.bz, by = g.by; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < 8; i++) { const lx = bx + s * ((i & 1 ? b[3] : b[0]) - bx) + dx + (i & 4 ? ang * s * (b[4] - by) : 0), ly = by + s * ((i & 4 ? b[4] : b[1]) - by), lz = bz + s * ((i & 2 ? b[5] : b[2]) - bz) + dz;
+      const wy = ly * scl[1], wx = pos[0] + lx * scl[0], wz = pos[2] + lz * scl[2] - wy * ST.lean; W.project(wx, wy, wz, _pp); if (_pp.x < x0) x0 = _pp.x; if (_pp.x > x1) x1 = _pp.x; if (_pp.y < y0) y0 = _pp.y; if (_pp.y > y1) y1 = _pp.y; }
+    _bb[0] = x0; _bb[1] = y0; _bb[2] = x1; _bb[3] = y1; return _bb;
+  }
+  function hitsKO(b, pad) { for (let i = 0; i < KO.length; i++) { const r = KO[i]; if (b[0] < r[2] + pad && b[2] > r[0] - pad && b[1] < r[3] + pad && b[3] > r[1] - pad) return true; } return false; }
+  const FITC = (() => { const a = [], S = [1, .86, .72, .58, .44, .32], X = [0, .3, -.3, .6, -.6, .9, -.9, 1.25, -1.25, 1.7, -1.7], Z = [0, -.3, .3]; S.forEach(s => X.forEach(x => Z.forEach(z => a.push({ s: s, dx: x, dz: z, c: (1 - s) * 3 + M.abs(x) * .9 + M.abs(z) * 1.2 })))); return a.sort((p, q) => p.c - q.c); })();
+  function fitGroup(g, pos, scl, lane) {
+    const pad = 3, hold = g.cs; let best = null;
+    for (let i = 0; i < FITC.length; i++) { const c = FITC[i]; if (best && c.c > best.c) break; if (lane && (M.abs(g.bx + c.dx) > 2.05 || M.abs(g.bz + c.dz) > 1.02)) continue; if (!hitsKO(groupBox(g, pos, scl, c.s, c.dx, c.dz, .12), pad)) { best = c; break; } }
+    if (hold && best && hold.c > best.c - .35 && !hitsKO(groupBox(g, pos, scl, hold.s, hold.dx, hold.dz, .12), pad)) best = hold;   // Hysterese: gueltige Wahl behalten
+    g.cs = best; if (best) { g.tg = best.s; g.tdx = best.dx; g.tdz = best.dz; } else { g.tg = 0; g.tdx = g.tdx; g.tdz = g.tdz; }
+  }
+  function groupApply(m, g) {
+    const s = M.max(g.s, .0005), o = m.fd0, a = m.fd, ot = m.ftd0, at = m.ftd, bx = g.bx, bz = g.bz, by = g.by, dx = g.dx, dz = g.dz, an = g.ang;
+    for (let i = g.s0; i < g.s1; i += 13) { const ry = o[i + 1] - by; a[i] = bx + s * (o[i] - bx) + dx + an * s * ry; a[i + 1] = by + s * ry; a[i + 2] = bz + s * (o[i + 2] - bz) + dz; a[i + 10] = o[i + 10] * s; }
+    for (let i = g.t0; i < g.t1; i += 13) { const ry = ot[i + 1] - by; at[i] = bx + s * (ot[i] - bx) + dx + an * s * ry; at[i + 1] = by + s * ry; at[i + 2] = bz + s * (ot[i + 2] - bz) + dz; at[i + 10] = ot[i + 10] * s; }
+    const hs = clamp((g.s - .1) / .4, 0, 1), pd = m.pd, p0 = m.pd0;   // Partikel/Glows/Lichter der Gruppe folgen Skalierung + Versatz und verschwinden mit ihr
+    for (let i = g.p0; i < g.p1; i += 14) { const ry = p0[i + 1] - by; pd[i] = bx + s * (p0[i] - bx) + dx + an * s * ry; pd[i + 1] = by + s * ry; pd[i + 2] = bz + s * (p0[i + 2] - bz) + dz; pd[i + 3] = p0[i + 3] * s; pd[i + 4] = p0[i + 4] * s; pd[i + 5] = p0[i + 5] * s; pd[i + 11] = p0[i + 11] * hs; pd[i + 12] = p0[i + 12] * s; }
+    for (let i = g.l0; i < g.l1; i++) { const a = m.lights[i], o = m.lights0[i], ry = o[1] - by; a[0] = bx + s * (o[0] - bx) + dx + an * s * ry; a[1] = by + s * ry; a[2] = bz + s * (o[2] - bz) + dz; a[6] = o[6] * hs; a[7] = o[7] * (.4 + .6 * s); }
+    if (g.p1 > g.p0) m.pUp = true; m.gUp = true;
+  }
+  function propsStep(dt, force) {
+    const mm = [], pp = []; if (TABLE && TABLE.groups.length) { mm.push(TABLE); pp.push([_zero, _one]); } for (let i = 0; i < LL.length; i++) { const L = LL[i]; if (L.ready && L.mesh && L.mesh.groups.length) { mm.push(L.mesh); pp.push([L.pos, L.scl]); } }
+    const k = ST.rm ? 1 : clamp(dt * 6, 0, 1), now = ST.t;
+    for (let q = 0; q < mm.length; q++) { const m = mm[q], pos = pp[q][0], scl = pp[q][1]; m.gUp = false;
+      for (let i = 0; i < m.groups.length; i++) { const g = m.groups[i];
+        if ((koDirty || !g.ok) && KO.length) { const first = !g.ok; fitGroup(g, pos, scl, m !== TABLE); if (first) { g.s = g.tg; g.dx = g.tdx; g.dz = g.tdz; g.ok = true; g.dirty = true; } }
+        const ds = g.tg - g.s, ddx = g.tdx - g.dx, ddz = g.tdz - g.dz;
+        if (M.abs(ds) > .002 || M.abs(ddx) > .002 || M.abs(ddz) > .002) { g.s += ds * k; g.dx += ddx * k; g.dz += ddz * k; g.dirty = true; } else if (ds || ddx || ddz) { g.s = g.tg; g.dx = g.tdx; g.dz = g.tdz; g.dirty = true; }
+        if (g.vel || g.ang) { for (let n = M.ceil(dt / .02), h = dt / n; n > 0; n--) { g.vel += (-70 * g.ang - 5.5 * g.vel) * h; g.ang += g.vel * h; } g.ang = clamp(g.ang, -.35, .35); if (M.abs(g.ang) < .0008 && M.abs(g.vel) < .004) g.ang = g.vel = 0; g.dirty = true; }
+        if (g.dirty) { groupApply(m, g); g.dirty = false; } }
+      if (m.gUp && gl) { if (m.f) { gl.bindBuffer(gl.ARRAY_BUFFER, m.f.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.fd); } if (m.ft) { gl.bindBuffer(gl.ARRAY_BUFFER, m.ft.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.ftd); } if (m.pUp && m.p) { gl.bindBuffer(gl.ARRAY_BUFFER, m.p.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.pd); m.pUp = false; } gl.bindBuffer(gl.ARRAY_BUFFER, null); } }
+    koDirty = false; void now;
+  }
+  // Prop wippt leicht von einer frisch gespielten Karte weg (sx/sy = Bildschirmmitte der Karte)
+  function propsKick(sx, sy) {
+    const lst = []; if (TABLE) lst.push([TABLE, _zero, _one]); for (let i = 0; i < LL.length; i++) { const L = LL[i]; if (L.ready && L.mesh) lst.push([L.mesh, L.pos, L.scl]); }
+    for (let q = 0; q < lst.length; q++) { const m = lst[q][0], pos = lst[q][1], scl = lst[q][2]; for (let i = 0; i < m.groups.length; i++) { const g = m.groups[i]; if (g.s < .15) continue; W.project(pos[0] + g.bx * scl[0], 0, pos[2] + g.bz * scl[2], _pp); const d = M.hypot(_pp.x - sx, (_pp.y - sy) * 1.4), R = 260; if (d > R) continue; const dir = _pp.x >= sx ? 1 : -1; g.vel += dir * 1.5 * (1 - d / R) * (ST.rm ? 0 : 1); } }
+  }
+  W.props = function () { const out = []; const add = (m, pos, scl, id) => m.groups.forEach(g => { const b = groupBox(g, pos, scl, M.max(g.s, .0005), g.dx, g.dz, g.ang).slice(); out.push({ lane: id, s: g.s, tg: g.tg, box: b, h: (g.bb[4] - g.by) * scl[1] }); }); if (TABLE) add(TABLE, _zero, _one, 'table'); LL.forEach(L => { if (L.ready && L.mesh) add(L.mesh, L.pos, L.scl, L.id); }); return out; };
+  W.keepout = () => KO.map(r => r.slice());
   function fgEnsure() {
     const tb = document.querySelector('.table'); if (!tb || !oc) return false;
     if (!fgCv) { fgCv = document.createElement('canvas'); fgCv.className = 'w3d-fg'; fgCv.setAttribute('aria-hidden', 'true'); fgCv.tabIndex = -1; fgR = fgCv.getContext('2d'); if (!fgR) { fgCv = null; return false; } fgR.globalCompositeOperation = 'copy'; fgCv.width = ST.w; fgCv.height = ST.h; }
@@ -22700,7 +22786,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     ST.camMoving = false; if (ST.camStep) { try { ST.camStep(dt); } catch (e) { ST.camStep = null; if (root.console) console.warn('[World3D] camStep', e); } }
     // Layout
     ST.layT -= dt; if (ST.dirty || ST.layT <= 0) { if (!layoutRefresh()) { if (++ST.noTable > 4) { setOn(false); return; } } else ST.noTable = 0; ST.dirty = false; ST.layT = .35; }
-    if (ST.layers) { crT -= dt; if (crT <= 0 || ST.camMoving) { cardsRefresh(); crT = .1; } cardsStep(dt); }
+    if (ST.layers) { crT -= dt; if (crT <= 0 || ST.camMoving) { cardsRefresh(); crT = .1; } cardsStep(dt); propsStep(dt); }
     // Schuettel-Kamera
     camOffsets(dt, t);
     envUpdate(dt);
@@ -22805,7 +22891,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   };
   function conquer(L, o) { L.ring = 0; L.ringAmt = 1; L.raise = M.min(L.raise, .25); const c = OWN[o]; ST.shake = M.max(ST.shake, .35); if (L.ready) burst(L.pos[0], L.scl[2] * .3, L.pos[2], 28, c, .9 * L.scl[2], .05, 1.3, false); emit('conquer', L.id, o); }
   // Einheit gespielt/eingetroffen: Staubring + Props wackeln (Wind-Boost) + kleiner Funkenkranz
-  function playFx(L, n) { L.wob = 1; if (L.ready && !ST.rm) { burst(L.pos[0], .03, L.pos[2], 22, [.8, .72, .58], .55 * L.scl[2], .08, 1.0, true); burst(L.pos[0], .12, L.pos[2], 8, OWN[L.owner == null ? 0 : L.owner], .4 * L.scl[2], .035, .7, false); } void n; emit('play', L.id); }
+  function playFx(L, n) { L.wob = 1; if (L.ready && !ST.rm) { burst(L.pos[0], .03, L.pos[2], 22, [.8, .72, .58], .55 * L.scl[2], .08, 1.0, true); burst(L.pos[0], .12, L.pos[2], 8, OWN[L.owner == null ? 0 : L.owner], .4 * L.scl[2], .035, .7, false); } void n; ST.playT = ST.t; emit('play', L.id); }
   function combat(L) { ST.shake = M.max(ST.shake, 1); if (L.ready) { burst(L.pos[0], .12, L.pos[2], 30, [.78, .7, .58], .8 * L.scl[2], .09, 1.1, true); burst(L.pos[0], .2, L.pos[2], 16, [1, .75, .4], .7 * L.scl[2], .04, .7, false); } emit('combat', L.id); }
   // Ereignis von ui.js (Kind: 'conquer' | 'hold' | 'combat'); id = Battlefield-Id
   W.pulse = function (id, kind, who) {
@@ -23615,7 +23701,7 @@ const S = {
   assign: null, assignKey: null, autoKey: null, rematchSent: false, hideOver: false,
   hoverEl: null, pinned: false, pinT: null, L: null, toastT: null,
   tempo: 'normal', vq: [], holdUntil: 0, pumpT: null, paused: false, mineExpect: 0, mineT: 0, lastActs: [], rc: null, onApplied: null,
-  scn: 'einfach', quick: false, confirm: true, auto: false, autoPay: true, scenes: {}, landBf: null, sceneHold: false, st: null, evLast: 0, custom: [], fx: 'voll', vol: 0.7, mute: false, settingsEl: null, sndOver: false, useImages: true, fxOn: true, anims: [], flipFrom: {}, prevPts: null, pendingView: null, autoT: null, dragEnd: 0, dropGhost: null, dropT: null
+  scn: 'einfach', quick: false, confirm: true, auto: false, autoPay: true, goldPay: true, scenes: {}, landBf: null, sceneHold: false, st: null, evLast: 0, custom: [], fx: 'voll', vol: 0.7, mute: false, settingsEl: null, sndOver: false, useImages: true, fxOn: true, anims: [], flipFrom: {}, prevPts: null, pendingView: null, autoT: null, dragEnd: 0, dropGhost: null, dropT: null
 };
 
 
@@ -23693,6 +23779,7 @@ function openSettings(anchor) {
     root.RB && RB.Critters ? RB.Critters.row(h, T) : null,   // Hook (Optik-Agent): Critters- und Foil-Schalter
     S.session && S.session.mode === 'hotseat' ? null : h('div', { class: 'srow' }, h('span', { title: T('Off (default): you confirm every spell, ability and showdown of the opponent with "Continue" (Space / Enter). On: when you cannot respond, play continues automatically after a short display time (about 1.5 s).') }, T('Auto-confirm when I cannot respond')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.auto === o[0] ? ' on' : ''), 'data-autoc': o[0] ? '1' : '0', onclick: () => setAuto(o[0]) }, o[1])))),
     h('div', { class: 'srow' }, h('span', { title: T('On (default): the engine picks the runes to pay with. Off: you choose which runes to exhaust or recycle yourself.') }, T('Auto-pay')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.autoPay === o[0] ? ' on' : ''), 'data-autopay': o[0] ? '1' : '0', onclick: () => setAutoPay(o[0]) }, o[1])))),
+    h('div', { class: 'srow' }, h('span', { title: T('On (default): ready Gold is used for Power before recycling Runes, so you do not forget it. Off: Gold is only used when Runes cannot pay, or when you activate it.') }, T('Auto-use Gold for Power')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.goldPay === o[0] ? ' on' : ''), 'data-goldpay': o[0] ? '1' : '0', onclick: () => setGoldPay(o[0]) }, o[1])))),
     h('div', { class: 'srow' }, h('span', null, T('Opponent speed')), h('div', { class: 'segs' }, tempoSegs())),
     h('div', { class: 'srow' }, h('span', { title: 'On (default): revealed cards stay on screen until you click them away. Off: they hide automatically. Every reveal is also kept in the "Revealed" history.' }, 'Reveals'), h('div', { class: 'segs' }, [[true, 'Stay until dismissed'], [false, 'Auto-hide']].map(o => h('button', { class: 'seg' + (S.revStay === o[0] ? ' on' : ''), 'data-revstay': o[0] ? '1' : '0', onclick: ev => { S.revStay = o[0]; lsSet('rb.revstay', o[0] ? '1' : '0'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, o[1])))),
     h('div', { class: 'srow' }, h('span', { title: 'Events always play automatically. You can step back through them at any time with the arrow keys (left / right) or the buttons; Esc returns to live. On: the event bar always shows the latest event.' }, 'Step through events'), h('div', { class: 'segs' }, [[false, 'Auto'], [true, 'Show event bar']].map(o => h('button', { class: 'seg' + (S.stepEv === o[0] ? ' on' : ''), 'data-stepev': o[0] ? '1' : '0', onclick: ev => { S.stepEv = o[0]; lsSet('rb.stepev', o[0] ? '1' : '0'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); renderEvBar(); } }, o[1])))),
@@ -23727,6 +23814,11 @@ function setAutoPay(b) {
   S.autoPay = !!b; lsSet('rb.autopay', b ? '1' : '0');
   document.querySelectorAll('[data-autopay]').forEach(x => x.classList.toggle('on', x.getAttribute('data-autopay') === (b ? '1' : '0')));
   try { if (S.session && typeof S.session.setManualPay === 'function') S.session.setManualPay(!b); } catch (e) { /* ignore */ }
+}
+function setGoldPay(b) {
+  S.goldPay = !!b; lsSet('rb.goldpay', b ? '1' : '0');
+  document.querySelectorAll('[data-goldpay]').forEach(x => x.classList.toggle('on', x.getAttribute('data-goldpay') === (b ? '1' : '0')));
+  try { if (S.session && typeof S.session.setGoldPay === 'function') S.session.setGoldPay(!!b); } catch (e) { /* ignore */ }
 }
 function gearBtn() { return h('button', { class: 'btn sm ico', 'data-act': 'settings', title: T('Settings: effects, speed, sound'), onclick: ev => { ev.stopPropagation(); openSettings(ev.currentTarget); } }, '⚙'); }
 // Partikel (Canvas, begrenzt)
@@ -23967,7 +24059,7 @@ function init(rootEl) {
   S.useImages = lsGet('rb.images', '1') !== '0'; S.custom = loadCustom();
   { const small = window.innerWidth < 900 || window.innerHeight < 520 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     S.scn = lsGet('rb.scn', small ? 'einfach' : 'voll'); if (!SCN[S.scn]) S.scn = 'einfach'; const hs = /scn=(aus|einfach|voll)/i.exec(String(location.hash || '')); if (hs) S.scn = hs[1].toLowerCase();
-    S.quick = lsGet('rb.quick', '0') === '1'; S.auto = lsGet('rb.auto', '0') === '1'; S.confirm = !S.auto; S.autoPay = lsGet('rb.autopay', '1') !== '0'; S.revStay = lsGet('rb.revstay', '1') !== '0'; S.stepEv = lsGet('rb.stepev', '0') === '1'; }
+    S.quick = lsGet('rb.quick', '0') === '1'; S.auto = lsGet('rb.auto', '0') === '1'; S.confirm = !S.auto; S.autoPay = lsGet('rb.autopay', '1') !== '0'; S.goldPay = lsGet('rb.goldpay', '1') !== '0'; S.revStay = lsGet('rb.revstay', '1') !== '0'; S.stepEv = lsGet('rb.stepev', '0') === '1'; }
   setCsz(lsGet('rb.csz', 'M'), true);
   S.handSplit = lsGet('rb.handsplit', '0') === '1';
   S.tempo = lsGet('rb.tempo', 'normal'); { const hm = /tempo=(langsam|normal|schnell)/i.exec(String(location.hash || '')); if (hm) { S.tempo = hm[1].toLowerCase(); lsSet('rb.tempo', S.tempo); } } if (!TEMPO[S.tempo]) S.tempo = 'normal';
@@ -24917,7 +25009,7 @@ async function startHost(resume, way) {
   const L = S.L; lobbyError(''); resetOnline(); L.role = 'host'; L.step = 0; L.way = way === 'manual' ? 'manual' : 'room'; renderOnline();
   let sess = null;
   try {
-    sess = resume === true && RB.Session.resumeHost ? RB.Session.resumeHost({ myName: myName() }) : RB.Session.createHost({ myName: myName(), myDeck: deckArg(L.deck), quickStart: S.quick, confirmAlways: S.confirm, manualPay: !S.autoPay }); wireOnline(sess);
+    sess = resume === true && RB.Session.resumeHost ? RB.Session.resumeHost({ myName: myName() }) : RB.Session.createHost({ myName: myName(), myDeck: deckArg(L.deck), quickStart: S.quick, confirmAlways: S.confirm, manualPay: !S.autoPay, goldPay: S.goldPay, goldPay: S.goldPay }); wireOnline(sess);
     if (L.way === 'room' && !(sess.peer && sess.peer.openRoom)) L.way = 'manual';
     if (L.way === 'room') { L.code = await sess.peer.openRoom(resume === true ? lsGet('rb.room', '') : ''); lsSet('rb.room', L.code); }
     else L.code = await sess.createInvite();
@@ -24928,7 +25020,7 @@ async function startHost(resume, way) {
 }
 async function startGuest(way) {
   const L = S.L, keep = L.err; lobbyError(''); resetOnline(); L.role = 'guest'; L.step = 0; L.way = way === 'manual' ? 'manual' : 'room'; void keep;
-  try { const sess = RB.Session.createGuest({ myName: myName(), myDeck: deckArg(L.deck), confirmAlways: S.confirm, manualPay: !S.autoPay }); wireOnline(sess); if (L.way === 'room' && !(sess.peer && sess.peer.joinRoom)) L.way = 'manual'; } catch (e) { L.err = errText(e); L.dead = true; }
+  try { const sess = RB.Session.createGuest({ myName: myName(), myDeck: deckArg(L.deck), confirmAlways: S.confirm, manualPay: !S.autoPay, goldPay: S.goldPay, goldPay: S.goldPay }); wireOnline(sess); if (L.way === 'room' && !(sess.peer && sess.peer.joinRoom)) L.way = 'manual'; } catch (e) { L.err = errText(e); L.dead = true; }
   renderOnline();
 }
 async function doJoinRoom(code) {
@@ -24962,7 +25054,7 @@ function tempoSegs() { return Object.keys(TEMPO).map(t => h('button', { class: '
 function aiDeckId() { const L = S.L; if (L.aiDeck && L.aiDeck !== '__random' && deckById(L.aiDeck) && !deckTodo(deckById(L.aiDeck)).length) return L.aiDeck; const all = deckList().filter(d => !deckTodo(d).length); return all[Math.floor(Math.random() * all.length)].id; }
 function startAI() {
   lobbyError(''); const L = S.L;
-  try { const s = RB.Session.createAI({ myName: myName(), myDeck: deckArg(L.deck), aiDeck: deckArg(aiDeckId()), aiLevel: L.level, aiDelay: tempoMs(), quickStart: S.quick, confirmAlways: S.confirm, manualPay: !S.autoPay }); attach(s, true); } catch (e) { lobbyError(errText(e)); }
+  try { const s = RB.Session.createAI({ myName: myName(), myDeck: deckArg(L.deck), aiDeck: deckArg(aiDeckId()), aiLevel: L.level, aiDelay: tempoMs(), quickStart: S.quick, confirmAlways: S.confirm, manualPay: !S.autoPay, goldPay: S.goldPay, goldPay: S.goldPay }); attach(s, true); } catch (e) { lobbyError(errText(e)); }
 }
 function startHot() {
   lobbyError(''); const L = S.L; const n2 = (L.name2 || '').trim() || 'Player 2';
@@ -26998,7 +27090,7 @@ function onPDown(e) {
   if (e.pointerType === 'touch' && e.isPrimary !== false) { const t0 = e.target.closest ? e.target.closest('[data-card-id],[data-def-id]') : null; if (t0 && !t0.closest('.preview') && !t0.closest('.apanel') && !S.ap) lpStart(e, t0); }
   if (e.pointerType === 'touch' && !S.drag) { const th = e.target.closest ? e.target.closest('.hand-me .card[data-card-id]') : null; if (th && S.inGame) hbDown(e, th); }
   if (!S.inGame || S.drag) return;
-  skipFx(); if (!(e.target.closest && e.target.closest('.tempo-ctl'))) skipHold();
+  skipFx(true); if (!(e.target.closest && e.target.closest('.tempo-ctl'))) skipHold();
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const t = e.target.closest ? e.target.closest('.card[data-card-id]') : null;
   if (!t || t.closest('.modal-host, .popover, .sidebar, .preview, .over-host, .apanel')) return;
@@ -27415,13 +27507,17 @@ function track(a) {
   a.addEventListener('finish', rm); a.addEventListener('cancel', rm);
   return a;
 }
-function skipFx() {
+function skipFx(soft) {
+  // soft (Klick/Tipp waehrend Fluegen): Kartenfluege laufen in ~0,1 s zu Ende statt hart an ihr Ziel zu springen (sonst "springen die Karten" bei jedem schnellen Folgeklick); der Rest wird sofort beendet
   if (!S.el.fx) return;
   EFX.clear(); capReset(); S.capQ = {};
-  const as = S.anims.splice(0);
-  as.forEach(a => { try { a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* ignore */ } } });
-  S.root.querySelectorAll('.flying, .flyhid').forEach(n => n.classList.remove('flying', 'flyhid'));
-  Array.from(S.el.fx.children).forEach(n => { if (!n.classList.contains('drag-ghost') && n !== S.dropGhost) n.remove(); });
+  const as = S.anims.splice(0), keep = [];
+  as.forEach(a => { try {
+    const t = a.effect && a.effect.target;
+    if (soft && t && t.classList && t.classList.contains('flyghost') && t.isConnected && a.playState !== 'finished') { a.playbackRate = Math.max(6, (a.effect.getComputedTiming().endTime - (a.currentTime || 0)) / 90); S.anims.push(a); keep.push(t); return; }
+    a.finish(); } catch (e) { try { a.cancel(); } catch (e2) { /* ignore */ } } });
+  S.root.querySelectorAll('.flying, .flyhid').forEach(n => { if (soft && keep.length && S.hidFly && S.hidFly.some(e => e.ghost.isConnected && n.getAttribute('data-fx') === e.key)) return; n.classList.remove('flying', 'flyhid'); });
+  Array.from(S.el.fx.children).forEach(n => { if (!n.classList.contains('drag-ghost') && n !== S.dropGhost && !(soft && keep.indexOf(n) >= 0)) n.remove(); });
 }
 function takeSnap() {
   const rect = {}, el = {};
@@ -27460,6 +27556,13 @@ function rehideFlying() {
   if (!S.hidFly || !S.hidFly.length || !S.root) return;
   S.hidFly = S.hidFly.filter(e => e.ghost.isConnected);
   S.hidFly.forEach(e => S.root.querySelectorAll('[data-fx="' + e.key + '"]').forEach(n => n.classList.add('flyhid')));
+}
+// Layout-Verschiebung ohne Geisterkopie: das echte Element gleitet per `translate` (kollidiert nicht mit transform/Drehung) von der alten an die neue Stelle.
+function slideEl(el, from, dur) {
+  if (!el || !el.animate || !from) return; const to = el.getBoundingClientRect(); if (!to.width || !from.width) return;
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return; if (Math.hypot(dx, dy) > 700) return;
+  track(el.animate([{ translate: dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px' }, { translate: '0px 0px' }], { duration: dur || 260, easing: 'cubic-bezier(.2,.8,.25,1)' }));
 }
 function flipAnim(el, from, o) {
   o = o || {};
@@ -28133,7 +28236,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   Object.keys(cur).forEach(key => {
     if (flips[key]) return;
     const fr = ff[key] || snap.rect[key]; if (!fr) return;
-    if (stageHit(fr, cur[key].getBoundingClientRect())) return;   // Layout-Verschiebung nicht ueber einem offenen Showcase fliegen lassen
+    if (stageHit(fr, cur[key].getBoundingClientRect())) { slideEl(cur[key], fr, 260); return; }   // kein Geisterflug ueber einem offenen Showcase - das Element gleitet aber selbst an seinen Platz (nie hart springen)
     flipAnim(cur[key], fr, { dur: 280, delay: 0 });
   });
   return info;
@@ -28512,7 +28615,7 @@ function onKey(e) {
   if (e.key === 'Enter' && tag !== 'BUTTON' && S.view && S.view.decision && S.view.decision.confirmOnly) { const b = document.querySelector('.prompt.confirm-only [data-primary]:not([disabled])'); if (b) { e.preventDefault(); b.click(); } return; }
   if (e.key === ' ' || e.code === 'Space') {
     if (S.session && S.session.handover) { const b = document.querySelector('[data-act="handover"]'); if (b) { e.preventDefault(); b.click(); } return; }
-    if (S.holdUntil > performance.now() || S.vq.length) { e.preventDefault(); skipFx(); skipHold(); return; }
+    if (S.holdUntil > performance.now() || S.vq.length) { e.preventDefault(); skipFx(true); skipHold(); return; }
     const b = document.querySelector('.over-host [data-primary]:not([disabled]), .modal [data-primary]:not([disabled]), .prompt [data-primary]:not([disabled]), .decide .dbtn.primary');
     if (b) { e.preventDefault(); b.click(); }
     return;
