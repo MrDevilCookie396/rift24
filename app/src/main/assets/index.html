@@ -3303,7 +3303,7 @@ html:not(.is-mobile) .piles { min-width: min-content; }
   const TYPES = ['unit', 'spell', 'gear', 'legend', 'rune', 'battlefield', 'token'];
   const defs = {}, decks = {}, byCode = {}, bySlug = {};
   // Welche statischen Hooks existieren (die Engine fragt nur dann alle Quellen ab): wird in register() gesetzt
-  const flags = { grants: false, costAura: false, replaceDeath: false, enterReadyAura: false, openAura: false, playRestrict: false, blocksReveal: false, cantReady: false, recallAllOnTie: false, zoneTriggers: false, handGrants: false, extraCostAura: false, cantScore: false, playBlock: false, equipTriggers: false, grantsActivated: false, manaBonus: false, enemyCostAura: false, targetCostAura: false, playGrants: false, cantBeChosen: false, replaceReveal: false, copyText: false, modTriggers: false, damageKills: false, suppressCombatDamage: false, suppressTemporary: false, extraConquer: false, extraHold: false, playDestAura: false, moveCostAura: false, grantsRepeat: false, replaceToken: false, replaceTrash: false, cantBeCountered: false, ignoreDeflect: false, ignoreTank: false, channelCount: false, skipDraw: false, allCostAura: false, allTargetCostAura: false, abilityCostAura: false, replaceScore: false, replaceEffect: false, mightPenaltyBonus: false, trashPlay: false, playBlockCard: false, extraPlayAura: false, channelExtra: false, enterReadyAuraAll: false, noAwakenReady: false, grantsExtraCost: false, costAuraOnce: false, handGrantsTiming: false };
+  const flags = { grants: false, givesHere: false, costAura: false, replaceDeath: false, enterReadyAura: false, openAura: false, playRestrict: false, blocksReveal: false, cantReady: false, recallAllOnTie: false, zoneTriggers: false, handGrants: false, extraCostAura: false, cantScore: false, playBlock: false, equipTriggers: false, grantsActivated: false, manaBonus: false, enemyCostAura: false, targetCostAura: false, playGrants: false, cantBeChosen: false, replaceReveal: false, copyText: false, modTriggers: false, damageKills: false, suppressCombatDamage: false, suppressTemporary: false, extraConquer: false, extraHold: false, playDestAura: false, moveCostAura: false, grantsRepeat: false, replaceToken: false, replaceTrash: false, cantBeCountered: false, ignoreDeflect: false, ignoreTank: false, channelCount: false, skipDraw: false, allCostAura: false, allTargetCostAura: false, abilityCostAura: false, replaceScore: false, replaceEffect: false, mightPenaltyBonus: false, trashPlay: false, playBlockCard: false, extraPlayAura: false, channelExtra: false, enterReadyAuraAll: false, noAwakenReady: false, grantsExtraCost: false, costAuraOnce: false, handGrantsTiming: false };
 
   // Name -> stabiler Bezeichner (ASCII, Kleinbuchstaben, Unterstrich)
   function slug(name) {
@@ -3391,6 +3391,11 @@ html:not(.is-mobile) .piles { min-width: min-content; }
     d.supertypes = d.supertypes || []; d.domains = d.domains || []; d.keywords = d.keywords || {}; d.tags = d.tags || [];
     d.energy = d.energy == null ? null : d.energy; d.power = d.power == null ? null : d.power; d.might = d.might == null ? null : d.might;
     d.textDe = d.textDe || ''; d.text = d.text || ''; if (!d.text.trim() && TEXT_FALLBACK[d.id]) d.text = TEXT_FALLBACK[d.id];
+    // Vom Equipment verliehene Schluesselwoerter (def.gives: der angelegten Einheit; def.givesHere: allen eigenen Einheiten am Ort der Einheit) im Kartentext sichtbar machen (Rohdaten verlieren die gedruckte Schluesselwort-Zeile)
+    if ((d.gives || d.givesHere) && !d._givesText) { d._givesText = true; const ln = [];
+      if (d.gives) for (const k of d.gives) if (!new RegExp('\\[' + k.replace(/ \d+$/, '') + '(?: \\d+)?\\]').test(d.text)) ln.push('[' + k + ']');
+      if (d.givesHere) ln.push('Your units here have ' + d.givesHere.map(k => '[' + k + ']').join(', ') + '.');
+      if (ln.length) d.text = (d.text ? d.text + '\n' : '') + ln.join('\n'); }
     if (d.triggers && d.triggers.some(t => t.zone === 'trash' || t.zone === 'deck')) d.zoneTriggers = true;   // Trigger von Karten im Trash/Deck (Super Mega Death Rocket, Nocturne)
     if (d.flow && !d.altCost) { const fl = d.flow; d.altCost = (state, p, card) => (card.zone === 'trash' ? { energy: fl.energy, power: fl.power, any: fl.any, flow: true } : null); }   // [Flow]: nur aus dem Trash, zu den Flow-Kosten
     if (Array.isArray(d.empower) && !d._empowerBuilt) { d.activated = empowerAbilities(d).concat(d.activated || []); d._empowerBuilt = true; }   // [Empower]-Kosten = aktivierte Faehigkeiten (vor Equip; mehrere Kostenoptionen = mehrere Faehigkeiten)
@@ -6203,7 +6208,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-013","Blast Corps Cadet","Unit",[],["Fury"],2,0,2,["Piltover"],"Uncommon","You may pay [1][C] as an additional cost to play me.\nWhen you play me, if you paid the additional cost, deal 2 to a unit at a battlefield.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/9efe5a8322a90822650ff18578cd5e1a8561fac5-744x1039.png","high"],
 ["sfd-014","Minotaur Reckoner","Unit",[],["Fury"],5,0,5,["Noxus"],"Uncommon","Units can't move to base.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/77bb46cd667e59f26310797ac99686f3a4d19af5-744x1039.png","high"],
 ["sfd-015","Perched Grimwyrm","Unit",[],["Fury"],4,0,5,["Dragon","Shadow Isles"],"Uncommon","Play me only to a battlefield you conquered this turn. (You can't play me anywhere else.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/71af1587378c1c3feabd1b148fb776e42c7d27e8-744x1039.png","high"],
-["sfd-016","Recurve Bow","Gear",[],["Fury"],2,0,0,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/763604237b4b59df5df98f61528be2233b850dd5-744x1039.png","high"],
+["sfd-016","Recurve Bow","Gear",[],["Fury"],2,0,0,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I attack or defend, deal 2 to an enemy unit here.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/763604237b4b59df5df98f61528be2233b850dd5-744x1039.png","high"],
 ["sfd-017","Sudden Storm","Spell",[],["Fury"],3,0,null,[],"Uncommon","[Hidden] (Hide now for [A] to react with later for [0].)\n[Action] (Play on your turn or in showdowns.)\nDeal 2 to a unit at a battlefield. If it's attacking, deal 4 to it instead.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ba3e8c3e95137a289dbdec88e96e5c5a9a45f2c7-744x1039.png","high"],
 ["sfd-018","Void Hatchling","Unit",[],["Fury"],2,0,2,["The Void"],"Uncommon","If you would reveal cards from a deck, look at the top card first. You may recycle it. Then reveal those cards.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a909782d0a30f31f9414c99ba143fa570a3cb456-744x1039.png","high"],
 ["sfd-019","Assembly Rig","Gear",[],["Fury"],4,0,null,[],"Rare","[1][C], Recycle a unit from your trash, [T]: Play a 3 [S] Mech unit token to your base.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/40ae6f61f1a0b5d65d91e3bb3fd2a0dad9148208-744x1039.png","high"],
@@ -6217,7 +6222,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-027","Dunebreaker","Unit",[],["Fury"],7,1,7,["The Void"],"Epic","If you have two or fewer cards in your hand, I enter ready.\nWhen I hold, draw 2.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fa17369233dfc68e011d16b7b98971a6f8743c3e-744x1039.png","high"],
 ["sfd-028","Lucian, Gunslinger","Unit",["Champion"],["Fury"],3,0,2,["Lucian","Demacia","Sentinel"],"Epic","[Assault] (+1 [S] while I'm an attacker.)\nWhen I attack, deal damage equal to my [Assault] to an enemy unit here.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2dfb106d7c85235436d25261195a638e2ab15092-744x1039.png","high"],
 ["sfd-029","Rek'Sai, Breacher","Unit",["Champion"],["Fury"],3,0,3,["Rek'Sai","The Void"],"Epic","[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\n[Assault] (+1 [S] while I'm an attacker.)\nFriendly units played from anywhere other than a player's hand have [Accelerate].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/999e2d25ea32da971e7b99b6e75558286c17949e-744x1039.png","high"],
-["sfd-030","Skyfall of Areion","Gear",[],["Fury"],3,0,2,["Equipment"],"Epic","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/bea8390beb651502413cf644319c8ca6a8db1102-744x1039.png","high"],
+["sfd-030","Skyfall of Areion","Gear",[],["Fury"],3,0,2,["Equipment"],"Epic","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)\nMy hold effects are also conquer effects, and vice versa.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/bea8390beb651502413cf644319c8ca6a8db1102-744x1039.png","high"],
 ["sfd-031","Desert's Call","Spell",[],["Calm"],2,0,null,[],"Common","[Repeat] [2] (You may pay the additional cost to repeat this spell's effect.)\nPlay a 2 [S] Sand Soldier unit token.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b38ab6c02238b5a8e456cdad9b5108bb30e718bc-744x1039.png","high"],
 ["sfd-032","Disarming Rake","Unit",[],["Calm"],3,1,2,["Demacia"],"Common","When you play me, you may kill a gear.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/523732db17d8cf3c7c55f57c5dfb397b73e2b116-744x1039.png","high"],
 ["sfd-033","Doran's Shield","Gear",[],["Calm"],1,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/49a24d4c6d770ed233c4a69bf8d87385bfc997d8-744x1039.png","high"],
@@ -6229,7 +6234,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-039","Royal Entourage","Unit",[],["Calm"],3,1,4,["Shurima"],"Common","When you play me, ready or exhaust a legend.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a6f3ce580860fe80fdf1b41533ba89b5060e946a-744x1039.png","high"],
 ["sfd-040","Thwonk!","Spell",[],["Calm"],2,0,null,[],"Common","[Action] (Play on your turn or in showdowns.)\n[Repeat] [2] (You may pay the additional cost to repeat this spell's effect.)\nStun an attacking unit. (It doesn't deal combat damage this turn.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c414fdba5e47db294b8364a07f1258bc3e204c51-744x1039.png","high"],
 ["sfd-041","Apprentice Smith","Unit",[],["Calm"],2,0,2,["Freljord"],"Uncommon","When I move, reveal the top card of your Main Deck. If it's a gear, draw it. Otherwise, recycle it.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3998c6171ddc7a021560d9d9600c8eced9a8d628-744x1039.png","high"],
-["sfd-042","Brutalizer","Gear",[],["Calm"],2,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a0de7eec3de501f79f33c09b43c7fe42721d10d-744x1039.png","high"],
+["sfd-042","Brutalizer","Gear",[],["Calm"],2,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)\nIf this was attached to me this turn, I have an additional +2 [S].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3a0de7eec3de501f79f33c09b43c7fe42721d10d-744x1039.png","high"],
 ["sfd-043","Emperor's Divide","Spell",[],["Calm"],2,0,null,[],"Uncommon","[Hidden] (Hide now for [A] to react with later for [0].)\n[Action] (Play on your turn or in showdowns.)\nMove any number of friendly units at a battlefield to their base.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/80f367f06549d597c7b5a77be73eb647eab34f59-744x1039.png","high"],
 ["sfd-044","Legion Quartermaster","Unit",[],["Calm"],3,0,4,["Trifarian","Noxus"],"Uncommon","As an additional cost to play me, return a friendly gear to its owner's hand.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c09cc35ffc98b46f919c09e09a93b603d63eb73e-744x1039.png","high"],
 ["sfd-045","Not So Fast","Spell",[],["Calm"],2,1,null,[],"Uncommon","[Reaction] (Play any time, even before spells and abilities resolve.)\nCounter an enemy spell or ability that chooses a friendly unit or gear.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e576fefdce72ad862a7e374bf8c0fd509f359da9-744x1039.png","high"],
@@ -6273,7 +6278,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-083","Hextech Anomaly","Gear",[],["Mind"],3,1,null,[],"Rare","[T]: [Reaction] — Pay any amount of [A] to [Add] that much Energy. (Abilities that add resources can't be reacted to.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/32a46943778755e2b6210e5adb4507780f08e2c8-744x1039.png","high"],
 ["sfd-084","Jayce, Man of Progress","Unit",["Champion"],["Mind"],4,0,4,["Jayce","Piltover"],"Rare","When you play me, you may kill a friendly gear. If you do, you may play a gear with Energy cost no more than [7] from hand this turn, ignoring its Energy cost. (You must still pay its Power cost.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b508fa4e52ebbd5f66e1fc7df28cfb70acdfe1f5-744x1039.png","high"],
 ["sfd-085","Ornn, Forge God","Unit",["Champion"],["Mind"],6,0,4,["Ornn","Freljord"],"Rare","[Deflect 2] (Opponents must pay [A][A] to choose me with a spell or ability.)\n[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)\nI have +1 [S] for each friendly gear.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f33c4ea9010ea5f440d4470554845c0ecae2c893-744x1039.png","high"],
-["sfd-086","World Atlas","Gear",[],["Mind"],3,0,2,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b8d96e128c19c5ff368119a60759cffa644e942-744x1039.png","high"],
+["sfd-086","World Atlas","Gear",[],["Mind"],3,0,2,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I hold, play two Gold gear tokens exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b8d96e128c19c5ff368119a60759cffa644e942-744x1039.png","high"],
 ["sfd-087","Premonition","Spell",[],["Mind"],2,3,null,[],"Epic","[Reaction] (Play any time, even before spells and abilities resolve.)\nDraw 3.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/20ad2f42bcf9a0402e2a0d5a21d55eacee9ecf35-744x1039.png","high"],
 ["sfd-088","Renata Glasc, Mastermind","Unit",["Champion"],["Mind"],5,0,4,["Renata Glasc","Zaun"],"Epic","[1][C]: Draw 1.\n[4][C][C][C][C], [T]: Score 1 point.\nUse my abilities only while I'm at a battlefield.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/be8f7e08562c076e8947aafc3ecd202051d17c02-744x1039.png","high"],
 ["sfd-089","Rumble, Scrapper","Unit",["Champion"],["Mind"],5,1,4,["Mech","Yordle","Rumble","Bandle City"],"Epic","Your Mechs have +1 [S] (including me).\nWhen I hold, play a 3 [S] Mech unit token to your base.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6528aa0656cac59ff7299bc8bdac371238038080-744x1039.png","high"],
@@ -6295,23 +6300,23 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-105","Ruin Runner","Unit",[],["Body"],6,0,5,["Shurima"],"Uncommon","I can't be chosen by enemy spells and abilities.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/08abcf17d3356325b0c1b83a78a87be855e5a71a-744x1039.png","high"],
 ["sfd-106","Show of Strength","Spell",[],["Body"],2,1,null,[],"Uncommon","[Reaction] (Play any time, even before spells and abilities resolve.)\nDraw 1 for each of your [Mighty] units. (A unit is Mighty while it has 5+ [S].)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d04ac6687931018fd68368c65cc024155867cab4-744x1039.png","high"],
 ["sfd-107","Strike Down","Spell",[],["Body"],3,1,null,[],"Uncommon","Choose an equipped friendly unit. It deals damage equal to its Might to an enemy unit. Then detach an Equipment from it.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3570810e867d132fd5a60cc3462f53f42b245ad9-744x1039.png","high"],
-["sfd-108","Warmog's Armor","Gear",[],["Body"],1,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0d680867670dd75a66a632cd6f044a7f7e39b42b-744x1039.png","high"],
+["sfd-108","Warmog's Armor","Gear",[],["Body"],1,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I conquer, buff me. (If I don't have a buff, I get a +1 [S] buff.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0d680867670dd75a66a632cd6f044a7f7e39b42b-744x1039.png","high"],
 ["sfd-109","Akshan, Mischievous","Unit",["Champion"],["Body"],4,0,4,["Akshan","Shurima","Sentinel"],"Rare","[Weaponmaster]\nYou may pay [C][C] as an additional cost to play me.\nWhen you play me, if you paid the additional cost, move an enemy gear to your base. You control it until I leave the board. If it's an Equipment, attach it to me.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f9e79f88463c1d516b9f1b053661937676e0e1f4-744x1039.png","high"],
 ["sfd-110","Fiora, Peerless","Unit",["Champion"],["Body"],3,1,3,["Fiora","Demacia"],"Rare","When I attack or defend one on one, double my Might this combat.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3fb80fed6fb916f47b7cebd5b31a970f1d0d562a-744x1039.png","high"],
 ["sfd-111","Here to Help","Spell",[],["Body"],2,1,null,[],"Rare","[Hidden] (Hide now for [A] to react with later for [0].)\n[Action] (Play on your turn or in showdowns.)\nYou may play a unit from hand to a battlefield you control, reducing its cost by [3].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6daa8caf27f76f2b0bce189fb9df196129582afa-744x1039.png","high"],
 ["sfd-112","Kato the Arm","Unit",[],["Body"],4,1,3,["Noxus"],"Rare","[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)\nWhen I move to a battlefield, give a friendly unit my keywords and +[S] equal to my Might this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f4ea4f2f5169a3813d9eb7f0d3d2f41bdddebfc7-744x1039.png","high"],
 ["sfd-113","Lucian, Merciless","Unit",["Champion"],["Body"],3,0,3,["Lucian","Demacia","Sentinel"],"Rare","[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)\nThe first time I conquer each turn, ready me.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/bc192b6e22e7a277c53f035809c59db4548a0fd5-744x1039.png","high"],
 ["sfd-114","Marching Orders","Spell",[],["Body"],3,0,null,[],"Rare","[Action] (Play on your turn or in showdowns.)\n[Repeat] [3] (You may pay the additional cost to repeat this spell's effect.)\nChoose a friendly unit anywhere and an enemy unit at a battlefield. They deal damage equal to their Mights to each other.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b553f8e16e0ff1aaa57f74121e68954fbe45a07b-744x1039.png","high"],
-["sfd-115","Trinity Force","Gear",[],["Body"],4,0,2,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e8b64985389e5792afc2a2fe0dc23ae7590d7709-744x1039.png","high"],
+["sfd-115","Trinity Force","Gear",[],["Body"],4,0,2,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I hold, score 1 point.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e8b64985389e5792afc2a2fe0dc23ae7590d7709-744x1039.png","high"],
 ["sfd-116","Yone, Blademaster","Unit",["Champion"],["Body"],5,1,5,["Yone","Ionia","Demon"],"Rare","[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)\nWhen I conquer an open battlefield, deal damage equal to my Might to an enemy unit in a base.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/0e8efd9af74b65170e04eed45844e6d7e2c4d70b-744x1039.png","high"],
 ["sfd-117","Ancient Henge","Gear",[],["Body"],2,1,null,[],"Epic","[T]: [Reaction] — Pay any amount of Energy to [Add] that much [A]. (Abilities that add resources can't be reacted to.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c7c260b77b4174a61aed6243ed90f76594102193-744x1039.png","high"],
-["sfd-118","Boneshiver","Gear",[],["Body"],3,0,2,["Equipment"],"Epic","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c3e4d8c3f3975a7429428ac90e5ebcffa1f8e5a9-744x1039.png","high"],
+["sfd-118","Boneshiver","Gear",[],["Body"],3,0,2,["Equipment"],"Epic","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)\nWhen I conquer, channel 1 rune exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c3e4d8c3f3975a7429428ac90e5ebcffa1f8e5a9-744x1039.png","high"],
 ["sfd-119","Jax, Unrelenting","Unit",["Champion"],["Body"],4,1,3,["Jax","Icathia"],"Epic","[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)\nWhen you attach an Equipment to me, you may pay [1] to draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e63ab3370a6e4ce4baddfba12ab92468f6cc9541-744x1039.png","high"],
 ["sfd-120","Sivir, Ambitious","Unit",["Champion"],["Body"],6,3,7,["Sivir","Shurima"],"Epic","[Deflect 2] (Opponents must pay [A][A] to choose me with a spell or Ability.)\nWhen I conquer after an attack, if you assigned 5 or more excess damage to enemy units, you may deal that much to an enemy unit.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/bd3f242c9ca59cfc2d7dc5b146877c66bb310bb7-744x1039.png","high"],
 ["sfd-121","Black Market Broker","Unit",[],["Chaos"],3,0,3,["Zaun"],"Common","When you play a card from face down, play a Gold gear token exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f167c95cea17981f20b767ff81c180aab8a383e2-744x1039.png","high"],
 ["sfd-122","Called Shot","Spell",[],["Chaos"],0,1,null,[],"Common","[Action] (Play on your turn or in showdowns.)\n[Repeat] [C] (You may pay the additional cost to repeat this spell's effect.)\nLook at the top 2 cards of your Main Deck. Draw one and recycle the other.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8fb07f0b3c0c697e324fb016f4cf7e4288aa4594-744x1039.png","high"],
 ["sfd-123","Corrupt Enforcer","Unit",[],["Chaos"],3,1,4,["Piltover"],"Common","When I move to a battlefield, discard 1.\nWhen I win a combat, draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3c0a6bf40b629fa038299329c1d803fc9fc8e61e-744x1039.png","high"],
-["sfd-124","Doran's Ring","Gear",[],["Chaos"],1,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/054df5a11967b768430a2f763e1b5d4dbbac3b50-744x1039.png","high"],
+["sfd-124","Doran's Ring","Gear",[],["Chaos"],1,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I conquer, discard 1, then draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/054df5a11967b768430a2f763e1b5d4dbbac3b50-744x1039.png","high"],
 ["sfd-125","Fae Porter","Unit",[],["Chaos"],4,0,4,["Fae","Ionia"],"Common","When I move to a battlefield, you may pay [C] to move a unit you control to the same battlefield.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4d233b11d4efb2652d7ede556dd9f730903cdba9-744x1039.png","high"],
 ["sfd-126","Loyal Pup","Unit",[],["Chaos"],3,0,3,["Dog","Bandle City"],"Common","When you defend at a battlefield, you may move me there.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2f15c4508900636e1560fa0e8832aff6b3160d0f-744x1039.png","high"],
 ["sfd-127","Master Bingwen","Unit",[],["Chaos"],6,0,6,["Ionia"],"Common","[Weaponmaster] (When you play me, you may [Equip] one of your Equipment to me for [A] less, even if it's already attached.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/52c7f0fe49f24c29cb797613444f86a810292ec2-744x1039.png","high"],
@@ -6321,7 +6326,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-131","Ancient Warmonger","Unit",[],["Chaos"],5,0,4,["Spirit","Noxus"],"Uncommon","[Accelerate] (You may pay [1][C] as an additional cost to have me enter ready.)\nI have [Assault] equal to the number of enemy units here. (+1 [S] while I'm an attacker for each instance of Assault.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8ba05afcfbe6901fb4bdb736d5e61656a551f668-744x1039.png","high"],
 ["sfd-132","Beast Below","Unit",[],["Chaos"],7,2,8,["Bilgewater"],"Uncommon","When you play me, return another friendly unit and an enemy unit to their owners' hands.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d27a56111c68c651099d7b73b22a54a825458857-744x1039.png","high"],
 ["sfd-133","Boots of Swiftness","Gear",[],["Chaos"],3,0,2,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a8a8e977f7427227adac69b5d2db07f643d0df09-744x1039.png","high"],
-["sfd-134","Cull","Gear",[],["Chaos"],1,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/885ee56a4153b4f9fd064e9d24c9d55400e1291f-744x1039.png","high"],
+["sfd-134","Cull","Gear",[],["Chaos"],1,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I conquer, play a Gold gear token exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/885ee56a4153b4f9fd064e9d24c9d55400e1291f-744x1039.png","high"],
 ["sfd-135","Factory Recall","Spell",[],["Chaos"],1,0,null,[],"Uncommon","[Action] (Play on your turn or in showdowns.)\nReturn a gear to its owner's hand.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/86bd2be6d0750e3444355bce229f83930825e968-744x1039.png","high"],
 ["sfd-136","Hard Bargain","Spell",[],["Chaos"],2,0,null,[],"Uncommon","[Reaction] (Play any time, even before spells and abilities resolve.)\n[Repeat] [2] (You may pay the additional cost to repeat this spell's effect.)\nCounter a spell unless its controller pays [2].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2b09887a6e0d2f109aefea62ca6744488794c233-744x1039.png","high"],
 ["sfd-137","Harpoon Squad","Unit",[],["Chaos"],4,0,4,["Pirate","Bilgewater"],"Uncommon","When I move from a battlefield, give me +2 [S] this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f50d32a202375bf09781ae578db107abe84937e0-744x1039.png","high"],
@@ -6337,10 +6342,10 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-147","Downwell","Spell",[],["Chaos"],8,2,null,[],"Epic","Return all units and gear to their owners' hands.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/950eff0d07ef1e25be46fdb340fe8510c551c159-744x1039.png","high"],
 ["sfd-148","Draven, Audacious","Unit",["Champion"],["Chaos"],6,1,6,["Draven","Noxus"],"Epic","[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)\nThe first time I win a combat each turn, you score 1 point.\nWhen I die in combat, choose an opponent. They score 1 point.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8247622cbe90eadada8d0660ea31d146b1207a87-744x1039.png","high"],
 ["sfd-149","Ezreal, Prodigy","Unit",["Champion"],["Chaos"],3,1,3,["Ezreal","Piltover"],"Epic","When you play me, discard 1, then draw 2.\nOptional additional costs you pay cost [1] or [A] less.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b48d6242ceb84c3eae7109317d51efaf1e56c9c3-744x1039.png","high"],
-["sfd-150","Last Rites","Gear",[],["Chaos"],3,0,2,["Equipment"],"Epic","[Equip] — [C], Recycle 2 cards from your trash (Pay the cost: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6cfab85030bff454262794e4fa12f11b5dc45a74-744x1039.png","high"],
+["sfd-150","Last Rites","Gear",[],["Chaos"],3,0,2,["Equipment"],"Epic","[Equip] — [C], Recycle 2 cards from your trash (Pay the cost: Attach this to a unit you control.)\nWhen I conquer or hold, you may play a unit from your trash.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6cfab85030bff454262794e4fa12f11b5dc45a74-744x1039.png","high"],
 ["sfd-151","Bonds of Strength","Spell",[],["Order"],2,0,null,[],"Common","[Reaction] (Play any time, even before spells and abilities resolve.)\n[Repeat] [2] (You may pay the additional cost to repeat this spell's effect.)\nGive two friendly units each +1 [S] this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/344034c00d9fad558e98a64efab0310ad4bac37c-744x1039.png","high"],
 ["sfd-152","Eminent Benefactor","Unit",[],["Order"],6,0,5,["Piltover"],"Common","When I hold, play two Gold gear tokens exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8b1a3e89fc40bb81c44f0ee232a701d85a1f209f-744x1039.png","high"],
-["sfd-153","Eye of the Herald","Gear",[],["Order"],1,0,0,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fc3e26e0e4ff94de360f1163c41641daf81c1900-744x1039.png","high"],
+["sfd-153","Eye of the Herald","Gear",[],["Order"],1,0,0,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I move, play a 1 [S] Recruit unit token here.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fc3e26e0e4ff94de360f1163c41641daf81c1900-744x1039.png","high"],
 ["sfd-154","Guards!","Spell",[],["Order"],3,0,null,[],"Common","[Hidden] (Hide now for [A] to react with later for [0].)\nPlay a 2 [S] Sand Soldier unit token. You may pay [C] to ready it.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/1dc4fef81d018c6cf14f0344b51ebcdec968aab9-744x1039.png","high"],
 ["sfd-155","Honest Broker","Unit",[],["Order"],2,0,2,["Ionia"],"Common","[Deathknell] — Play a Gold gear token exhausted. (When I die, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b3cc9bb93888f6f276f674baa16a0e53c724ae99-744x1039.png","high"],
 ["sfd-156","Laurent Duelist","Unit",[],["Order"],4,0,3,["Demacia"],"Common","[Assault 2] (+2 [S] while I'm an attacker.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7b3410a1d9ee175c4853453798bcd5f09d2e217c-744x1039.png","high"],
@@ -6359,7 +6364,7 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-169","Altar of Memories","Gear",[],["Order"],2,0,null,[],"Rare","When a friendly unit dies, you may exhaust me to draw 1, then put a card from your hand on the top or bottom of your Main Deck.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3ddc94a035d793d48987c6fe5d65fa11ea25c808-744x1039.png","high"],
 ["sfd-170","Rek'Sai, Swarm Queen","Unit",["Champion"],["Order"],5,1,5,["Rek'Sai","The Void"],"Rare","When I attack, you may reveal the top 2 cards of your Main Deck. You may play one. Then recycle the rest. If the played card is a unit, you may play it here.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/5470aaad3bdb7ff5d2e605b07d93cedb7254c54d-744x1039.png","high"],
 ["sfd-171","Renata Glasc, Industrialist","Unit",["Champion"],["Order"],4,1,4,["Renata Glasc","Zaun"],"Rare","Your tokens enter ready.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/edacb8a82d840f2fe46233de9157319a1dc6361a-744x1039.png","high"],
-["sfd-172","Sacred Shears","Gear",[],["Order"],2,1,1,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/af1069aef68d413127dfa84e4e96b8d66a8720ca-744x1039.png","high"],
+["sfd-172","Sacred Shears","Gear",[],["Order"],2,1,1,["Equipment"],"Rare","[Equip] [C] ([C]: Attach this to a unit you control.)\n[Deathknell] — Draw 1. (When I die, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/af1069aef68d413127dfa84e4e96b8d66a8720ca-744x1039.png","high"],
 ["sfd-173","Soraka, Wanderer","Unit",["Champion"],["Order"],4,1,4,["Soraka","Mount Targon"],"Rare","I must be assigned combat damage last.\nIf another unit you control here would die, if it has less Might than me, instead heal it, exhaust it, and recall it. (Send it to base. This isn't a move.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/91fd5050b8caded842ce22c1e473f237cd991efd-744x1039.png","high"],
 ["sfd-174","Trove Golem","Unit",[],["Order"],8,2,9,["Freljord"],"Rare","When you play me, play four Gold gear tokens exhausted.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e5b0966cc00203db1036b6fa95360541f72ae131-744x1039.png","high"],
 ["sfd-175","Undertitan","Unit",[],["Order"],6,1,5,["The Void"],"Rare","When you play me, give your other units +2 [S] this turn.\nAs I'm revealed from your deck, [Add] [2].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/aa3bd795a1fa015b42bf64a2d588f527342c2a15-744x1039.png","high"],
@@ -6377,8 +6382,8 @@ RB.Cards.addData([["sfd-001","Against the Odds","Spell",[],["Fury"],2,0,null,[],
 ["sfd-187","Rek'Sai, Void Burrower","Legend",[],["Fury","Order"],null,null,null,["Rek'Sai"],"Rare","When you conquer, you may exhaust me to reveal the top 2 cards of your Main Deck. You may play one. Then recycle the rest.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2db78549c30d8f9012af797fe075c4dc2355ec5d-744x1039.png","high"],
 ["sfd-188","Void Rush","Spell",["Signature"],["Fury","Order"],2,1,null,["Rek'Sai"],"Epic","Reveal the top 2 cards of your Main Deck. You may play one of them, reducing its cost by [2]. Draw any you did not play this way.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ce606f096ae76485cd8dd3cc337629b510f0d1e7-744x1039.png","high"],
 ["sfd-189","Ornn, Fire Below the Mountain","Legend",[],["Calm","Mind"],null,null,null,["Ornn"],"Rare","[T]: [Reaction] — [Add] [A]. Use only to play gear or use gear abilities. (Abilities that add resources can't be reacted to.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ed58d654034d545e54c85d836f3a6552772dd75b-744x1039.png","high"],
-["sfd-190","Forgefire Cape","Gear",["Signature"],["Calm","Mind"],4,2,3,["Ornn","Equipment"],"Epic","[Unique] (Your deck can have only 1 card with this name.)\n[Equip] [A] ([A]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/9bc49433a6ec5a8f4f1b44351094523d51b6bc11-744x1039.png","high"],
-["sfd-191","Rabadon's Deathcrown","Gear",["Signature"],["Calm","Mind"],4,2,3,["Ornn","Equipment"],"Epic","[Unique] (Your deck can have only 1 card with this name.)\n[Equip] [A] ([A]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e93d11bdae446762b1932f0327d2ffe489fa4481-744x1039.png","high"],
+["sfd-190","Forgefire Cape","Gear",["Signature"],["Calm","Mind"],4,2,3,["Ornn","Equipment"],"Epic","[Unique] (Your deck can have only 1 card with this name.)\n[Equip] [A] ([A]: Attach this to a unit you control.)\nWhen I attack or defend, deal 2 to all enemy units here.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/9bc49433a6ec5a8f4f1b44351094523d51b6bc11-744x1039.png","high"],
+["sfd-191","Rabadon's Deathcrown","Gear",["Signature"],["Calm","Mind"],4,2,3,["Ornn","Equipment"],"Epic","[Unique] (Your deck can have only 1 card with this name.)\n[Equip] [A] ([A]: Attach this to a unit you control.)\nYour spells and abilities deal 3 Bonus Damage (while this is attached). (Each instance of damage the spell deals is increased by 3.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e93d11bdae446762b1932f0327d2ffe489fa4481-744x1039.png","high"],
 ["sfd-192","Shurelya's Requiem","Gear",["Signature"],["Calm","Mind"],4,2,2,["Ornn","Equipment"],"Epic","[Unique] (Your deck can have only 1 card with this name.)\n[Equip] [A] ([A]: Attach this to a unit you control.)\nWhen you play this, ready your units.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/6f2f7175e61486859d7f5da804e41733d66b2254-744x1039.png","high"],
 ["sfd-193","Jax, Grandmaster at Arms","Legend",[],["Calm","Body"],null,null,null,["Jax"],"Rare","[1], [T]: Attach a detached Equipment you control to a unit you control.\n[T]: Attach an attached Equipment you control to a unit you control.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/c6ddf49d7249bc8ac194fd9b194bfcb8857a4466-744x1039.png","high"],
 ["sfd-194","Counter Strike","Spell",["Signature"],["Calm","Body"],2,1,null,["Jax"],"Epic","[Reaction] (Play any time, even before spells and abilities resolve.)\nChoose a unit. The next time that unit would be dealt damage this turn, prevent it. Draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7c643b3da9a78518b1b92e3eeb0078b88d82bf79-744x1039.png","high"],
@@ -6435,7 +6440,7 @@ RB.Cards.addData([["unl-001","Arena Kingpin","Unit",[],["Fury"],5,0,3,["Yordle",
 ["unl-016","Scorchclaw","Unit",[],["Fury"],3,1,3,["Dog","Noxus"],"Uncommon","[Hunt 2] (When I conquer or hold, gain 2 XP.)\n[Level 3][>] I have +1 [S] and enter ready. (While you have 3+ XP, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f69940824f8ce62a479df28988dcbdf6ea6d3960-744x1039.png","high"],
 ["unl-017","Square Up","Spell",[],["Fury"],4,0,null,[],"Uncommon","[Repeat] — Discard 1 (You may pay the additional cost to repeat this spell's effect.)\nGive a unit [Assault 4] this turn. (+4 [S] while it's an attacker.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/5e14c09db2f064e5f6986f500a04335d73d459dd-744x1039.png","high"],
 ["unl-018","Yeti Brawler","Unit",[],["Fury"],6,0,6,["Noxus"],"Uncommon","When I conquer, if you assigned 3 or more excess damage, play two Gold gear tokens exhausted. (They have \"[Reaction][>] Kill this, [T]: [Add] [A].\")","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/38b59ae384ef6df8c94d5c51418101b2630b43a7-744x1039.png","high"],
-["unl-019","Blighted Battleaxe","Gear",[],["Fury"],4,0,4,["Equipment"],"Rare","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a6425462180dc6bc3396397cd491c0abae58f616-744x1039.png","high"],
+["unl-019","Blighted Battleaxe","Gear",[],["Fury"],4,0,4,["Equipment"],"Rare","[Equip] [1][C] ([1][C]: Attach this to a unit you control.)\nAt the end of your turn, if I didn't conquer this turn, unattach this and deal 4 to me.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a6425462180dc6bc3396397cd491c0abae58f616-744x1039.png","high"],
 ["unl-020","Dancing Grenade","Spell",[],["Fury"],2,1,null,[],"Rare","Deal 2 to a unit. Its controller may play this spell again for [A]. If they do, this deals 1 additional Bonus Damage for each time this spell has dealt damage this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8afc30b1bc7cc1841dfe11cfa29adbcc02257845-744x1039.png","high"],
 ["unl-021","Grim Apothecary","Unit",[],["Fury"],3,0,3,["Noxus"],"Rare","[Ambush] (You may play me as a [Reaction] to a battlefield where you have units.)\nWhen you play me, you may return a friendly unit at a battlefield to its owner's hand.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/af548bbfc856e306c5feefb34eb6bd9a4e442904-744x1039.png","high"],
 ["unl-022","Jhin, Murderous Artist","Unit",["Champion"],["Fury"],4,1,4,["Jhin","Ionia"],"Rare","[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)\n[Ganking] (I can move from battlefield to battlefield.)\nWhen I move, [Add] [1][A]. (Abilities that add resources can't be reacted to.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8da724a842cf61cb24c3c02dd99adc93a9222e06-744x1039.png","high"],
@@ -6455,7 +6460,7 @@ RB.Cards.addData([["unl-001","Arena Kingpin","Unit",[],["Fury"],5,0,3,["Yordle",
 ["unl-036","Mutated Mouser","Unit",[],["Calm"],2,0,1,["Cat","Bilgewater"],"Common","[Shield 2] (+2 [S] while I'm a defender.)\n[Tank] (I must be assigned combat damage first.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/20276519677a4d1ebe230aaad7692588e1e8d046-744x1039.png","high"],
 ["unl-037","Shadow Watcher","Unit",[],["Calm"],4,1,5,["Ionia"],"Common","If a friendly unit died during your Beginning Phase this turn, I enter ready.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f6f5ff413efc57d7948b4b9a46a4bba6eebd39d2-744x1039.png","high"],
 ["unl-038","Skyward Strike","Spell",[],["Calm"],2,1,null,[],"Common","Move an enemy unit.\n[Level 6][>] [Stun] an enemy unit. (While you have 6+ XP, get the effect. A stunned unit doesn't deal combat damage this turn.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/998740e590fec024f204ad26ed7e2dad2a0c8d66-744x1039.png","high"],
-["unl-039","Soul Sword","Gear",[],["Calm"],1,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/519361230cb8554cdf0f5dd795e115ffbb5bb932-744x1039.png","high"],
+["unl-039","Soul Sword","Gear",[],["Calm"],1,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)\n[Level 3][>] I have an additional +1 [S]. (While you have 3+ XP, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/519361230cb8554cdf0f5dd795e115ffbb5bb932-744x1039.png","high"],
 ["unl-040","Wuju Apprentice","Unit",[],["Calm"],2,0,2,["Ionia"],"Common","[Hunt] (When I conquer or hold, gain 1 XP.)\n[Level 6][>] When you play me, draw 1. (While you have 6+ XP, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/543789dd1b4b2654392a151d4bb1b0c6263c47dc-744x1039.png","high"],
 ["unl-041","Allay, Eager Admirer","Unit",[],["Calm"],3,0,3,["Yordle","Bandle City"],"Uncommon","[Deflect] (Opponents must pay [A] to choose me with a spell or ability.)\nWhile I'm at a battlefield, your other units here have [Deflect].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/bf1045b559b20d3e86383a07de54cd1893e5a94b-744x1039.png","high"],
 ["unl-042","Back Off","Spell",[],["Calm"],3,0,null,[],"Uncommon","[Hidden] (Hide now for [A] to react with later for [0].)\n[Action] (Play on your turn or in showdowns.)\n[Stun] a unit. (It doesn't deal combat damage this turn.)\nIf you played this from your hand, draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/a0e7f7fa55ae618f94fe48920f92406ddd7e3512-744x1039.png","high"],
@@ -6512,7 +6517,7 @@ RB.Cards.addData([["unl-001","Arena Kingpin","Unit",[],["Fury"],5,0,3,["Yordle",
 ["unl-093","Dragonsoul Sage","Unit",[],["Body"],2,0,1,["Ionia"],"Common","[Reaction][>] [T]: [Add] [1]. (Abilities that add resources can't be reacted to.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2065a3b0fef9779fed8a3d42202606a31acf59ff-744x1039.png","high"],
 ["unl-094","Gemhand Hunter","Unit",[],["Body"],2,0,2,["Yordle","Mount Targon"],"Common","[Hunt] (When I conquer or hold, gain 1 XP.)\n[Level 6][>] I have +1 [S]. (While you have 6+ XP, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d824d666dc5f50c3c513c3f9722f6eafe21c6289-744x1039.png","high"],
 ["unl-095","Grim Resolve","Spell",[],["Body"],2,0,null,[],"Common","[Action] (Play on your turn or in showdowns.)\nGive a friendly unit +3 [S] this turn. When it wins a combat this turn, gain 2 XP.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4705a4ef2589f2a82021f1b70dcdb7e289a88fdf-744x1039.png","high"],
-["unl-096","Hunter's Machete","Gear",[],["Body"],3,0,2,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/374fd9220c204810c2b1abd48217b4d233362753-744x1039.png","high"],
+["unl-096","Hunter's Machete","Gear",[],["Body"],3,0,2,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)\n[Hunt] (When I conquer or hold, gain 1 XP.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/374fd9220c204810c2b1abd48217b4d233362753-744x1039.png","high"],
 ["unl-097","Kinkou Initiate","Unit",[],["Body"],3,0,3,["Ionia"],"Common","When you play me, draw 1 if your other units have total Might 5 or more.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/358c56479ff4a02df622827092265fe4e8373fc2-744x1039.png","high"],
 ["unl-098","Targonian Visionary","Unit",[],["Body"],6,0,6,["Mount Targon"],"Common","[Level 11][>] I have +4 [S]. (While you have 11+ XP, get the effect.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/fe645cecdd1f251218f5bf33225cde6c1e12b67e-744x1039.png","high"],
 ["unl-099","Towering Combatant","Unit",[],["Body"],4,0,3,["Shurima"],"Common","[Shield 2] (+2 [S] while I'm a defender.)\n[Tank] (I must be assigned combat damage first.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2a2eefa9b85684489e97870145eb2f94b20b60ed-744x1039.png","high"],
@@ -6604,7 +6609,7 @@ RB.Cards.addData([["unl-001","Arena Kingpin","Unit",[],["Fury"],5,0,3,["Yordle",
 ["unl-185","Pyke, Bloodharbor Ripper","Legend",[],["Fury","Chaos"],null,null,null,["Pyke"],"Rare","[1], [T]: Return a friendly unit at a battlefield to its owner's hand. Play a Gold gear token exhausted. (It has \"[Reaction][>] Kill this, [T]: [Add] [A].\")","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/8ca1bfde8d898a11a6abc73bbab8fc7092b0dcb4-744x1039.png","high"],
 ["unl-186","Death from Below","Spell",["Signature"],["Fury","Chaos"],4,1,null,["Pyke"],"Epic","Kill a unit at a battlefield. Then, if it had 3 [S] or less, you may play this from your trash for [A].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/17d93a11a252287e3b0f4bbe32722ecc9469ec66-744x1039.png","high"],
 ["unl-187","Vi, Piltover Enforcer","Legend",[],["Fury","Order"],null,null,null,["Vi"],"Rare","When you conquer, if you assigned 3 or more excess damage, you may exhaust me to ready a unit.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b52fca3d644599008c4b1a67ffd359a9f9c4d8d7-744x1039.png","high"],
-["unl-188","Hextech Gauntlets","Gear",["Signature"],["Fury","Order"],3,0,3,["Vi","Equipment"],"Epic","[Equip] [3][A]. This ability's Energy cost is reduced by the Might of the unit you choose. (Pay the cost: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/22755fc744a79fbdcce0ceadfe20d6d0a2b8624a-744x1039.png","high"],
+["unl-188","Hextech Gauntlets","Gear",["Signature"],["Fury","Order"],3,0,3,["Vi","Equipment"],"Epic","[Equip] [3][A]. This ability's Energy cost is reduced by the Might of the unit you choose. (Pay the cost: Attach this to a unit you control.)\nWhen I conquer, if you assigned 3+ excess damage, draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/22755fc744a79fbdcce0ceadfe20d6d0a2b8624a-744x1039.png","high"],
 ["unl-189","Lillia, Bashful Bloom","Legend",[],["Calm","Mind"],null,null,null,["Lillia"],"Rare","[4], [T]: Play a ready 3 [S] Sprite unit token with [Temporary]. This ability costs [1] less for each friendly unit with [Temporary].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7e1554365120c5042947aef8bcac48a07445e9f3-744x1039.png","high"],
 ["unl-190","Lilting Lullaby","Spell",["Signature"],["Calm","Mind"],2,2,null,["Lillia"],"Epic","[Reaction] (Play any time, even before spells and abilities resolve.)\nCounter a spell. Its controller can't play spells this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/272b71b493575e38ff8888ec187cd33e54c0eacc-744x1039.png","high"],
 ["unl-191","Master Yi, Wuju Master","Legend",[],["Calm","Body"],null,null,null,["Master Yi"],"Rare","[Level 6][>] Your units have +1 [S]. (While you have 6+ XP, get the effect.)\n[Level 11][>] Your units enter ready.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/ed9af55066593b4ee738b9529b847f2f738078e0-744x1039.png","high"],
@@ -6659,7 +6664,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 ["ven-008","Ruthless Strike","Spell",[],["Fury"],3,0,null,[],"Common","[Action] (Play on your turn or in showdowns.)\nAs an additional cost to play this, you may discard 1.\nDeal 3 to a unit at a battlefield. If you paid the additional cost, deal 5 to it instead.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/90293ef9407950d171f5fdd040da289a0f6da487-744x1039.png","high"],
 ["ven-009","Baccai Reaper","Unit",[],["Fury"],3,1,4,["Shurima"],"Uncommon","When I attack, you may pay [C] to give me [Assault 2] this turn. (+2 [S] while I'm an attacker.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/14c473be38b3ec40503f44555db9a4168a45bfb4-744x1039.png","high"],
 ["ven-010","Consuming Curse","Spell",[],["Fury"],2,0,null,[],"Uncommon","[Action] (Play on your turn or in showdowns.)\nDeal 2 to a unit at a battlefield. This deals 1 Bonus Damage for each card with this name in your trash.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/4254a96c88275f09c2c41653d46702125bc24d9f-744x1039.png","high"],
-["ven-011","Pendulum Blade","Gear",[],["Fury"],3,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/857a5cee28f403454b1825dd112c07e9ac06b8a4-744x1039.png","high"],
+["ven-011","Pendulum Blade","Gear",[],["Fury"],3,0,1,["Equipment"],"Uncommon","[Equip] [C] ([C]: Attach this to a unit you control.)\nWhen I move to a battlefield, give me +2 [S] this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/857a5cee28f403454b1825dd112c07e9ac06b8a4-744x1039.png","high"],
 ["ven-012","Perfect Execution","Spell",[],["Fury"],3,1,null,[],"Uncommon","Ready a unit and give it [Assault 3] this turn. (+3 [S] while it's an attacker.)\n[Flow] [3][C] (You may play this from your trash for its Flow cost. Then banish it.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/cb13c46f8c3872678b87f68891d9f4a416ba8080-744x1039.png","high"],
 ["ven-013","Shadow Assassin","Unit",[],["Fury"],5,0,5,["Ionia"],"Uncommon","I enter ready if you have a card with my name in your trash.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/d5c1aed33b6aa109ff2baea8b3e0c146af750dcc-744x1039.png","high"],
 ["ven-014","Shadow Fiend","Unit",[],["Fury"],2,0,2,["Ionia"],"Uncommon","[Empower] [2][C] ([2][C]: Empower me. Use only if not Empowered.)\n[Empowered][>] I have [Assault 3]. (+3 [S] while I'm an attacker.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/3bbeed15ac517c2e39c039e376553ce7e1c65f0c-744x1039.png","high"],
@@ -6675,7 +6680,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 ["ven-024","Affectionate Poro","Unit",[],["Calm"],3,0,3,["Poro","Noxus"],"Common","When a combat that I was in ends, if I haven't been dealt damage this turn, draw 1.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/aa5fdc995322af38f540629fcf695f1080a14afb-744x1039.png","high"],
 ["ven-025","Esteemed Hierophant","Unit",[],["Calm"],5,0,5,["Shurima"],"Common","While you control 7 or more runes, prevent all damage that enemy spells and abilities would deal to me.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b47621d2b8efcee4d17de40b16c61fa06e404a2a-744x1039.png","high"],
 ["ven-026","Field Musicians","Unit",[],["Calm"],4,0,3,["Ionia"],"Common","When you play me, give a unit +3 [S] this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e880946b6c99023d9fb1e9aa7d23a0c673b0f6ac-744x1039.png","high"],
-["ven-027","Hand Hammer","Gear",[],["Calm"],2,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/524fedb9116db0eb62380c03e0853c342c53daeb-744x1039.png","high"],
+["ven-027","Hand Hammer","Gear",[],["Calm"],2,0,1,["Equipment"],"Common","[Equip] [C] ([C]: Attach this to a unit you control.)\nI have +2 [S] while at a battlefield with exactly one other unit you control.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/524fedb9116db0eb62380c03e0853c342c53daeb-744x1039.png","high"],
 ["ven-028","Mournful Witness","Unit",[],["Calm"],2,0,2,["Fae","Ionia"],"Common","When a combat that I was in ends, empower me. (I become Empowered if I'm not already.)\n[Empowered][>] I have +2 [S].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/2f31651fc37a3e8bc562d0a361c509c0998d82c8-744x1039.png","high"],
 ["ven-029","Ol' Poro","Unit",[],["Calm"],2,0,4,["Poro","Bandle City"],"Common","I can't be played on your first, second, or third turns.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/267fdc483ff8c740779f23eb8f965105feb030cd-744x1039.png","high"],
 ["ven-030","Serene Ascetic","Unit",[],["Calm"],3,0,3,["Ionia"],"Common","[Empower] [3] ([3]: Empower me. Use only if not Empowered.)\n[Empowered][>] I have [Deflect] and [Shield 3]. (Opponents must pay [A] to choose me with a spell or ability.+3 [S] while I'm a defender.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/7acc2f9fcdec5d2649e4a50dc3c96aeb31b87916-744x1039.png","high"],
@@ -6721,7 +6726,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 ["ven-070","Brutal Hunter","Unit",[],["Body"],3,1,4,["Noxus"],"Common","[Empower] [3] ([3]: Empower me. Use only if not Empowered.)\n[Empowered][>] I have +2 [S] and [Ganking]. (I can move from battlefield to battlefield.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/54122304a3bb1f989faf124cb74fd7d41b029681-744x1039.png","high"],
 ["ven-071","Fretful Feline","Unit",[],["Body"],6,0,5,["Cat","Piltover"],"Common","When I become ready, give me +2 [S] this turn.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/24370c9e33705b393c40f426e221ae851a65dd05-744x1039.png","high"],
 ["ven-072","Guttural Roar","Spell",[],["Body"],2,0,null,[],"Common","[Action] (Play on your turn or in showdowns.)\nGive a unit +2 [S] this turn. If it's [Empowered], give it +4 [S] this turn instead.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/891f0f85b039b16593865c74b90b0640a312e59b-744x1039.png","high"],
-["ven-073","Jagged Cutlass","Gear",[],["Body"],3,0,2,["Equipment"],"Common","Equip [C] ([C]: Attach this to a unit you control.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/22aae23e1ac1797beb50f3f735becfe65b51ee02-744x1039.png","high"],
+["ven-073","Jagged Cutlass","Gear",[],["Body"],3,0,2,["Equipment"],"Common","Equip [C] ([C]: Attach this to a unit you control.)\nI can't be moved by enemy spells and abilities.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/22aae23e1ac1797beb50f3f735becfe65b51ee02-744x1039.png","high"],
 ["ven-074","Legion Marauder","Unit",[],["Body"],2,0,2,["Trifarian","Noxus"],"Common","[Empower] — [1] or [C] (Pay either cost: Empower me. Use only if not Empowered.)\n[Empowered][>] I have +1 [S].","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/15ec9e813e58c9ba96f37e78f09faaaa184ecdad-744x1039.png","high"],
 ["ven-075","Platewyrm Egg","Gear",[],["Body"],3,0,null,[],"Common","This enters exhausted.\n[Empower] — [1], [T] (Pay the cost: Empower this. Use only if not Empowered.)\n[Reaction][>] [T]: [Add] [1]. If this is [Empowered], [Add] [2] instead.","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/f6a3940440a38e34fe306947d663018dd2df7ca8-744x1039.png","high"],
 ["ven-076","Repair Specialist","Unit",[],["Body"],3,0,3,["Zaun"],"Common","I have [Assault] equal to the number of gear you control. (+1 [S] while I'm an attacker for each instance of Assault.)","https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/b1ef578e372e64afbce717384fb8a3b7fd841fc8-744x1039.png","high"],
@@ -8038,7 +8043,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const ownUnitSpec = { key: 'unit', prompt: 'Equip: choose a friendly unit to attach to.', min: 1, max: 1, cand: c => ids(myUnits(c)) };
   const attachRes = c => { const u = c.tc('unit')[0], g = c.card; if (u && g && c.E.isUnit(u) && u.controller === c.controller) c.E.attach(c.state, g, u, c.controller); };
   // equip: {any: 1} baut die Standard-Equip-Faehigkeit ([A], Index 0, auch fuer Weaponmaster/cardInfo.equip); die zweite Faehigkeit ist die Alternative "exhaust a friendly unit".
-  define('rad-150', { textDe: 'Equip: [A] oder erschöpfe eine eigene Einheit. +3 Macht.', equip: { any: 1 },
+  define('rad-150', { textDe: 'Equip: [A] oder erschöpfe eine eigene Einheit. +3 Macht und Ganking für die Einheit.', gives: ['Ganking'], equip: { any: 1 },
     activated: [
       { text: 'Equip: exhaust a friendly unit', equip: true, cost: {},
         targets: [ownUnitSpec, { key: 'tired', cost: true, costAction: 'exhaust', prompt: 'Equip cost: exhaust a friendly unit.', min: 1, max: 1, cand: c => ids(myUnits(c).filter(u => !u.exhausted)) }],
@@ -8224,10 +8229,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // ---- Reine Equipment-Karten (Equip, Might-Bonus kommen aus den Rohdaten) ----
   define('sfd-095', { textDe: 'Equip [C]. +2 Macht für die Einheit.' });                    // Doran's Blade
-  define('sfd-102', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                    // Hexdrinker
-  define('sfd-108', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                    // Warmog's Armor
-  define('sfd-115', { textDe: 'Equip [C]. +2 Macht für die Einheit.' });                    // Trinity Force
-  define('sfd-118', { textDe: 'Equip [1][C]. +2 Macht für die Einheit.' });                 // Boneshiver
+  define('sfd-102', { textDe: 'Equip [C]. +1 Macht und Deflect für die Einheit.', gives: ['Deflect'] });                    // Hexdrinker
+  define('sfd-108', { ...RB.EquipFx['sfd-108'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                    // Warmog's Armor
+  define('sfd-115', { ...RB.EquipFx['sfd-115'], textDe: 'Equip [C]. +2 Macht für die Einheit.' });                    // Trinity Force
+  define('sfd-118', { ...RB.EquipFx['sfd-118'], textDe: 'Equip [1][C]. +2 Macht für die Einheit.' });                 // Boneshiver
 
   // ---- Reine Schluesselwort-Einheiten ----
   define('sfd-092', { textDe: WM });                                                         // Combat Chef
@@ -8381,7 +8386,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // ---- Reine Datenkarten (Keywords/Equip kommen aus den Rohdaten) ----
   define('sfd-037', { textDe: 'Deflect. Gegner müssen [A] bezahlen, um mich mit einem Zauber oder einer Fähigkeit zu wählen.' });   // Navori Scout
-  define('sfd-042', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                                              // Brutalizer
+  define('sfd-042', { ...RB.EquipFx['sfd-042'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                                              // Brutalizer
   define('sfd-051', { textDe: 'Equip [C]. +1 Macht für die Einheit. Würde die Einheit sterben, töte stattdessen dies; heile sie, erschöpfe sie und rufe sie zurück.', equipReplaceDeath: () => true });                                                              // Guardian Angel
   define('sfd-056', { textDe: 'Quick-Draw. Equip [C]. +3 Macht für die Einheit.' });                                                  // Sterak's Gage
 
@@ -8546,11 +8551,11 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const isBf = z => z === 'bf0' || z === 'bf1';
 
   // ---- Equipment / reine Datenkarten ----
-  define('sfd-124', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                  // Doran's Ring
+  define('sfd-124', { ...RB.EquipFx['sfd-124'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                  // Doran's Ring
   define('sfd-133', { textDe: 'Equip [C]. +2 Macht und Ganking für die Einheit.', gives: ['Ganking'] });                                  // Boots of Swiftness
-  define('sfd-134', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                  // Cull
+  define('sfd-134', { ...RB.EquipFx['sfd-134'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                  // Cull
   define('sfd-127', { textDe: 'Weaponmaster: when you play me, you may attach a friendly Equipment to me for [A] less, even if it is already attached.' });   // Master Bingwen
-  define('sfd-150', { textDe: 'Equip: [C], recycle 2 Karten aus deinem Friedhof. +2 Macht für die Einheit.' });   // Last Rites
+  define('sfd-150', { ...RB.EquipFx['sfd-150'], textDe: 'Equip: [C], recycle 2 Karten aus deinem Friedhof. +2 Macht für die Einheit.' });   // Last Rites
 
   // ---- Einheiten ----
   define('sfd-121', { textDe: 'Wenn du eine Karte verdeckt spielst (aufdeckst), spiele ein Gold (erschöpft).',   // Black Market Broker
@@ -8714,7 +8719,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   C.register({ id: 'sand_soldier', name: 'Sand Soldier', type: 'token', supertypes: ['Token'], domains: [], energy: null, power: null, might: 2, tags: ['Sand Soldier'], textDe: 'Sand-Soldier-Token (2 Macht).' });
 
   // ---- Equipment (Gear mit [Equip]): Equip-Aktion, Might-Bonus und Quick-Draw kommen aus den Rohdaten/der Engine; nur der Text fehlt ----
-  define('sfd-033', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                      // Doran's Shield
+  define('sfd-033', { textDe: 'Equip [C]. +1 Macht und Tank für die Einheit.', gives: ['Tank'] });                                      // Doran's Shield
   define('sfd-022', { textDe: 'Quick-Draw. Equip [C]. +2 Macht für die Einheit.' });                           // Long Sword
   define('sfd-178', { textDe: 'Equip: [C], töte eine eigene Einheit. +4 Macht für die Einheit.' });            // Blade of the Ruined King (Equip-Zusatzkosten: Einheit opfern)
 
@@ -8788,9 +8793,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Ganking'], until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(u) + ' Ganking (this turn).'); } } }] });
 
   // Equipment ohne weiteren Text (Equip aus den Rohdaten)
-  define('sfd-009', { textDe: 'Equip [C].' });                          // Serrated Dirk
-  define('sfd-016', { textDe: 'Equip [C].' });                          // Recurve Bow
-  define('sfd-030', { textDe: 'Equip [1][C]. +2 Macht für die Einheit.' });   // Skyfall of Areion
+  define('sfd-009', { textDe: 'Equip [C]. Assault 2 für die Einheit.', gives: ['Assault 2'] });                          // Serrated Dirk
+  define('sfd-016', { ...RB.EquipFx['sfd-016'], textDe: 'Equip [C].' });                          // Recurve Bow
+  define('sfd-030', { ...RB.EquipFx['sfd-030'], textDe: 'Equip [1][C]. +2 Macht für die Einheit.' });   // Skyfall of Areion
 
   // Void Drone: kostet [2] weniger, wenn von ausserhalb der Hand gespielt.
   define('sfd-010', { textDe: 'Ich kosten [2] weniger, wenn ich von einem anderen Ort als deiner Hand gespielt werde.',
@@ -8928,9 +8933,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
         c => { if (c.yes('g') && c.card && !c.card.exhausted) { c.card.exhausted = true; c.E.playGold(c.state, c.controller, 1); c.log('exhausts Chemtech Cask and plays a Gold (exhausted).'); } }] }] });
 
   // Cloth Armor / Experimental Hexplate / World Atlas: reine Equipment-Datenkarten
-  define('sfd-064', { textDe: 'Quick-Draw. Equip [C]. +0 Macht für die Einheit.' });
+  define('sfd-064', { textDe: 'Quick-Draw. Equip [C]. +0 Macht und Shield 2 für die Einheit.', gives: ['Shield 2'] });
   define('sfd-073', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });
-  define('sfd-086', { textDe: 'Equip [C]. +2 Macht für die Einheit.' });
+  define('sfd-086', { ...RB.EquipFx['sfd-086'], textDe: 'Equip [C]. +2 Macht für die Einheit.' });
 
   // Forecaster: Deine Mechs haben Vision.
   define('sfd-065', { textDe: 'Deine Mechs haben Vision (beim Spielen: oberste Karte ansehen, darf recycelt werden).',
@@ -9086,9 +9091,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const allUnits = c => c.E.unitsOnBoard(c.state);
 
   // ---- Equipment / reine Datenkarten ----
-  define('sfd-153', { textDe: 'Equip [C]. +0 Macht für die Einheit.' });                    // Eye of the Herald
+  define('sfd-153', { ...RB.EquipFx['sfd-153'], textDe: 'Equip [C]. +0 Macht für die Einheit.' });                    // Eye of the Herald
   define('sfd-161', { textDe: 'Equip [C]. +3 Macht für die Einheit.' });                    // B.F. Sword
-  define('sfd-172', { textDe: 'Equip [C]. +1 Macht für die Einheit.' });                    // Sacred Shears
+  define('sfd-172', { ...RB.EquipFx['sfd-172'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                    // Sacred Shears
   define('sfd-156', { textDe: 'Assault 2 (+2 Macht, solange ich angreife).' });             // Laurent Duelist
 
   // ---- Gold / Tokens ----
@@ -9306,10 +9311,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     resolve(c) { for (const u of myUnitsTagged(c, 'Mech')) c.E.addMod(u, { might: 1, until: 'endOfTurn' }); } });
   // Reine Datenkarten (Quick-Draw/Equip/Temporary/Unique kommen aus den Rohdaten)
   define('sfd-186', { textDe: 'Quick-Draw. Equip [A]. Temporary. +3 Macht für die Einheit.' });             // Spinning Axe
-  define('sfd-190', { textDe: 'Unique. Equip [A]. +3 Macht für die Einheit.' });                            // Forgefire Cape
-  define('sfd-191', { textDe: 'Unique. Equip [A]. +3 Macht für die Einheit.' });                            // Rabadon's Deathcrown
+  define('sfd-190', { ...RB.EquipFx['sfd-190'], textDe: 'Unique. Equip [A]. +3 Macht für die Einheit.' });                            // Forgefire Cape
+  define('sfd-191', { ...RB.EquipFx['sfd-191'], textDe: 'Unique. Equip [A]. +3 Macht für die Einheit.' });                            // Rabadon's Deathcrown
   // Shurelya's Requiem: Wenn du dies spielst, mache deine Einheiten bereit.
-  define('sfd-192', { textDe: 'Unique. Equip [A]. +2 Macht. Wenn du dies spielst, mache deine Einheiten bereit.',
+  define('sfd-192', { textDe: 'Unique. Equip [A]. +2 Macht. Wenn du dies spielst, mache deine Einheiten bereit. Deine Einheiten hier haben Ganking.', givesHere: ['Ganking'],
     triggers: [{ on: 'play', text: 'I am played: ready your units.',
       resolve(c) { let n = 0; for (const u of friendly(c)) if (u.exhausted) { c.E.readyCard(c.state, u, c.controller); n++; } c.log('readies ' + n + ' unit(s) ready.'); } }] });
   // Void Rush: Deckt die obersten 2 Karten deines Main Decks auf. Du darfst eine spielen ([2] billiger). Ziehe die nicht gespielten.
@@ -9565,7 +9570,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     modTriggers: [{ on: 'winCombat', who: 'self', text: 'Grim Resolve: combat won, 2 XP.', resolve(c) { c.E.gainXP(c.state, c.controller, 2, 'Grim Resolve'); } }],
     resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.addMod(u, { might: 3, until: 'endOfTurn', trig: { defId: c.defId, idx: 0 } }); } });
   // Hunter's Machete: Equip [C], +2 Macht (reine Daten)
-  define('unl-096', { textDe: 'Equip [C]. +2 Macht.' });
+  define('unl-096', { ...RB.EquipFx['unl-096'], textDe: 'Equip [C]. +2 Macht.' });
   // Kinkou Initiate: Wenn du mich spielst, ziehe 1, wenn die Macht deiner anderen Einheiten zusammen 5+ ist.
   define('unl-097', { textDe: 'Wenn du mich spielst, ziehe 1, falls deine anderen Einheiten zusammen mindestens 5 Macht haben.',
     triggers: [{ on: 'play', text: 'I am played: Draw 1 if other units have a combined Might of 5+.',
@@ -9749,7 +9754,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Mutated Mouser: Shield 2, Tank (reine Schluesselwoerter)
   define('unl-036', { textDe: 'Shield 2 (+2 Macht als Verteidiger). Tank.' });
   // Soul Sword: Equip [C], +1 Macht (reine Daten)
-  define('unl-039', { textDe: 'Equip [C]. +1 Macht.' });
+  define('unl-039', { ...RB.EquipFx['unl-039'], textDe: 'Equip [C]. +1 Macht.' });
   // Wuju Apprentice: Hunt. Level 6: Wenn du mich spielst, ziehe 1.
   define('unl-040', { textDe: 'Hunt. Level 6: Wenn du mich spielst, ziehe 1.',
     triggers: [{ on: 'play', text: 'Level 6: I am played: Draw 1.', condition: c => c.E.hasLevel(c.state, c.controller, 6), resolve(c) { if (c.E.hasLevel(c.state, c.controller, 6)) c.draw(1); } }] });
@@ -10096,7 +10101,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       resolve(c) { c.E.playGold(c.state, c.controller, 2); c.log('plays two Gold (exhausted).'); } }] });
 
   // Blighted Battleaxe: Equip [1][C], +4 Macht (Rohdaten)
-  define('unl-019', { textDe: 'Equip [1][C]. +4 Macht.' });
+  define('unl-019', { ...RB.EquipFx['unl-019'], textDe: 'Equip [1][C]. +4 Macht.' });
 
   // Grim Apothecary: Ambush. Wenn du mich spielst, darfst du eine eigene Einheit auf einem Battlefield auf die Hand zurueckgeben.
   define('unl-021', { textDe: 'Ambush. Wenn du mich spielst, darfst du eine eigene Einheit auf einem Battlefield auf die Hand ihres Besitzers zurückgeben.',
@@ -10569,7 +10574,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // ---------------- Signature / Legende ----------------
   define('unl-186', { textDe: 'Töte eine Einheit auf einem Battlefield. Hatte sie Macht 3 oder weniger, darfst du dies für [A] aus deinem Trash spielen.', targets: [unitAtBf],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const m = c.E.getMight(c.state, u); c.E.kill(c.state, u); if (m <= 3 && c.task) c.task.replay = { player: c.controller, cost: { energy: 0, power: 0, any: 1 }, prompt: 'Play Death from Below from your trash for [A]?' }; } });
-  define('unl-188', { textDe: 'Equip [3][A]; die Energiekosten sinken um die Macht der gewählten Einheit. +3 Macht.', equip: { energy: 3, any: 1 },
+  define('unl-188', { ...RB.EquipFx['unl-188'], textDe: 'Equip [3][A]; die Energiekosten sinken um die Macht der gewählten Einheit. +3 Macht.', equip: { energy: 3, any: 1 },
     equipCostMod: (state, host, ids_) => { const u = EE().getCard(state, ids_[0]); return u ? { energy: -EE().getMight(state, u) } : null; } });
   define('unl-197', { textDe: 'Reaction. Erschöpfen: Füge [1] hinzu. Gib diese Energie nur während Showdowns aus.',
     activated: [{ text: 'Reaction, Exhaust: add [1] (spendable only in showdowns).', timing: 'reaction', cost: { exhaust: true }, mana: { energy: 1, showdownOnly: true }, condition: c => !!c.state.showdown }] });
@@ -10812,7 +10817,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   define('ven-074', { textDe: 'Empower – [1] oder [C]. Empowered: Ich habe +1 Macht.' });
   // Jagged Cutlass: Equipment (+2 Macht, Equip [C]) komplett aus den Rohdaten.
   // (Rohtext ohne Klammern um "Equip": Equip-Kosten daher explizit.)
-  define('ven-073', { textDe: 'Equip [C]. +2 Macht.' });
+  define('ven-073', { ...RB.EquipFx['ven-073'], textDe: 'Equip [C]. +2 Macht.' });
 
   // Platewyrm Egg: kommt erschoepft; Empower [1], [T] (Rohtext); Reaction, [T]: [Add] [1], Empowered stattdessen [2].
   // ([Reaction] steht hier nur vor der Faehigkeit, die Karte selbst ist kein Reaction-Gear.)
@@ -10971,7 +10976,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     triggers: [{ on: 'play', text: 'I am played: a unit gets +3 Might this turn.', targets: [unitAny(1)],
       resolve(c) { const u = c.tc('unit')[0]; if (u) mightTurn(c, u, 3); } }] });
   // Hand Hammer: reines Equipment (Equip [C], +1 Macht).
-  define('ven-027', { textDe: 'Equip [C]. +1 Macht.' });
+  define('ven-027', { ...RB.EquipFx['ven-027'], textDe: 'Equip [C]. +1 Macht.' });
   // Ol' Poro: Kann nicht in deinem ersten, zweiten oder dritten Zug gespielt werden.
   define('ven-029', { textDe: 'Ich kann nicht in deinem ersten, zweiten oder dritten Zug gespielt werden.', destOk: (state, p) => (state.players[p].turnCount || 0) > 3 });
   // Serene Ascetic: Empower [3]; Empowered: Deflect und Shield 3 (aus dem Text gelesen).
@@ -11346,7 +11351,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n + ((c.task && c.task.bonus) || 0) }); } });
 
   // Pendulum Blade: reines Equipment (Equip [C], +1 Macht).
-  define('ven-011', { textDe: 'Equip [C]. +1 Macht.' });
+  define('ven-011', { ...RB.EquipFx['ven-011'], textDe: 'Equip [C]. +1 Macht.' });
 
   // Perfect Execution: Mache eine Einheit bereit; sie erhaelt Assault 3 in diesem Zug. (Flow aus dem Text)
   define('ven-012', { textDe: 'Mache eine Einheit bereit; sie erhält Assault 3 in diesem Zug. Flow [3][C] (aus dem Trash spielbar, danach verbannt).', targets: [unitAny(1)],
@@ -12287,13 +12292,16 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   }
   function equipBonus(state, unit) {
     const eq = equipmentOf(state, unit); if (!eq.length) return 0;
-    let n = 0; for (const g of eq) n += defs[g.defId].might || 0;
+    let n = 0; for (const g of eq) { const gd = defs[g.defId]; n += gd.might || 0; if (gd.equipMightExtra) n += gd.equipMightExtra(state, g, unit) || 0; }   // equipMightExtra: bedingter Zusatz-Might (Brutalizer, Hand Hammer, Soul Sword)
     const ud = defs[unit.defId]; if (ud.equipBonusMult) n *= ud.equipBonusMult(state, unit) || 1;   // Gearhead: doppelter Bonus
     return n;
   }
   function equipKws(state, unit) {
     const out = []; if (!isUnitCard(unit)) return out;
     for (const g of equipmentOf(state, unit)) { const gv = defs[g.defId].gives; if (gv) for (const k of gv) out.push(k); }
+    if (RB.Cards.flags.givesHere) for (let p = 0; p < 2; p++) for (const g of state.players[p].base) {   // givesHere (Shurelya's Requiem): "Your units here have ..." - Einheiten des Gear-Kontrolleurs am Ort der angelegten Einheit
+      const gh = g.attachedTo && defs[g.defId].givesHere; if (!gh || g.controller !== unit.controller) continue;
+      const host = getCard(state, g.attachedTo); if (host && host.zone === unit.zone && isBoardZone(host.zone)) for (const k of gh) out.push(k); }
     return out;
   }
   function releaseEquipment(state, unit) { for (const g of equipmentOf(state, unit)) unattach(state, g); }
@@ -12309,7 +12317,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (!gear || !unit || !isGearCard(gear) || !isUnitCard(unit) || gear.zone !== 'base' || !isBoardZone(unit.zone)) return false;
     if (gear.attachedTo === unit.id) return false;
     if (gear.attachedTo) unattach(state, gear);
-    gear.attachedTo = unit.id;
+    gear.attachedTo = unit.id; gear.attachTurn = state.turn;
     L(state, gear.controller, cardName(gear) + ' is attached to ' + cardName(unit) + '.', { kind: 'effect' });
     fire(state, { type: 'attach', player: by === undefined ? gear.controller : by, cardId: unit.id, gearId: gear.id });
     return true;
@@ -12715,14 +12723,16 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     }
     if (deadCard && DEAD_EVENTS[ev.type]) sources.push({ card: deadCard, ctrl: ev.player !== undefined && ev.type !== 'discard' ? ev.player : deadCard.owner, kind: 'dead' });
     if (deadCard && ev.type === 'death' && ev.equipIds && RB.Cards.flags.equipTriggers) for (const gid of ev.equipIds) { const g = getCard(state, gid); if (g && defs[g.defId].equipTriggers) sources.push({ card: deadCard, ctrl: ev.player, kind: 'dead', trigDef: g.defId, trigSet: 'equipTriggers', tbase: 1000 }); }   // Deathknell des angelegten Equipments (The Zero Drive)
+    if (ev.type === 'conquer' && ev.bf && !ev.synthetic) for (const u of unitsAtZone(state, ev.bf)) if (u.controller === ev.player && !u.attachedTo) u.conqTurn = state.turn;   // "Ich habe in diesem Zug erobert" (Blighted Battleaxe)
     for (const s of sources) {
       const d = defs[s.card.defId], trigs = s.trigDef ? defs[s.trigDef][s.trigSet] : d.triggers, tbase = s.trigDef ? s.tbase : 0; if (!trigs) continue;
       if (ev.onlyUnits && s.kind !== 'unit') continue;
       for (let ti = 0; ti < trigs.length; ti++) {
         if (s.only !== undefined && s.only !== ti) continue;
         const tr = trigs[ti], idx = tbase + ti;
-        if (tr.on !== ev.type) continue;
-        const who = tr.who || (SELF_EVENTS[ev.type] ? 'self' : ((ev.type === 'conquer' || ev.type === 'hold') && s.kind === 'unit' && selfScoped(d, ev.type) ? 'self' : 'you'));   // "When I conquer/hold" (Einheiten): nur am eigenen Battlefield
+        const alias = tr.on !== ev.type && s.kind === 'unit' && (ev.type === 'conquer' || ev.type === 'hold') && (tr.on === 'conquer' || tr.on === 'hold') && swapsHoldConquer(state, s.card);   // Skyfall of Areion: Halte-Effekte sind auch Eroberungs-Effekte und umgekehrt
+        if (tr.on !== ev.type && !alias) continue;
+        const who = tr.who || (SELF_EVENTS[ev.type] ? 'self' : ((ev.type === 'conquer' || ev.type === 'hold') && s.kind === 'unit' && selfScoped(d, alias ? tr.on : ev.type) ? 'self' : 'you'));   // "When I conquer/hold" (Einheiten): nur am eigenen Battlefield
         if (s.kind === 'dead' && who !== 'self') continue;
         if (s.kind === 'zoned' && tr.zone !== s.card.zone) continue;
         if (who === 'self') {
@@ -12770,6 +12780,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     }
   }
   // Zusaetzliche Ausloesungen von Eroberungs-/Halte-Effekten des Spielers p am Battlefield bf (def.extraConquer / def.extraHold (state, src, p, bf) -> n)
+  const swapsHoldConquer = (state, u) => isUnitCard(u) && equipmentOf(state, u).some(g => defs[g.defId].swapHoldConquer);
   function extraTimes(state, kind, p, bf) {
     const hk = kind === 'conquer' ? 'extraConquer' : 'extraHold'; if (!RB.Cards.flags[hk]) return 0;
     let n = 0; for (const o of permanents(state)) if (!o.attachedTo && o.controller === p && defs[o.defId][hk]) n += defs[o.defId][hk](state, o, p, bf) || 0;
@@ -13422,6 +13433,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     { const pi = target.mods.findIndex(m => m.preventNext); if (pi >= 0) { target.mods.splice(pi, 1); L(state, o.controller, 'The next damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); return 0; } }   // einmalige Schadensverhinderung (Counter Strike), auch Kampfschaden
     let bonus = o.bonus || 0;
     if (o.kind !== 'combat') for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.bonusDamage) bonus += sd.bonusDamage(state, src, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }); }
+    if (o.kind !== 'combat') for (let p = 0; p < 2; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; if (gd) bonus += gd(state, g, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }) || 0; }   // angelegtes Gear (Rabadon's Deathcrown)
     let total = amount + bonus; let mult = 1; for (const m of target.mods) if (m.damageMult) mult *= m.damageMult;   // Mod damageMult (Lotus Trap: doppelter Schaden bis Zugende)
     total *= mult;
     for (const m of target.mods) if (m.preventAmount > 0 && total > 0) { const cut = Math.min(m.preventAmount, total); m.preventAmount -= cut; total -= cut; L(state, o.controller, cut + ' damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); }   // "Prevent the next N damage" (Ki Barrier)
@@ -13534,6 +13546,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function moveUnit(state, card, to, o) {
     const from = card.zone; if (from === to) return false;
     if (to === 'base' && blocksMoveToBase(state, card)) return false;
+    { const by0 = (o && o.by !== undefined) ? o.by : (CAUSE ? CAUSE.ctrl : null); if (by0 !== null && by0 !== undefined && by0 !== card.controller && isUnitCard(card) && equipmentOf(state, card).some(g => defs[g.defId].cantBeMovedByEnemy)) { L(state, card.controller, cardName(card) + ' cannot be moved by enemy spells and abilities.', { kind: 'effect' }); return false; } }   // Jagged Cutlass
     detach(state, card); card.zone = to; card.attacking = false; card.defending = false;
     if (to === 'base') state.players[card.controller].base.push(card); else getBf(state, to).units.push(card);
     card.moves = (card.moves || 0) + 1;
@@ -15326,6 +15339,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       // --- Schluesselwoerter
       for (const m of card.mods) if (m.keywords) for (const k of m.keywords) add('keyword', 'Gains ' + k, null, dmod(m) || 'Effect', untilLabel(m.until), m.srcId);
       for (const g of equipmentOf(state, card)) { const gv = defs[g.defId].gives; if (gv) for (const k of gv) add('keyword', 'Gains ' + k + ' (Equipment)', null, defs[g.defId].name, 'permanent', g.id); }
+      if (RB.Cards.flags.givesHere && isUnitCard(card)) for (const k of equipKws(state, card)) { if (!(equipmentOf(state, card).some(g => (defs[g.defId].gives || []).indexOf(k) >= 0))) add('keyword', 'Gains ' + k + ' (Equipment here)', null, null, 'permanent', null); }
       if (card.empowered && d.empoweredKws) for (const k of d.empoweredKws) add('keyword', 'Gains ' + k + ' (Empower)', null, 'Empower', 'permanent');
       if (RB.Cards.flags.grants && grantDepth === 0) { grantDepth++; try { for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.grants) { const gr = sd.grants(state, src, card); if (gr) for (const k of gr) add('keyword', 'Gains ' + k, null, sd.name, 'while active', src.id); } } } finally { grantDepth--; } }
       // --- Zustaende
