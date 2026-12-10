@@ -1198,10 +1198,10 @@ textarea.code { width: 100%; background: #07111f; border: 1px solid #2d4262; bor
 .cw .card.full .might { position: static; transform: none; flex: none; margin-left: auto; min-width: calc(var(--u) * 2); height: calc(var(--u) * 1.75); font-size: calc(var(--u) * 1.05); border-radius: calc(var(--u) * .5); box-shadow: 0 .1em .3em rgba(0, 0, 0, .6); }
 
 /* ---------- Reservierte Hinweiszeile (zwischen Brett und Hand) ---------- */
-:root { --hint: 24px; }
-.tboard { bottom: calc(var(--hb) + var(--hint)); }
-.chainbox { top: calc(var(--hh) + (100% - var(--hh) - var(--hb) - var(--hint)) * .5); }
-.hintbar { position: absolute; left: 8px; right: 8px; bottom: var(--hb); height: var(--hint); z-index: 28; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none; min-width: 0; }
+:root { --hint: 24px; --hgh: 0px; }
+.tboard { bottom: calc(var(--hb) + var(--hint) + var(--hgh, 0px)); }
+.chainbox { top: calc(var(--hh) + (100% - var(--hh) - var(--hb) - var(--hint) - var(--hgh, 0px)) * .5); }
+.hintbar { position: absolute; left: 8px; right: 8px; bottom: calc(var(--hb) + var(--hgh, 0px)); height: var(--hint); z-index: 28; display: flex; align-items: center; justify-content: center; gap: 8px; pointer-events: none; min-width: 0; }
 .hintbar.empty { display: none; }
 .hint-txt { pointer-events: auto; flex: 0 1 auto; min-width: 0; max-width: 72%; height: 100%; display: flex; align-items: center; gap: .6em; padding: 0 14px; border-radius: 999px; background: rgba(8, 18, 33, .93); border: 1px solid var(--gold-d); box-shadow: 0 2px 10px rgba(0, 0, 0, .5);
   font-size: clamp(10.5px, calc(var(--hint) * .52), 14px); font-weight: 700; color: #f3e6c4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1908,7 +1908,7 @@ html.is-mobile .game, html.is-mobile .table { padding-left: var(--sal); padding-
 .is-mobile .hand-me { right: calc(var(--m-fab) + 24px + var(--sar)); left: var(--sal); }
 
 /* ---------- Hinweis: schwebende Pille ueber dem Handstreifen ---------- */
-.is-mobile .hintbar { left: calc(var(--m-rail) + 24px); right: calc(var(--m-fab) + 24px + var(--sar)); bottom: calc(var(--m-hs) + var(--sab) + 4px); height: 22px; z-index: 30; }
+.is-mobile .hintbar { left: calc(var(--m-rail) + 24px); right: calc(var(--m-fab) + 24px + var(--sar)); bottom: calc(var(--m-hs) + var(--sab) + 4px + var(--hgm, 0px)); height: 22px; z-index: 30; }
 .is-mobile .hint-txt { max-width: 100%; font-size: 11.5px; padding: 0 12px; }
 .is-mobile .hint-btns .btn, .is-mobile .hintbar .paysrc .btn { min-height: 34px; font-size: 12px; }
 
@@ -1989,7 +1989,7 @@ html.is-mobile.m-car .game { filter: blur(1px); }
 }
 
 /* Hand ausgeklappt (Mulligan / Auswahl in der Hand): Hinweis und Knopf ueber die Karten */
-.is-mobile.m-handup .hintbar { bottom: calc(var(--m-hv) + var(--sab) + 6px); left: calc(var(--m-rail) + 12px); }
+.is-mobile.m-handup .hintbar { bottom: calc(var(--m-hv) + var(--sab) + 6px + var(--hgm, 0px)); left: calc(var(--m-rail) + 12px); }
 .is-mobile.m-handup .actionbox { z-index: 72; }
 
 /* Battlefield-Karte links in der Lane (Name + Textanfang sichtbar), Einheiten rechts daneben statt davor */
@@ -2288,14 +2288,14 @@ html.xp-tap .rb-root { cursor: crosshair; }
 .scol { position: relative; }
 
 /* ---- Desktop-Lane (v12.1): Battlefield-Karte links, Einheiten in eigenen Reihen rechts (Gegner oben, eigene unten), nichts verdeckt die Karte ---- */
-html:not(.is-mobile) .bf { --bfw: min(36cqh, 18cqw); }
-html:not(.is-mobile) .bf .cw.bfc { --cw: min(36cqh, 18cqw); }
+html:not(.is-mobile) .bf { --bfw: min(calc(36cqh * var(--csz, 1)), calc(18cqw * var(--csz, 1))); }
+html:not(.is-mobile) .bf .cw.bfc { --cw: var(--bfw); }
 html:not(.is-mobile) .bf .bfwrap { left: 8px; transform: translateY(-50%); }
-html:not(.is-mobile) .bf-name { left: calc(8px + min(36cqh, 18cqw) * .71); max-width: min(44%, 220px); }
-html:not(.is-mobile) .bf-side { padding-left: calc(min(36cqh, 18cqw) * 1.42 + 24px); padding-right: 62px; --avail: calc(100cqw - min(36cqh, 18cqw) * 1.42 - 86px); }
-html:not(.is-mobile) .bf-mid { left: calc(min(36cqh, 18cqw) * 1.42 + 24px); right: 8px; }
-html:not(.is-mobile) .bf-gear { left: calc(50% + min(36cqh, 18cqw) * .71 - 10px); right: auto; }
-html:not(.is-mobile) .bf-hid { left: auto; right: calc(50% - min(36cqh, 18cqw) * .71 + 60px); }
+html:not(.is-mobile) .bf-name { left: calc(8px + var(--bfw) * .71); max-width: min(44%, 220px); }
+html:not(.is-mobile) .bf-side { padding-left: calc(var(--bfw) * 1.42 + 24px); padding-right: 62px; --avail: calc(100cqw - var(--bfw) * 1.42 - 86px); }
+html:not(.is-mobile) .bf-mid { left: calc(var(--bfw) * 1.42 + 24px); right: 8px; }
+html:not(.is-mobile) .bf-gear { left: calc(50% + var(--bfw) * .71 - 10px); right: auto; }
+html:not(.is-mobile) .bf-hid { left: auto; right: calc(50% - var(--bfw) * .71 + 60px); }
 html:not(.is-mobile) .bf .units { --cwu: min(var(--cu), 30cqh); }
 html:not(.is-mobile) .bf .units > * + *,
 html:not(.is-mobile) .bf .units .cw + .cw { margin-left: clamp(calc(var(--cwu) * -.7), calc((var(--avail, 100cqw) - var(--n, 1) * var(--cwu)) / max(var(--n, 1) - 1, 1)), 4px); }
@@ -2366,7 +2366,7 @@ html.is-mobile { --csz: var(--csz-m, 1); }
 html.m-fan:not(.m-handup) .hand-me .hand-sort { top: -38px; }
 .m-fanact .fa-mv { min-width: 44px; }
 /* Kampf-Pille "N vs M": mittig zwischen Kontroll-Flag (links) und Kampf/Fokus/Angreifer-Label (rechts) statt ueber dem rechten Label */
-html:not(.is-mobile) .bf-sum.vs { right: auto; left: calc(50% + (min(36cqh, 18cqw) * 1.42 + 24px) / 2 - 4px); transform: translate(-50%, -50%); justify-content: center; }
+html:not(.is-mobile) .bf-sum.vs { right: auto; left: calc(50% + (var(--bfw) * 1.42 + 24px) / 2 - 4px); transform: translate(-50%, -50%); justify-content: center; }
 /* Handy: im Kampf ist neben "N vs M" kein Platz fuer die Kontroll-/Fokus-Labels; der Angreifer steht im Banner (.sd-who), Kontrolle zeigt der Rahmen */
 .sd-banner .sd-who { display: none; }
 .is-mobile .bf:has(.bf-sum.vs) .bf-mid .bf-l, .is-mobile .bf:has(.bf-sum.vs) .bf-mid .bf-r { display: none; }
@@ -2504,6 +2504,51 @@ html.is-mobile .ch-list2 { max-height: none; }
 .ch-item.slim .ch-dest { margin-top: 1px; } .ch-item.slim .ch-dst, .ch-item.slim .ch-chip { font-size: 11px; }
 .ch-dest-hl { outline: 3px solid #6ff0a0 !important; outline-offset: 2px; box-shadow: 0 0 22px 6px rgba(111, 240, 160, .75) !important; }
 html.is-mobile .ch-dst, html.is-mobile .ch-chip { font-size: 10.5px; padding: 0 6px 0 4px; }
+
+/* v14: priority line, "in response to", stack offset, resolving pulse, outcome stamps */
+.ch-prio { align-self: stretch; display: flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; color: var(--cs, #ffd35a); background: rgba(8, 18, 33, .9); border: 1px solid color-mix(in srgb, var(--cs, #ffd35a) 55%, transparent); border-radius: 8px; padding: 3px 9px; line-height: 1.25; pointer-events: none; }
+.ch-prio .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--cs, #ffd35a); flex: none; }
+.chainbox.st-react .ch-prio .pdot { animation: chdot 1s ease-in-out infinite alternate; }
+@keyframes chdot { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cs) 70%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
+.ch-resp { color: #bcd0ee; font-size: 10.5px; font-weight: 600; } .ch-resp i { font-style: normal; color: #6ff0a0; font-weight: 900; } .ch-resp b { color: #fff; }
+.ch-item.back { margin-left: min(calc(var(--i, 0) * 3px), 12px); box-shadow: 0 2px 0 -1px #0a1424, 0 4px 0 -2px #1b2f4d; }
+.ch-item.top.resolving { animation: chres 1.1s ease-in-out infinite alternate; }
+.ch-item.top.resolving .ch-next { animation: chtxt 1.1s ease-in-out infinite alternate; }
+@keyframes chres { from { box-shadow: 0 0 0 1px var(--cs, #ffd35a), 0 0 8px color-mix(in srgb, var(--cs, #ffd35a) 30%, transparent); } to { box-shadow: 0 0 0 2px var(--cs, #ffd35a), 0 0 20px color-mix(in srgb, var(--cs, #ffd35a) 70%, transparent); } }
+@keyframes chtxt { from { opacity: .7; } to { opacity: 1; } }
+.ch-ghost { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 9px; background: #1a2236; border: 1px dashed #4a5a78; border-left: 4px solid var(--me); color: #aab7cf; overflow: hidden; flex: none; animation: chghost .5s ease-out 1.1s forwards; }
+.ch-ghost.opp { border-left-color: var(--opp); }
+.ch-ghost .ch-name { font-size: 12px; color: #c9d4e6; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .35); }
+.ch-stamp { font-weight: 900; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 1px 8px; border: 2px solid currentColor; border-radius: 5px; transform: rotate(-5deg); color: #6ff0a0; }
+.ch-ghost.out-countered, .ch-ghost.out-fizzled { animation-delay: 1.4s; background: #2a1a22; border-color: #8a4a52; }
+.ch-ghost.out-countered .ch-stamp, .ch-ghost.out-fizzled .ch-stamp { color: #ff7b72; animation: chstamp .35s cubic-bezier(.3, 1.6, .5, 1) both; }
+.ch-ghost.out-fizzled .ch-stamp { color: #ffb86b; }
+.ch-ghost.out-resolved { animation-delay: .35s; }
+@keyframes chstamp { from { opacity: 0; transform: rotate(-5deg) scale(2.2); } to { opacity: 1; transform: rotate(-5deg) scale(1); } }
+@keyframes chghost { to { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -5px; border-width: 0; } }
+.ch-ghost { max-height: 44px; }
+.ch-result.bad { background: rgba(90, 36, 42, .93); border-color: #ff7b72; color: #ffe6e3; } .ch-result.bad i, .ch-result.bad b { color: #ff9c92; }
+@media (prefers-reduced-motion: reduce) { .ch-item.top.resolving, .ch-item.top.resolving .ch-next, .chainbox.st-react .ch-prio .pdot, .ch-ghost, .ch-ghost .ch-stamp { animation: none !important; } }
+html.is-mobile .ch-prio { font-size: 10.5px; padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+html.is-mobile .ch-prio .pdot { display: inline-block; margin-right: 5px; }
+html.is-mobile .ch-resp { display: none; }
+html.is-mobile .ch-item.back { margin-left: 0; }
+.fx-aus .ch-item.top.resolving, .fx-aus .ch-item.top.resolving .ch-next, .fx-aus .chainbox.st-react .ch-prio .pdot, .fx-aus .ch-ghost, .fx-aus .ch-ghost .ch-stamp, .fx-aus .ch-item.enter,
+.fx-reduziert .ch-item.top.resolving, .fx-reduziert .ch-item.top.resolving .ch-next, .fx-reduziert .chainbox.st-react .ch-prio .pdot { animation: none !important; }
+.fx-aus .ch-ghost { opacity: 1; }
+.ch-thumb .cw.ch1 .card.delayed { position: relative; width: var(--cw); height: calc(var(--cw) * 1.396); overflow: hidden; border-radius: 6px; background: linear-gradient(160deg, #2a2f55, #14182f); display: block; }
+.ch-thumb .cw.ch1 .card.delayed .face { padding: 4px; display: flex; flex-direction: column; gap: 2px; height: 100%; }
+.ch-thumb .cw.ch1 .card.delayed .cname { font-size: 9px; line-height: 1.1; font-weight: 800; color: #ffe9a0; } .ch-thumb .cw.ch1 .card.delayed .ctext { display: none; }
+.ch-fold { pointer-events: auto; margin-left: auto; background: rgba(255, 255, 255, .08); border: 1px solid color-mix(in srgb, var(--cs, #ffd35a) 60%, transparent); color: var(--cs, #ffd35a); border-radius: 999px; font-size: 11px; font-weight: 800; padding: 1px 9px; cursor: pointer; line-height: 1.5; }
+.ch-fold:hover { background: rgba(255, 255, 255, .18); }
+.ch-head .ro-open { margin-left: 6px; }
+.chainbox.col .ch-item.back, .chainbox.col .ch-more, .chainbox.col .ch-foot { display: none; }
+/* mobile: back items shrink to one line; only the top item keeps the full card */
+html.is-mobile .ch-item.back { grid-template-columns: 16px minmax(0, 1fr); }
+html.is-mobile .ch-item.back .ch-thumb, html.is-mobile .ch-item.back .ch-why, html.is-mobile .ch-item.back .ch-tgs, html.is-mobile .ch-item.back .ch-dest, html.is-mobile .ch-item.back .ch-extra, html.is-mobile .ch-item.back .ch-fx { display: none; }
+html.is-mobile .ch-item.back .ch-l1 { flex-wrap: nowrap; } html.is-mobile .ch-item.back .ch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-mobile .ch-fold { margin-left: auto; }
+html.is-mobile .chainbox:has(.ro-panel) .ch-list2, html.is-mobile .chainbox:has(.ro-panel) .ch-foot, html.is-mobile .chainbox:has(.ro-panel) .ch-prio { display: none; }
 
 /* ===== decks.css ===== */
 .imp-box.warn { background: rgba(255, 190, 70, .1); border: 1px solid #9a7424; }
@@ -2651,6 +2696,20 @@ html.m-fan:not(.m-handup) .hand-me.hs-on .hand-split, html.m-fan:not(.m-handup) 
 /* v24.4: aktuelle Kosten in der Hand (Rabatt gruen, Aufschlag rot) */
 .cost.cost-down { background: radial-gradient(circle at 35% 30%, #8dffb8, #149a52 70%) !important; border-color: #c9ffe0 !important; box-shadow: 0 0 8px #3dff9a; }
 .cost.cost-up { background: radial-gradient(circle at 35% 30%, #ffb0a0, #b0302a 70%) !important; border-color: #ffd5cc !important; }
+
+/* v25: Gruppenkoepfe haben ihren eigenen Streifen (--hgh) ueber der Hand; im Gruppenmodus sagt der Kopf den Typ -> keine Typ-Reiter */
+.hs-on .handrow .cw .tytab { display: none; }
+.hand-me .hand-groups { top: -23px; height: 21px; }
+.hg { height: 21px; }
+.hand-me .handrow .cw:hover { z-index: 400 !important; }
+
+/* v25: dichte Hand (--ov gesetzt): Nachbarn der Karte unter der Maus weichen etwas aus, damit sie lesbar bleibt */
+@media (hover: hover) {
+  .hand-me:not(.rd-on) .handrow[style*="--ov"] .cw:hover ~ .cw { translate: calc(var(--cw, 90px) * .32) 0; }
+  .hand-me:not(.rd-on) .handrow[style*="--ov"] .cw:has(~ .cw:hover) { translate: calc(var(--cw, 90px) * -.32) 0; }
+  .handrow[style*="--ov"] .cw { transition-property: transform, translate; }
+}
+.hs-on:not(.m-x) .handrow .cw { --rot: 0deg !important; }
 
 /* ===== mobile-fix.css ===== */
 /* mobile-fix.css - Handy/Tablet-Politur (gehoert dem Mobile-Agenten). Wird nach allen anderen CSS-Dateien angehängt; gilt nur mit html.is-mobile. */
@@ -3091,8 +3150,8 @@ html.w3d .brow .base, html.w3d .brow > div:last-child { backdrop-filter: none; }
 /* compact battlefield plate: the 3D diorama must stay visible (full card on hover / tap preview) */
 html.w3d .bf .bfwrap { opacity: .8; transition: opacity .18s, scale .18s; scale: 1; transform-origin: 0 50%; }
 html.w3d .bf .bfwrap:hover { opacity: 1; scale: 1.7; z-index: 30; }
-/* battlefield card: follows the Card-size setting (--csz, capped at 1.2 so it never exceeds the space reserved in board.css: 36cqh / 18cqw) */
-html.w3d { --bsz: calc(min(var(--csz, 1), 1.2)); }
+/* battlefield card: follows the Card-size setting (--csz, uncapped; board.css reserves the same width via --bfw) */
+html.w3d { --bsz: var(--csz, 1); }
 html.w3d:not(.is-mobile) .bf .cw.bfc { --cw: min(calc(34cqh * var(--bsz)), calc(17cqw * var(--bsz))); }
 html.w3d .bf .bfc .card:not(.has-img) { background: linear-gradient(170deg, rgba(22, 36, 62, .6), rgba(9, 15, 28, .62)) !important; }
 html.w3d.is-mobile .bf .cw.bfc { --cw: min(calc(27cqh * var(--bsz)), calc(13.5cqw * var(--bsz))); }
@@ -3303,7 +3362,7 @@ html:not(.is-mobile) .piles { min-width: min-content; }
   const TYPES = ['unit', 'spell', 'gear', 'legend', 'rune', 'battlefield', 'token'];
   const defs = {}, decks = {}, byCode = {}, bySlug = {};
   // Welche statischen Hooks existieren (die Engine fragt nur dann alle Quellen ab): wird in register() gesetzt
-  const flags = { grants: false, givesHere: false, costAura: false, replaceDeath: false, enterReadyAura: false, openAura: false, playRestrict: false, blocksReveal: false, cantReady: false, recallAllOnTie: false, zoneTriggers: false, handGrants: false, extraCostAura: false, cantScore: false, playBlock: false, equipTriggers: false, grantsActivated: false, manaBonus: false, enemyCostAura: false, targetCostAura: false, playGrants: false, cantBeChosen: false, replaceReveal: false, copyText: false, modTriggers: false, damageKills: false, suppressCombatDamage: false, suppressTemporary: false, extraConquer: false, extraHold: false, playDestAura: false, moveCostAura: false, grantsRepeat: false, replaceToken: false, replaceTrash: false, cantBeCountered: false, ignoreDeflect: false, ignoreTank: false, channelCount: false, skipDraw: false, allCostAura: false, allTargetCostAura: false, abilityCostAura: false, replaceScore: false, replaceEffect: false, mightPenaltyBonus: false, trashPlay: false, playBlockCard: false, extraPlayAura: false, channelExtra: false, enterReadyAuraAll: false, noAwakenReady: false, grantsExtraCost: false, costAuraOnce: false, handGrantsTiming: false };
+  const flags = { grants: false, givesHere: false, costAura: false, replaceDeath: false, enterReadyAura: false, openAura: false, playRestrict: false, blocksReveal: false, cantReady: false, recallAllOnTie: false, zoneTriggers: false, handGrants: false, extraCostAura: false, cantScore: false, playBlock: false, equipTriggers: false, grantsActivated: false, manaBonus: false, enemyCostAura: false, targetCostAura: false, playGrants: false, cantBeChosen: false, replaceReveal: false, copyText: false, modTriggers: false, damageKills: false, suppressCombatDamage: false, suppressTemporary: false, extraConquer: false, extraHold: false, playDestAura: false, moveCostAura: false, grantsRepeat: false, replaceToken: false, replaceTrash: false, cantBeCountered: false, ignoreDeflect: false, ignoreTank: false, channelCount: false, skipDraw: false, allCostAura: false, allTargetCostAura: false, abilityCostAura: false, replaceScore: false, replaceEffect: false, mightPenaltyBonus: false, trashPlay: false, playBlockCard: false, extraPlayAura: false, channelExtra: false, enterReadyAuraAll: false, noAwakenReady: false, grantsExtraCost: false, costAuraOnce: false, handGrantsTiming: false, grantTags: false };
 
   // Name -> stabiler Bezeichner (ASCII, Kleinbuchstaben, Unterstrich)
   function slug(name) {
@@ -4486,7 +4545,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
         c => { const id = (c.mem.disc || [])[0]; if (id) c.E.discard(c.state, c.controller, id); c.draw(1); }] }] });
 
   // ================= Legenden (12 OGN) =================
-  const myTeemos = c => c.me.championZone && c.me.championZone.defId && defs[c.me.championZone.defId].tags.indexOf('Teemo') >= 0 ? [c.me.championZone] : [];
+  const myTeemos = c => c.me.championZone && c.me.championZone.defId && RB.Engine._.E.cardTags(null, c.me.championZone).indexOf('Teemo') >= 0 ? [c.me.championZone] : [];
   D('ogn-247', { id: 'legend_kaisa', textDe: 'Erschöpfen, Reaction: +1 Power (nur zum Spielen von Zaubern).',
     activated: [{ text: 'Exhaust: +1 Power (spells only).', timing: 'reaction', cost: { exhaust: true }, mana: { power: 1, domain: 'any', spellsOnly: true } }] });
   D('ogn-249', { id: 'legend_volibear', textDe: 'Wenn du eine Mighty-Einheit spielst: du darfst mich erschöpfen, um 1 Rune erschöpft zu channeln.',
@@ -4517,7 +4576,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
     hideCost: () => ({ energy: 1, any: 0 }),
     activated: [{ text: '[1], Exhaust: return a friendly Teemo unit to hand.', cost: { exhaust: true, energy: 1 },
       targets: [{ key: 'unit', prompt: 'Choose a Teemo unit (Champion Zone or board).', min: 1, max: 1,
-        cand: c => myTeemos(c).concat(friendly(c).filter(u => u.owner === c.controller && !u.token && defs[u.defId].tags.indexOf('Teemo') >= 0)).map(x => x.id) }],
+        cand: c => myTeemos(c).concat(friendly(c).filter(u => u.owner === c.controller && !u.token && RB.Engine._.E.cardTags(null, u).indexOf('Teemo') >= 0)).map(x => x.id) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.moveToHand(c.state, u); c.log('takes ' + c.E.cardName(u) + ' to hand.'); } } }] });
   D('ogn-265', { id: 'legend_viktor', textDe: '[1], Erschöpfen: spiele einen Recruit-Token.',
     activated: [{ text: '[1], Exhaust: play a Recruit token.', cost: { exhaust: true, energy: 1 }, resolve(c) { c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); } }] });
@@ -4851,7 +4910,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
     triggers: [{ on: 'played', text: 'Another unit played: Buff me.', condition: c => c.ev.ctype === 'unit' && c.ev.cardId !== c.cardId,
       resolve(c) { buff(c, c.card); } }] });
   define('ogn-140', { textDe: 'Die Energiekosten deiner Dragons sind um 2 reduziert (mindestens 1).',
-    costAura: (state, src, p, card) => (defs[card.defId].type === 'unit' && defs[card.defId].tags.indexOf('Dragon') >= 0 ? { energy: -2, min: 1 } : null) });
+    costAura: (state, src, p, card) => (defs[card.defId].type === 'unit' && RB.Engine._.E.cardTags(null, card).indexOf('Dragon') >= 0 ? { energy: -2, min: 1 } : null) });
   define('ogn-141', { textDe: 'Wenn du mich spielst: buffe bis zu zwei andere eigene Einheiten.',
     triggers: [{ on: 'play', text: 'Buff up to two other friendly units.',
       targets: [{ key: 'units', prompt: 'Choose up to two other friendly units (Buff).', min: 0, max: 2, cand: c => ids(friendly(c)).filter(id => id !== c.cardId) }],
@@ -4967,7 +5026,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
 
   // ================= Phase B: Calm =================
   const isUnitC = c => c && (defs[c.defId].type === 'unit' || defs[c.defId].type === 'token');
-  const hasPoro = c => friendly(c).some(u => (defs[u.defId].tags || []).indexOf('Poro') >= 0);
+  const hasPoro = c => friendly(c).some(u => RB.Engine._.E.cardTags(null, u).indexOf('Poro') >= 0);
   const enemyHere = c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : []);
   const oppNear = (state, p) => state.players[1 - p].points >= RB.Engine._.E.winScore(state) - 3;
   const aloneFlag = (state, u, flag) => { const b = state.battlefields.find(x => x.id === u.zone); return !!b && b.units.filter(x => x.controller === u.controller && x[flag]).length === 1; };
@@ -7410,7 +7469,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks (grants ... bekommen kein ctx)
   const nm = (c, u) => c.E.cardName(u);
   const atMyBf = (src, t) => /^bf/.test(src.zone) && t.zone === src.zone;
-  const isBomb = g => defs[g.defId].tags.indexOf('Bomb') >= 0;
+  const isBomb = g => RB.Engine._.E.cardTags(null, g).indexOf('Bomb') >= 0;
 
   // ---- Token: Bomb (Gear mit [Deploy]). "When it dies, deal 2 to an enemy there and kill your other Bombs there." (Reminder-Text von rad-001)
   if (!defs.bomb) C.register({ id: 'bomb', name: 'Bomb', type: 'gear', supertypes: ['Token'], domains: [], energy: null, power: null, might: null, tags: ['Bomb'], keywords: { Deploy: true },
@@ -8047,7 +8106,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;
   const nm = (c, u) => c.E.cardName(u);
-  const isBomb = g => defs[g.defId].tags.indexOf('Bomb') >= 0;
+  const isBomb = g => RB.Engine._.E.cardTags(null, g).indexOf('Bomb') >= 0;
   const myUnits = c => c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller);
 
   // ================= Signature / Multi =================
@@ -8290,7 +8349,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   const EE = () => RB.Engine._.E;
   const WM = 'Weaponmaster: when you play me, you may attach a friendly Equipment to me for [A] less, even if it is already attached.';
-  const isDragon = (u) => defs[u.defId].tags.indexOf('Dragon') >= 0;
+  const isDragon = (u) => RB.Engine._.E.cardTags(null, u).indexOf('Dragon') >= 0;
   const bfOf = (c, id) => c.E.getBf(c.state, id);
 
   // ---- Reine Equipment-Karten (Equip, Might-Bonus kommen aus den Rohdaten) ----
@@ -8448,7 +8507,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
 
   const EE = () => RB.Engine._.E;
-  const isEquip = card => defs[card.defId].type === 'gear' && (defs[card.defId].tags || []).indexOf('Equipment') >= 0;
+  const isEquip = card => defs[card.defId].type === 'gear' && RB.Engine._.E.cardTags(null, card).indexOf('Equipment') >= 0;
 
   // ---- Reine Datenkarten (Keywords/Equip kommen aus den Rohdaten) ----
   define('sfd-037', { textDe: 'Deflect. Gegner müssen [A] bezahlen, um mich mit einem Zauber oder einer Fähigkeit zu wählen.' });   // Navori Scout
@@ -8828,7 +8887,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Nicht umgesetzt (Engine-Wuensche in test/requests/sfd.fury.md): sfd-014 Minotaur Reckoner, sfd-018 Void Hatchling, sfd-029 Rek'Sai, Breacher.
   const C = RB.Cards, define = C.define, H = C.H, defs = C.defs;
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
-  const isMech = c => defs[c.defId].tags.indexOf('Mech') >= 0;
+  const isMech = c => RB.Engine._.E.cardTags(null, c).indexOf('Mech') >= 0;
   const gearAny = { key: 'gear', prompt: 'Choose a gear.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state)) };
   const mightOf = (c, u) => c.E.getMight(c.state, u);
 
@@ -8918,7 +8977,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       resolve(c) { for (let i = 0; i < 2; i++) c.E.createToken(c.state, c.controller, 'mech', 'base'); c.log('plays two Mech tokens to base.'); } }] });
 
   // Rell, Magnetic: Tank. Wenn ich angreife, darfst du ein Equipment mit Energiekosten <= 2 kostenlos spielen und an mich anlegen.
-  const rellCands = c => c.me.hand.filter(g => defs[g.defId].type === 'gear' && defs[g.defId].tags.indexOf('Equipment') >= 0 && (defs[g.defId].energy || 0) <= 2 && c.canPlay(g, { ignoreEnergy: true, ignorePower: true }));
+  const rellCands = c => c.me.hand.filter(g => defs[g.defId].type === 'gear' && RB.Engine._.E.cardTags(null, g).indexOf('Equipment') >= 0 && (defs[g.defId].energy || 0) <= 2 && c.canPlay(g, { ignoreEnergy: true, ignorePower: true }));
   define('sfd-024', { textDe: 'Tank. Wenn ich angreife, darfst du ein Equipment mit Energiekosten höchstens [2] ohne Kosten spielen und an mich anlegen.',
     triggers: [{ on: 'attack', text: 'I attack: play an Equipment (cost [2] or less) for free and attach it.', condition: c => !!c.card && rellCands(c).length > 0,
       steps: [c => { c.askCards({ key: 'eq', prompt: 'Rell, Magnetic: choose an Equipment (cost [2] or less) from your hand to play for free (optional).', candidates: ids(rellCands(c)), min: 0, max: 1 }); },
@@ -8933,7 +8992,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Rumble, Hotheaded: Deine Mechs haben Assault. Wenn ich erobere: recycle eine andere eigene Einheit, spiele einen Mech aus dem Trash (Energie -Macht der Einheit).
   const mechsInTrash = c => c.me.trash.filter(x => c.E.isUnit(x) && isMech(x));
   define('sfd-026', { textDe: 'Deine Mechs haben Assault. Wenn ich erobere, darfst du eine andere eigene Einheit recyceln, um einen Mech aus deinem Trash zu spielen; seine Energiekosten sinken um die Macht der recycelten Einheit.',
-    grants: (state, src, t) => (t.controller === src.controller && defs[t.defId].tags.indexOf('Mech') >= 0 && RB.Engine._.E.isUnit(t) ? ['Assault'] : []),
+    grants: (state, src, t) => (t.controller === src.controller && RB.Engine._.E.cardTags(null, t).indexOf('Mech') >= 0 && RB.Engine._.E.isUnit(t) ? ['Assault'] : []),
     triggers: [{ on: 'conquer', text: 'I conquer: recycle another unit, play a Mech from your trash?',
       condition: c => !!c.card && friendly(c).some(u => u.id !== c.card.id) && mechsInTrash(c).length > 0,
       steps: [c => { const cands = friendly(c).filter(u => c.card && u.id !== c.card.id && mechsInTrash(c).some(m => c.canPlay(m, { reduceEnergy: mightOf(c, u) })));
@@ -8974,7 +9033,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const C = RB.Cards, define = C.define, H = C.H, defs = C.defs;
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks
-  const isMech = c => (defs[c.defId].tags || []).indexOf('Mech') >= 0;
+  const isMech = c => RB.Engine._.E.cardTags(null, c).indexOf('Mech') >= 0;
   const myMechs = (E, state, p) => E.unitsOnBoard(state).filter(u => u.controller === p && isMech(u));
   const myGear = c => c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller);
   const atBattlefield = c => c.card && c.card.zone !== 'base';
@@ -9340,7 +9399,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const C = RB.Cards, define = C.define, H = C.H, defs = C.defs;
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
 
-  const isTag = (u, tag) => defs[u.defId].tags.indexOf(tag) >= 0;
+  const isTag = (u, tag) => RB.Engine._.E.cardTags(null, u).indexOf(tag) >= 0;
   const myUnitsTagged = (c, tag) => friendly(c).filter(u => isTag(u, tag));
   // Spielorte fuer eine gespielte Einheit: Basis + Battlefields, die der Spieler kontrolliert
   const destsOf = (c, p) => ['base'].concat(c.state.battlefields.filter(b => b.controller === p).map(b => b.id));
@@ -9769,7 +9828,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks
   const TAGS4 = ['Bird', 'Cat', 'Dog', 'Poro'];
-  const tagsOf = c => defs[c.defId].tags || [];
+  const tagsOf = c => EE().cardTags(null, c);
   const isUnitC = c => EE().isUnit(c);
   const onBoard = c => c.zone === 'base' || /^bf/.test(c.zone);
   const cardsOf = list => list.map(x => ({ id: x.id, defId: x.defId }));
@@ -10039,7 +10098,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks (grants, mightMod, costAura ... bekommen kein ctx)
   const TAGS4 = ['Bird', 'Cat', 'Dog', 'Poro'];
-  const hasTag = (c, tags) => defs[c.defId].tags.some(t => tags.indexOf(t) >= 0);
+  const hasTag = (c, tags) => EE().cardTags(null, c).some(t => tags.indexOf(t) >= 0);
 
   // ---- Tokens ----
   define('unl-t02', { id: 'bird', textDe: 'Bird-Token (1 Macht), Deflect.' });
@@ -10048,7 +10107,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const brushSwap = on => ({ on, who: 'you', here: true, text: 'You score here: swap Brush with the replaced battlefield?',
     steps: [c => c.askMay({ key: 'sw', prompt: 'Swap Brush back with the replaced battlefield?' }), c => { if (c.yes('sw') && c.E.swapBackBattlefield(c.state, c.ev.bf)) c.log('swaps Brush back.'); }] });
   define('unl-t03', { id: 'brush', textDe: 'Bird-, Cat-, Dog-, Poro- und Ivern-Einheiten hier haben +1 Macht. Wenn du hier punktest, darfst du Brush durch das ersetzte Battlefield tauschen.',
-    mightMod: (state, src, t) => (t.zone === src.zone && defs[t.defId].tags.some(x => TAGS4.concat('Ivern').indexOf(x) >= 0) ? 1 : 0),
+    mightMod: (state, src, t) => (t.zone === src.zone && t.controller !== undefined && EE().isUnit(t) && EE().cardTags(state, t).some(x => TAGS4.concat('Ivern').indexOf(x) >= 0) ? 1 : 0),
     triggers: [brushSwap('conquer'), brushSwap('hold')] });
   define('unl-t01', { id: 'baron_pit', textDe: 'Einheiten können von überall hierher ziehen.', moveHereFromAnywhere: true });
 
@@ -10355,7 +10414,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks
 
   const T4 = ['Bird', 'Cat', 'Dog', 'Poro'];
-  const isT4 = u => defs[u.defId].tags.some(t => T4.indexOf(t) >= 0);
+  const isT4 = u => RB.Engine._.E.cardTags(null, u).some(t => T4.indexOf(t) >= 0);
 
   // Bandle Soldier: [Level 3][>] Ich komme bereit ins Spiel.
   define('unl-151', { textDe: 'Level 3: Ich komme bereit ins Spiel.', entersReady: (state, p) => EE().hasLevel(state, p, 3) });
@@ -10661,7 +10720,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const TAGS4 = ['Bird', 'Cat', 'Dog', 'Poro'];
   const bfOpts = c => c.state.battlefields.map(b => b.id);
   const bfLabel = (c, z) => (z === 'base' ? 'Base' : c.E.bfName(c.state, z));
-  const tagCount = (state, p) => { const us = EE().unitsOnBoard(state).filter(u => u.controller === p); return TAGS4.filter(t => us.some(u => defs[u.defId].tags.indexOf(t) >= 0)).length; };
+  const tagCount = (state, p) => { const us = EE().unitsOnBoard(state).filter(u => u.controller === p); return TAGS4.filter(t => us.some(u => RB.Engine._.E.cardTags(null, u).indexOf(t) >= 0)).length; };
   const tempCount = (state, p) => EE().unitsOnBoard(state).filter(u => u.controller === p && EE().hasKeyword(state, u, 'Temporary')).length;
 
   // ================= Signature / Multi =================
@@ -10848,7 +10907,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // ---- Engine-Abschluss: Restkarten (Battlefields) ----
   // ven-157 Dragon Roost: Jeder Spieler darf [A][A] als Zusatzkosten bezahlen, um einen Dragon zu spielen; dann spielt er ihn genau auf dieses Battlefield.
   define('ven-157', { id: 'bf_dragon_roost', textDe: 'Jeder Spieler darf [A][A] als Zusatzkosten bezahlen, um einen Dragon zu spielen. Dann spielt er ihn auf dieses Battlefield.',
-    extraPlayAura: (state, src, p, card) => (defs[card.defId].tags.indexOf('Dragon') >= 0 ? { any: 2 } : null) });
+    extraPlayAura: (state, src, p, card) => (RB.Engine._.E.cardTags(null, card).indexOf('Dragon') >= 0 ? { any: 2 } : null) });
   // ven-158 Heisho, Shell of the World: Spieler ignorieren Deflect, wenn sie fuer Zauber/Faehigkeiten bezahlen, die etwas hier waehlen.
   define('ven-158', { id: 'bf_heisho', textDe: 'Spieler ignorieren Deflect, während sie Zauber und Fähigkeiten bezahlen, die hier etwas wählen.',
     ignoreDeflect: (state, src, target) => target.zone === src.zone });
@@ -11298,7 +11357,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Ocean Drake: Du darfst mich auf ein offenes Battlefield spielen. Wenn du mich spielst, darfst du eine Nicht-Dragon-Einheit auf die Hand ihres Besitzers zurueckgeben.
   define('ven-115', { textDe: 'Du darfst mich auf ein offenes Battlefield spielen. Wenn du mich spielst, darfst du eine Einheit, die kein Dragon ist, auf die Hand ihres Besitzers zurückgeben.', openBattlefield: true,
     triggers: [{ on: 'play', text: 'I am played: return a non-Dragon unit to hand?',
-      targets: [{ key: 'unit', prompt: 'Ocean Drake: choose a unit that is not a Dragon (optional).', min: 0, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state).filter(u => defs[u.defId].tags.indexOf('Dragon') < 0)) }],
+      targets: [{ key: 'unit', prompt: 'Ocean Drake: choose a unit that is not a Dragon (optional).', min: 0, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state).filter(u => RB.Engine._.E.cardTags(null, u).indexOf('Dragon') < 0)) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && isBoardZ(u.zone)) { c.E.returnToHand(c.state, u); c.log('returns ' + nm(c, u) + ' to hand.'); } } }] });
 
 
@@ -13429,6 +13488,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
         try { ok = !!hook.condition(c0); } catch (e) { if (c0.src) throw e; ok = true; }   // Quelle (z. B. ein Token) ist schon verschwunden: die Bedingung wurde beim Ausloesen geprueft
       }
       if (!ok) {
+        EV(state, { type: 'fizzle', player: task.controller, sourceId: task.cardId || null, targetIds: [], cardName: def.name, itemId: task.id });
         L(state, task.controller, (task.kind === 'spell' ? def.name + ' fizzles' : 'Ability of ' + def.name + ' fizzles') + ' (target no longer valid).', { kind: 'effect' });
         finishTask(state, task); return;
       }
@@ -14049,7 +14109,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     const i = state.chain.findIndex(x => x.id === itemId); if (i < 0) return false;
     const it = state.chain[i]; if (it.kind === 'spell') return counterSpell(state, it.cardId);
     if (cantBeCountered(state, it)) { L(state, it.controller, 'An ability of ' + (it.defId ? defs[it.defId].name : '?') + ' cannot be countered.', { kind: 'effect' }); return false; }
-    state.chain.splice(i, 1); state.passes = 0; L(state, it.controller, 'An ability of ' + (it.defId ? defs[it.defId].name : '?') + ' is countered.', { kind: 'effect' }); return true;
+    state.chain.splice(i, 1); state.passes = 0; EV(state, { type: 'counter', player: it.controller, sourceId: curSrc(), targetIds: [], cardName: it.defId ? defs[it.defId].name : null, itemId: it.id }); L(state, it.controller, 'An ability of ' + (it.defId ? defs[it.defId].name : '?') + ' is countered.', { kind: 'effect' }); return true;
   }
   const chainChooses = (state, it, pred) => (it.targets || []).some(id => { const c = getCard(state, id); return !!c && pred(c); });
   Object.assign(E, { attach, detach: unattach, equipmentOf, equipBonus, isEquipment, equipCost, isAttached: g => !!g.attachedTo, attachedUnit: (state, g) => (g.attachedTo ? getCard(state, g.attachedTo) : null), hasQuickDraw,
@@ -14057,7 +14117,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     pay: (state, p, cost, isSpell) => pay(state, p, cost, !!isSpell) });
   // ---- Neu fuer Unleashed-Abschluss (siehe docs/CARD_AUTHORING.md, Abschnitt "Hooks aus dem UNL-Abschluss")
   // Tags einer Karte inklusive per Mod verliehener Tags (addMod(card, {tag: 'Bird'}); Ivern)
-  const cardTags = (state, card) => { const t = defs[card.defId].tags.slice(); for (const m of (card.mods || [])) if (m.tag && t.indexOf(m.tag) < 0) t.push(m.tag); return t; };
+  const cardTags = (state, card) => { const t = defs[card.defId].tags.slice(); for (const m of (card.mods || [])) if (m.tag && t.indexOf(m.tag) < 0) t.push(m.tag);
+    if (state && RB.Cards.flags.grantTags) for (const src of sourceCards(state)) { const g = defs[src.defId].grantTags; if (g) for (const x of (g(state, src, card) || [])) if (t.indexOf(x) < 0) t.push(x); }   // Dauerhafte Tag-Verleihung (def.grantTags(state, src, card) -> [tags])
+    return t; };
   // "They reveal their hand": die Handkarten von `target` werden oeffentlich (Logzeile mit Kartennamen)
   function revealHand(state, viewer, target) {
     TAINT = true;
@@ -14066,7 +14128,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     EV(state, { type: 'reveal', player: target, from: 'hand', targetIds: state.players[target].hand.map(c => c.id), amount: names.length, cardName: names.join(', '), sourceId: curSrc(), cards: state.players[target].hand.map(c => ({ id: c.id, defId: c.defId, name: cardName(c) })) });
     return state.players[target].hand.slice();
   }
-  Object.assign(E, { cardTags, revealHand, spentOnSpellThisTurn: (state, p) => (state.turnFlags && state.turnFlags['spellSpent:' + p]) || 0, unitDestinations: (state, p, card) => unitDestinations(state, p, card, defs[card.defId]),
+  Object.assign(E, { cardTags, tagsOf: cardTags, revealHand, spentOnSpellThisTurn: (state, p) => (state.turnFlags && state.turnFlags['spellSpent:' + p]) || 0, unitDestinations: (state, p, card) => unitDestinations(state, p, card, defs[card.defId]),
     killsOnAnyDamage, altCostOf, playCheck: (state, p, card, o) => !!playCheck(state, p, card, o || {}) });
 
   // ============================ 7. Showdown, Kampf, Punkte, Cleanup ============================
@@ -14590,7 +14652,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     const d = defs[o.defId], t = d.type === 'token' ? 'unit' : d.type;
     if (spec.noun === 'card') { if (t !== 'unit' && t !== 'spell' && t !== 'gear') return false; }
     else if (['unit', 'gear', 'spell'].indexOf(spec.noun) >= 0) { if (t !== spec.noun) return false; }
-    else if (d.tags.indexOf(spec.noun) < 0 && !(d.name === spec.noun)) return false;
+    else if (cardTags(state, o).indexOf(spec.noun) < 0 && !(d.name === spec.noun)) return false;
     if (spec.minEnergy && !((d.energy || 0) >= spec.minEnergy)) return false;
     if (spec.kw && !d.keywords[spec.kw] && !(isBoardZone(o.zone) && kwValue(state, o, spec.kw))) return false;
     return true;
@@ -14601,7 +14663,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     for (const c of permanents(state)) if (c.controller === p && c.id !== selfId && !c.faceDown && showOffMatch(state, c, spec)) out.push(c.id);
     return out;
   }
-  const showSnapshot = (state, o) => { const d = defs[o.defId]; return { id: o.id, defId: o.defId, type: d.type, energy: d.energy || 0, power: d.power || 0, might: isUnitCard(o) && isBoardZone(o.zone) ? getMight(state, o) : (d.might || 0), tags: d.tags.slice() }; };
+  const showSnapshot = (state, o) => { const d = defs[o.defId]; return { id: o.id, defId: o.defId, type: d.type, energy: d.energy || 0, power: d.power || 0, might: isUnitCard(o) && isBoardZone(o.zone) ? getMight(state, o) : (d.might || 0), tags: cardTags(state, o) }; };
   // [Deploy]: "Play this only to a battlefield" - jedes Battlefield (gegnerisch besetzt, eigen oder unkontrolliert)
   function deployDestinations(state, p, card, d) {
     let res = state.battlefields.map(b => b.id);
@@ -24175,8 +24237,8 @@ function init(rootEl) {
   rootEl.addEventListener('pointerdown', onPDown);
   rootEl.addEventListener('contextmenu', onCtx);
   rootEl.addEventListener('dragstart', e => e.preventDefault());
-  rootEl.addEventListener('mouseover', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view) { const id = it.getAttribute('data-chain-id'); drawArrows(id); chHl(chItemById(id), true); } });
-  rootEl.addEventListener('mouseout', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view && !(e.relatedTarget && it.contains(e.relatedTarget))) { drawArrows(S.chPinned || undefined); const p = chItemById(S.chPinned); chHl(p, !!p); } });
+  rootEl.addEventListener('mouseover', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view) { const id = it.getAttribute('data-chain-id'); S.chHover = id; drawArrows(id); chHl(chItemById(id), true); } });
+  rootEl.addEventListener('mouseout', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view && !(e.relatedTarget && it.contains(e.relatedTarget))) { S.chHover = null; drawArrows(S.chPinned || undefined); const p = chItemById(S.chPinned); chHl(p, !!p); } });
   RB.UI._S = S;
   RB.UI._X = { moveHandCard, apEligible, openAP, closeAP, handleCard, send, playLabel, playSub, openPile, playFromPile, showPreview, hidePreview, pinPreview, cardEl, ci, toast, myDecision, closePopover, showPopover, toggleDrawer, openSettings, clearPeek, startHandDrag, aimCancel, applyScale, refresh, closeModal };   // Hooks fuer RB.Mobile (src/mobile.js)
 }
@@ -24187,7 +24249,9 @@ function applyScale() {
   // Spielfeld: Kartenbreite (--cu) aus Fenstergroesse; Zeilen: 2 Basen (je 1.4cu) + Schlachtfelder (3.3cu) + sichtbarer Handstreifen
   const compact = H < 520 || W < 900;                                   // kleine Fenster: Runenstreifen wandern in die Basisreihen
   const hh = compact ? clamp(Math.round(H * 0.075), 26, 32) : clamp(Math.round(H * 0.075), 30, 40), avail = H - hh;
-  const hint = compact ? 18 : clamp(Math.round(H * 0.034), 22, 30);      // reservierte Hinweiszeile ueber der Hand
+  const hint0 = compact ? 18 : clamp(Math.round(H * 0.034), 22, 30);      // reservierte Hinweiszeile ueber der Hand
+  const hgh = document.documentElement.classList.contains('is-mobile') ? 0 : (S.handSplit ? 25 : 11);   // eigener Platz fuer Gruppenkoepfe / Typ-Reiter ueber der Hand (nie ueber Karten)
+  const hint = hint0 + hgh;
   const f = compact ? clamp(0.62 + (H - 360) / 1200, 0.62, 0.7) : clamp(0.88 + (H - 360) / 4000, 0.88, 0.95);   // sichtbarer Anteil der Handkarten (Name, Kosten, Typ, Macht immer sichtbar)
   let u = 40;
   if (compact) {
@@ -24198,7 +24262,7 @@ function applyScale() {
     for (let i = 0; i < 4; i++) { const strip = Math.max(30, Math.max(22, u * 0.4) * 1.4 + 6); u = Math.min((avail - 2 * strip - 36 - hint) / rows, 40 + (H - 360) * 0.12, W / 11); u = clamp(u, 30, 92); }
   }
   st.setProperty('--peeks', clamp((H * 0.6) / (u * 1.954), 1.1, compact ? 2.2 : 1.5).toFixed(2));
-  S.hv = f; st.setProperty('--hh', hh + 'px'); st.setProperty('--hint', hint + 'px'); st.setProperty('--cu', u.toFixed(1) + 'px'); st.setProperty('--hv', f.toFixed(3));
+  S.hv = f; st.setProperty('--hh', hh + 'px'); st.setProperty('--hint', hint0 + 'px'); st.setProperty('--hgh', hgh + 'px'); st.setProperty('--hgm', (document.documentElement.classList.contains('is-mobile') && S.handSplit ? 24 : 0) + 'px'); st.setProperty('--cu', u.toFixed(1) + 'px'); st.setProperty('--hv', f.toFixed(3));
   st.setProperty('--rcw', Math.max(22, u * 0.4).toFixed(1) + 'px'); st.setProperty('--showw', clamp(H * 0.27, 110, 230).toFixed(0) + 'px'); st.setProperty('--pvw', clamp(H * 0.285, 92, 245).toFixed(0) + 'px'); st.setProperty('--vh', H + 'px');
   const root_ = S.root; if (root_) { root_.classList.toggle('compact', compact); root_.classList.toggle('tiny', H < 420); }
 }
@@ -25704,7 +25768,7 @@ const HS = {
   other: { label: 'Other', one: 'Other', ico: '\u25C6', tip: 'Other cards.' }
 };
 function handTypeOf(c) { const i = ci(c.defId); const k = typeKey(i && i.type); return k === 'unit' || k === 'token' || k === 'champion unit' || /unit/.test(k) ? 'unit' : k === 'spell' || /spell/.test(k) ? 'spell' : k === 'gear' || /gear|equip/.test(k) ? 'gear' : 'other'; }
-function setHandSplit(on) { S.handSplit = !!on; lsSet('rb.handsplit', on ? '1' : '0'); refresh(); }
+function setHandSplit(on) { S.handSplit = !!on; lsSet('rb.handsplit', on ? '1' : '0'); try { applyScale(); } catch (e) { /* ignore */ } refresh(); }
 function layoutHandGroups(tbl) {   // Ueberschriften der Gruppen oberhalb der Karten ausrichten (nach dem Layout)
   const hm = (tbl || S.el.table) && (tbl || S.el.table).querySelector('.hand-me'); if (!hm) return; const gl = hm.querySelector('.hand-groups'); if (!gl) return;
   const base = hm.getBoundingClientRect(); const cws = Array.from(hm.querySelectorAll('.handrow > .cw[data-ty]')); const by = {};
@@ -25899,9 +25963,9 @@ function fitAll(tbl) { // gestapelt: erst alle Schreibzugriffe, dann alle Lesezu
   const jobs = boxes.map(box => {
     const kids = Array.from(box.children).filter(c => c.offsetWidth > 0); if (kids.length < 2) return null;
     let sum = 0; kids.forEach(c => { sum += c.offsetWidth; });
-    return { box, n: kids.length, w0: kids[0].offsetWidth, avail: box.clientWidth - 2 - 14 * box.querySelectorAll(':scope > .hs-first').length, sum, gap: box.classList.contains('handrow') ? 6 : 3 };
+    return { box, n: kids.length, w0: kids[0].offsetWidth, avail: box.clientWidth - 2 - 14 * box.querySelectorAll(':scope > .hs-first').length - (box.classList.contains('handrow') ? Math.round(kids[0].offsetWidth * 0.3) : 0), sum, gap: box.classList.contains('handrow') ? 6 : 3 };
   });
-  jobs.forEach(j => { if (!j) return; const ov = (j.avail - j.sum) / (j.n - 1); if (ov < j.gap) j.box.style.setProperty('--ov', Math.max(ov, -j.w0 * 0.82).toFixed(1) + 'px'); });
+  jobs.forEach(j => { if (!j) return; const ov = (j.avail - j.sum) / (j.n - 1); if (ov < j.gap) j.box.style.setProperty('--ov', Math.max(ov, -j.w0 * 0.9).toFixed(1) + 'px'); });
 }
 
 /* ------------------------------------------------------------------ Spielstart: Wuerfel -> Wer faengt an -> Battlefield-Wahl -> Aufdecken */
@@ -26390,7 +26454,8 @@ function chItemById(id) { return (S.view && S.view.chain || []).find(x => x.id =
 function chPin(id) { S.chPinned = S.chPinned === id ? null : id; const it = chItemById(S.chPinned); chHl(it, !!it); drawArrows(S.chPinned || undefined); S.el.chain.querySelectorAll('.ch-item').forEach(n => n.classList.toggle('pinned', n.getAttribute('data-chain-id') === S.chPinned)); }
 function chResultEl() {
   const r = S.chRes; if (!r || r.until < Date.now()) return null;
-  return h('div', { class: 'ch-result' }, h('i', null, '✓'), h('span', null, h('b', null, 'Resolved: '), r.name ? r.name + ' – ' : '', r.text));
+  const bad = r.outcome === 'countered' || r.outcome === 'fizzled';
+  return h('div', { class: 'ch-result' + (bad ? ' bad' : ''), 'data-outcome': r.outcome || 'resolved' }, h('i', null, bad ? '✕' : '✓'), h('span', null, h('b', null, r.outcome === 'countered' ? 'Countered: ' : r.outcome === 'fizzled' ? 'Fizzled: ' : 'Resolved: '), r.name ? r.name + ' – ' : '', r.text));
 }
 // Trigger-Reihenfolge (view.reorderable = {player, ids oberstes zuerst}; Aktion {type:'reorder', order:[ids]} oberstes zuerst; intern st.order in Kettenreihenfolge wie view.chain)
 function reorderMine() { const v = S.view, r = v && v.reorderable; if (!r || r.player !== v.me || !Array.isArray(r.ids) || r.ids.length < 2) return null; return !v.legal || v.legal.some(a => a.type === 'reorder') ? r : null; }
@@ -26415,12 +26480,23 @@ function reorderPanel(r) {
   return h('div', { class: 'ro-panel' }, h('div', { class: 'ro-t' }, 'Order triggers (top resolves first)'), h('div', { class: 'ro-list' }, rows),
     h('div', { class: 'ro-acts' }, h('button', { type: 'button', class: 'ro-cancel', onclick: () => { S.reord = null; renderChain(); } }, 'Cancel'), h('button', { type: 'button', class: 'ro-done', onclick: done }, 'Done')));
 }
+function chGhostEl(g) {
+  const it = g.it, inf = it.defId ? ci(it.defId) : null, mine = S.view && it.controller === S.view.me, o = g.outcome;
+  return h('div', { class: 'ch-ghost out-' + o + (mine ? ' mine' : ' opp'), 'data-ghost-id': it.id, 'data-outcome': o }, h('b', { class: 'ch-name' }, inf ? inf.name : srcInfo(it).name), h('span', { class: 'ch-stamp' }, o === 'countered' ? 'Countered' : o === 'fizzled' ? 'Fizzled' : 'Resolved'));
+}
+function chGhostSync() {   // verschwundene Elemente kurz als Stempel zeigen (Countered / Fizzled / Resolved), dann ausblenden
+  const now = Date.now(); S.chGhost = (S.chGhost || []).filter(g => g.until > now);
+  const list = S.el.chain && S.el.chain.querySelector('.ch-list2'); if (!list) return;
+  S.chGhost.slice().reverse().forEach(g => { if (!list.querySelector('[data-ghost-id="' + g.it.id + '"]')) list.prepend(chGhostEl(g)); });
+  list.querySelectorAll('.ch-ghost').forEach(n => { if (!S.chGhost.some(g => g.it.id === n.getAttribute('data-ghost-id'))) n.remove(); });
+  clearTimeout(S.chGhT); if (S.chGhost.length) S.chGhT = setTimeout(() => { try { chGhostSync(); } catch (e) { /* ignore */ } }, Math.max(40, Math.min.apply(null, S.chGhost.map(g => g.until)) - now + 20));
+}
 function renderChain() {
   const v = S.view, box = clear(S.el.chain);
   const rr = reorderMine(); if (!rr) S.reord = null; else if (S.reord && S.reord.key !== rr.ids.join()) S.reord = null; const ch = v.chain || []; const d = myDecision();
   const canReact = !!(d && d.kind === 'priority' && !d.confirmOnly && ch.length);
   const res = chResultEl();
-  box.className = 'chainbox' + (ch.length || res ? ' has' : '') + (canReact ? ' react' : '');
+  box.className = 'chainbox' + (ch.length || res ? ' has' : '') + (canReact ? ' react' : '') + (S.chCol && ch.length ? ' col' : '');
   if (!ch.length) {
     S.chSeen = {}; S.chPinned = null;
     if (res) { box.classList.add('st-res', 'res-only'); box.append(h('div', { class: 'ch-head' }, h('span', { class: 'ch-title' }, 'Chain resolved')), res); clearTimeout(S.chResT); S.chResT = setTimeout(() => { if (S.view && !(S.view.chain || []).length) renderChain(); }, Math.max(50, S.chRes.until - Date.now() + 30)); }
@@ -26429,33 +26505,37 @@ function renderChain() {
   S.chSeen = S.chSeen || {};
   const items = ch.slice().reverse();                        // neuestes zuerst (loest als Naechstes auf)
   const MAXN = 6, many = items.length > 2;
+  const oppPrio0 = !!(v.decision && v.decision.player !== v.me && v.decision.kind === 'priority'), resolving = !canReact && !oppPrio0;
   const chItem = (it, i) => {
     const mine = it.controller === v.me, top = i === 0, bd = chBadge(it), pos = ch.length - ch.indexOf(it);   // 1 = loest zuerst auf
     const thumb = chainFace(it, 'ch1'); thumb.setAttribute('data-fx', 'chain:' + it.id);
     const fresh = !S.chSeen[it.id]; S.chSeen[it.id] = 1;
     const inf = it.defId ? ci(it.defId) : null, si = srcInfo(it), name = inf ? inf.name : si.name;
+    const bi = ch.indexOf(it), uit = bi > 0 ? ch[bi - 1] : null, under = uit ? (uit.defId ? ci(uit.defId).name : srcInfo(uit).name) : null;
     const extra = chExtra(it, ch), tg = chTargetEls(it), dst = chDest(it), cx = chChoice(it);
     const txt = String(it.text || (inf && inf.text) || '').replace(/\[([^\]]+)\]/g, keepCostTok).replace(/\s*\n\s*/g, ' ');
     const body = h('div', { class: 'ch-body' },
       h('div', { class: 'ch-l1' }, h('span', { class: 'ch-badge', style: { '--bc': bd.col } }, kindIcon(bd.key, 13), bd.label), h('b', { class: 'ch-name' }, name)),
       h('div', { class: 'ch-who' }, h('i', { class: 'dot' }), mine ? 'You' : pn(it.controller)),
       h('div', { class: 'ch-why' }, chWhy(it)),
+      under ? h('div', { class: 'ch-resp', title: 'Played in response – it resolves before the item below' }, h('i', null, '↩'), ' In response to ', h('b', null, under)) : null,
       extra ? h('div', { class: 'ch-extra' }, h('i', null, '⧉'), extra) : null,
       txt ? h('div', { class: 'ch-fx' }, snip(txt, top ? 190 : 110)) : null,
       tg.length ? h('div', { class: 'ch-tgs' }, h('span', { class: 'ch-tgl' }, '→'), tg.slice(0, 4).map(t => h('span', { class: 'ch-tg', title: t.name }, t.defId ? cardEl({ defId: t.defId, id: 'cht' + t.id }, { size: 'tgt', noId: true, defOnly: true }) : null, h('em', null, t.name))), tg.length > 4 ? h('span', { class: 'ch-tgl' }, '+' + (tg.length - 4)) : null) : null,
       (dst || cx.length) ? h('div', { class: 'ch-dest', 'data-role': 'ch-dest' }, dst ? h('span', { class: 'ch-dst', title: 'Destination' }, h('i', null, '➜'), ' to ', h('b', null, dst.name)) : null, cx.map(t => h('span', { class: 'ch-chip' }, snip(t, 60)))) : null);
-    return h('div', { class: 'ch-item ' + (top ? 'top ' : 'back ') + (mine ? 'mine' : 'opp') + (many && !top ? ' slim' : '') + (extra ? ' has-extra' : '') + (S.chPinned === it.id ? ' pinned' : '') + (fresh && S.fxOn !== false ? ' enter' : ''), 'data-chain-id': it.id, 'data-def-id': it.defId || '', 'data-trig': bd.key, style: { '--i': i, '--bc': bd.col }, onclick: () => chPin(it.id) },
+    return h('div', { class: 'ch-item ' + (top ? 'top ' : 'back ') + (mine ? 'mine' : 'opp') + (many && !top ? ' slim' : '') + (extra ? ' has-extra' : '') + (S.chPinned === it.id ? ' pinned' : '') + (top && resolving ? ' resolving' : '') + (fresh && S.fxOn !== false ? ' enter' : ''), 'data-chain-id': it.id, 'data-def-id': it.defId || '', 'data-trig': bd.key, style: { '--i': i, '--bc': bd.col }, onclick: () => chPin(it.id) },
       h('div', { class: 'ch-num', title: top ? 'Resolves next' : 'Resolves ' + (i + 1) + '. (after the items above)' }, pos),
       h('div', { class: 'ch-thumb' }, thumb), body,
-      top ? h('div', { class: 'ch-next' }, 'Resolves next') : null);
+      top ? h('div', { class: 'ch-next' }, resolving ? 'Resolving…' : 'Resolves next') : null);
   };
   const shown = items.slice(0, MAXN);
   const oppPrio = !!(v.decision && v.decision.player !== v.me && v.decision.kind === 'priority');
   box.classList.add(canReact ? 'st-react' : oppPrio ? 'st-opp' : 'st-res');
-  box.append(...[h('div', { class: 'ch-head' }, h('span', { class: 'ch-title' }, canReact ? 'Chain – you can respond' : oppPrio ? 'Chain – ' + pn(v.decision.player) + ' is responding' : 'Chain resolving'), h('span', { class: 'ch-count' }, ch.length), rr && !S.reord ? h('button', { type: 'button', class: 'ro-open', title: 'Choose the order your simultaneous triggers resolve in', onclick: () => { S.reord = { key: rr.ids.join(), order: rr.ids.slice().reverse() }; renderChain(); } }, 'Reorder') : null),
+  box.append(...[h('div', { class: 'ch-head' }, h('span', { class: 'ch-title' }, canReact ? 'Your priority' : oppPrio ? pn(v.decision.player) + ' has priority' : 'Chain resolving'), h('span', { class: 'ch-count' }, ch.length), ch.length > 1 ? h('button', { type: 'button', class: 'ch-fold', title: S.chCol ? 'Show the whole chain' : 'Show only the top item', 'aria-label': 'Collapse or expand the chain', 'aria-expanded': S.chCol ? 'false' : 'true', onclick: () => { S.chCol = !S.chCol; renderChain(); } }, S.chCol ? '▸ +' + (ch.length - 1) : '▾') : null, rr && !S.reord ? h('button', { type: 'button', class: 'ro-open', title: 'Choose the order your simultaneous triggers resolve in', onclick: () => { S.reord = { key: rr.ids.join(), order: rr.ids.slice().reverse() }; renderChain(); } }, 'Reorder') : null),
+    h('div', { class: 'ch-prio' }, h('i', { class: 'pdot' }), canReact ? 'Respond with a Reaction or Pass' : oppPrio ? 'Waiting for a response…' : 'Resolving the top item…'),
     res || null,
     rr && S.reord ? reorderPanel(rr) : null,
-    h('div', { class: 'ch-list2', style: { '--n': shown.length } }, shown.map(chItem), items.length > MAXN ? h('div', { class: 'ch-more' }, '+' + (items.length - MAXN) + ' more below') : null),
+    h('div', { class: 'ch-list2', style: { '--n': shown.length } }, (S.chGhost || []).filter(g => g.until > Date.now()).map(chGhostEl), shown.map(chItem), items.length > MAXN ? h('div', { class: 'ch-more' }, '+' + (items.length - MAXN) + ' more below') : null),
     h('div', { class: 'ch-foot' }, 'Last in, first out: the top item resolves first; each player may respond before it does.')].filter(Boolean));
 }
 function placeLast() { // Letzte-Aktion-Streifen sitzt exakt ueber der Zug-/Phasen-Anzeige der Kopfzeile (verdeckt weder Tisch noch Knoepfe)
@@ -26546,7 +26626,7 @@ function renderStage() {
     if (o.type === 'trigger') stageBeam(srcEl, tr.left + tr.width / 2, cy - 20, hexRgb(o.col)); else if (S.el.beam) S.el.beam.style.display = 'none';
   } else if (S.el.beam) S.el.beam.style.display = 'none';
 }
-function renderSide() { renderChain(); renderStage(); renderAction(); renderDecide(); drawTgAim(); tourMaybe(); }
+function renderSide() { arrowWatch(); renderChain(); renderStage(); renderAction(); renderDecide(); drawTgAim(); tourMaybe(); }
 
 /* ------------------------------------------------------------------ action area (Sidebar) */
 function renderAction() {
@@ -26569,7 +26649,7 @@ function renderAction() {
     const kids = Array.from(tx.childNodes).filter(n => !(n.classList && n.classList.contains('paysrc')));
     const hd = h('div', { class: 'hint-txt' + (idle ? ' idle' : '') + (tx.querySelector('.to-src') ? ' trig' : '') }, kids);
     const src = tx.querySelector('.paysrc');
-    hint.append(hd); if (src) hint.append(src); if (sec.length) hint.append(h('div', { class: 'hint-btns' }, sec));
+    if (!(idle && !kids.length)) hint.append(hd); if (src) hint.append(src); if (sec.length) hint.append(h('div', { class: 'hint-btns' }, sec));
     hint.title = hd.textContent;
   }
   hint.classList.toggle('empty', !hint.firstChild);
@@ -26771,7 +26851,7 @@ function promptEl() {
   const KNOWN = { tapRune: 1, recycleRune: 1, play: 1, move: 1, hide: 1, activate: 1, endTurn: 1, pass: 1, concede: 1, undo: 1, choose: 1, option: 1, cancel: 1, assign: 1 };
   if (d.kind === 'main') {
     if (S.sel.length) { sub.textContent = S.sel.length + ' unit' + (S.sel.length > 1 ? 's' : '') + ' selected – drag them or click a highlighted destination: ' + [...(selDests() || [])].map(t => t === 'base' ? 'Base' : bfName(t)).join(', '); txt.appendChild(sub); B('Deselect', '', () => { S.sel = []; refresh(); }, { cancel: true, act: 'clear-sel' }); }
-    else { sub.textContent = 'Drag cards from your hand into your base or onto a battlefield.'; txt.textContent = ''; txt.appendChild(sub); box.classList.add('quiet'); }
+    else { txt.textContent = ''; if (lsGet('rb.hintdone', '') !== '1') { sub.textContent = 'Drag cards from your hand into your base or onto a battlefield.'; txt.appendChild(sub); } box.classList.add('quiet'); }
     B('End turn', '', () => send({ type: 'endTurn' }), { primary: true, disabled: !legalHas('endTurn'), act: 'endturn' });
     (v.legal || []).filter(a => !KNOWN[a.type]).forEach(a => B(genericLabel(a), '', () => send(a), { act: 'generic' }));
   } else if (d.kind === 'priority') {
@@ -26861,6 +26941,16 @@ function arcArrow(svg, x1, y1, x2, y2, k, o) {
   }
   svg.appendChild(g); return g;
 }
+function arrowSig() {   // Pfeile folgen der Kamera / Groessenaenderung: Signatur der Endpunkt-Rechtecke
+  const v = S.view; if (!v || !v.chain || !v.chain.length || !S.el.table) return '';
+  const r = e => { if (!e) return '-'; const b = e.getBoundingClientRect(); return Math.round(b.left) + ',' + Math.round(b.top) + ',' + Math.round(b.width); };
+  const ids = new Set(); v.chain.forEach(it => { (it.targets || []).forEach(t => ids.add(t)); const sid = chSourceId(it); if (sid) ids.add(sid); const d = chDest(it); if (d) ids.add(d.id); });
+  let sg = r(S.el.game) + '|' + r(S.el.chain) + '|' + r(S.el.stage); ids.forEach(id => { sg += '|' + r(S.el.table.querySelector('.card[data-card-id="' + id + '"]') || S.el.table.querySelector('[data-target-id="' + id + '"]')); });
+  return sg;
+}
+function arrowWatch() {
+  if (S.arrowT) return; S.arrowT = setInterval(() => { try { if (!S.inGame || !S.view || !(S.view.chain || []).length) { S.arrowSig = ''; return; } const sg = arrowSig(); if (sg !== S.arrowSig) { S.arrowSig = sg; drawArrows(S.chHover || S.chPinned || undefined); } } catch (e) { /* ignore */ } }, 250);
+}
 function drawArrows(hoverId) {
   const svg = clear(S.el.arrows); const v = S.view;
   if (!v || !v.chain || !v.chain.length) return;
@@ -26925,6 +27015,7 @@ function updateLog() {
 
 /* ------------------------------------------------------------------ interaction */
 function send(action) {
+  if (action && action.type === 'play' && lsGet('rb.hintdone', '') !== '1') lsSet('rb.hintdone', '1');   // Einstiegshinweis nach dem ersten Ausspielen dauerhaft weg
   if (action && action.type === 'activate') {   // v12: ein Klick = eine Aktivierung (Doppel-/Geisterklick bei unveraendertem Zustand wird verworfen)
     const key = JSON.stringify(action), now = performance.now();
     if (S.lastAct && S.lastAct.key === key && S.lastAct.view === S.view && now - S.lastAct.t < 900) return;
@@ -28171,10 +28262,12 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     if (nids[it.id]) return;
     const node = snap.el['chain:' + it.id], from = snap.rect['chain:' + it.id]; if (!node || !from) return;
     const loc = NL[it.cardId]; const to = loc && loc.zone === 'trash' ? pileRect('trash', loc.pi) : null;
-    const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + ' resolves', d, 'effect', null, S.stageRect); }, 1, { stage: 700 + 800 * kt });
+    const outEv = evNew.find(e => (e.type === 'counter' || e.type === 'fizzle') && e.itemId === it.id), outcome = outEv ? (outEv.type === 'counter' ? 'countered' : 'fizzled') : 'resolved';
+    S.chGhost = (S.chGhost || []).filter(g => g.until > Date.now()); if (outcome !== 'resolved' || (S.fxOn !== false && S.fx !== 'aus')) S.chGhost.push({ it, outcome, until: Date.now() + (outcome === 'resolved' ? 900 : 1900) });
+    const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 700 + 800 * kt });
     resolved.push({ it, step: rs });
     { const rl = (v.log || []).filter(e => e.n > prevLogN && !/^(phase|cost|pay|play|spell|ability|trigger|option|priority|chain)$/.test(e.kind || '')).slice(-2).map(e => e.text);
-      S.chRes = { name: ci(it.defId).name, text: rl.length ? rl.join(' · ') : (it.targets && it.targets.length ? 'Effect applied to ' + chTargetEls(it).map(t => t.name).join(', ') : 'Effect applied'), until: Date.now() + 3600 }; clearTimeout(S.chResT); S.chResT = setTimeout(() => { try { renderChain(); } catch (e) { /* ignore */ } }, 3700); try { if (!(v.chain || []).length) renderChain(); else { const hd = S.el.chain.querySelector('.ch-head'), re = chResultEl(); S.el.chain.querySelectorAll('.ch-result').forEach(n => n.remove()); if (hd && re) hd.after(re); } } catch (e) { /* ignore */ } }
+      S.chRes = { outcome, name: ci(it.defId).name, text: outcome === 'countered' ? 'the effect does not happen' : outcome === 'fizzled' ? 'no valid target any more' : rl.length ? rl.join(' · ') : (it.targets && it.targets.length ? 'Effect applied to ' + chTargetEls(it).map(t => t.name).join(', ') : 'Effect applied'), until: Date.now() + 3600 }; clearTimeout(S.chResT); S.chResT = setTimeout(() => { try { renderChain(); } catch (e) { /* ignore */ } }, 3700); try { if (!(v.chain || []).length) renderChain(); else { const hd = S.el.chain.querySelector('.ch-head'), re = chResultEl(); S.el.chain.querySelectorAll('.ch-result').forEach(n => n.remove()); if (hd && re) hd.after(re); chGhostSync(); } } catch (e) { /* ignore */ } }
   });
   // Ursachen sichtbar: statChange / effect / runeMana -> Quelle leuchtet, Strahl zum Ziel, "+1 Shield" mit Kurzerklaerung
   let nCause = 0;
@@ -28913,7 +29006,7 @@ function fanGeo() {
   const s = S(), hm = s && s.el.table && s.el.table.querySelector('.hand-me'); if (!hm) return null; const cws = fanCards(); const n = cws.length; if (!n) return null;
   const hr = hm.getBoundingClientRect(); if (!hr.width) return null; const H = innerHeight, W = innerWidth;
   const cw = cws[0].offsetWidth || parseFloat(M.cu) * 1.4, ch = cws[0].offsetHeight || cw * 1.396;
-  const pad = 8, avail = Math.max(0, hr.width - cw - pad * 2), step = n > 1 ? Math.min(cw * .72, avail / (n - 1)) : 0, x0 = (hr.width - cw - step * (n - 1)) / 2;
+  const pad = 22, avail = Math.max(0, hr.width - cw - pad * 2), step = n > 1 ? Math.min(cw * .72, avail / (n - 1)) : 0, x0 = (hr.width - cw - step * (n - 1)) / 2;
   const Lh = Math.min(H * .5, 230), sc = Lh / ch, Lw = cw * sc, gap = 10, cb = hr.bottom, fanTop = cb - FAN_VIS;
   return { n, cw, ch, hr, step, x0, Lh, sc, Lw, gap, cb, fanTop, thr: fanTop - Math.max(56, H * FAN_THR), W, H, L0: hr.left };
 }
