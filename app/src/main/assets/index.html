@@ -2867,6 +2867,67 @@ html.is-mobile .chainbox.res-only .ch-head { flex: none; }
 html.is-mobile .chainbox.res-only .ch-result, html.is-mobile .chainbox.res-only .ch-result * { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: inline !important; font-size: 11px; line-height: 22px; }
 html:has(.chainbox.res-only).is-mobile .toast:not(.err) { display: none; }
 
+/* ===== motion.css ===== */
+/* motion.css - ein Motion-/Design-System ("Apple-Feel"): Federkurven, Dauern, Radien, Abstaende, Typo-Skala als Custom Properties.
+   Spring-Kurven: linear() (Chrome 113+/Safari 17.2+/FF 112+) mit cubic-bezier-Fallback. Alles respektiert Effects-Einstellung (.fx-aus) und prefers-reduced-motion. */
+:root {
+  /* Kurven */
+  --m-ease: cubic-bezier(.2, .8, .3, 1);                 /* ease-out: Standard fuer Erscheinen */
+  --m-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --m-ease-io: cubic-bezier(.45, 0, .25, 1);
+  --m-spring: cubic-bezier(.34, 1.38, .5, 1);            /* leichter Overshoot (Fallback) */
+  --m-spring-soft: cubic-bezier(.3, 1.15, .5, 1);        /* sanft, kaum Overshoot (Fallback) */
+  /* Dauern */
+  --m-fast: 120ms; --m-base: 220ms; --m-slow: 380ms; --m-exit: 160ms;
+  /* Radien / Abstaende / Typo (HIG-artig) */
+  --r-xs: 6px; --r-sm: 9px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --fs-cap: 11px; --fs-body: 13px; --fs-title: 15px; --fs-head: 18px;
+  /* Material (Vibrancy) */
+  --mat-bg: rgba(10, 21, 38, .94); --mat-edge: rgba(255, 255, 255, .06); --mat-shadow: 0 10px 34px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .05) inset;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --m-spring: linear(0, .0089 .85%, .0318 1.8%, .1307 4.1%, .2832 6.7%, .5206 10.3%, .7364 13.7%, .8786 16.7%, .9762 19.6%, 1.0368 22.6%, 1.0703 26%, 1.0784 28.8%, 1.0702 31.6%, 1.0446 37.3%, 1.0188 43%, 1.0046 49.6%, .9991 57%, 1);
+    --m-spring-soft: linear(0, .0207 1.5%, .0791 3.4%, .2245 6.4%, .4196 9.6%, .6178 13.2%, .7762 16.8%, .8949 21%, .9686 25.6%, 1.0066 30.4%, 1.0207 36%, 1.0153 43%, 1.0049 52%, 1);
+  }
+}
+/* Materialien: Panels mit Unschaerfe nur wo unterstuetzt und nur im vollen Effekt-Modus (Backdrop-Filter ist teuer) */
+.fx-voll .modal, .fx-voll .popover, .fx-voll .toast, .fx-voll .statuspill { background-color: var(--mat-bg); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fx-voll .modal-back { -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); background: rgba(3, 8, 16, .58); }
+}
+/* Einheitliche Eintritts-/Austritts-Bewegung: gleiche Kurve, gleiche Dauer */
+@keyframes m-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes m-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+.modal { animation: m-pop var(--m-base) var(--m-spring-soft) backwards; border-radius: var(--r-md); }
+.modal-back { animation: m-fade var(--m-base) var(--m-ease) backwards; }
+.popover { animation: m-pop var(--m-fast) var(--m-ease) backwards; transform-origin: 50% 0; border-radius: var(--r-sm); }
+.toast { animation: m-in var(--m-base) var(--m-spring-soft) backwards; transition: opacity var(--m-slow) var(--m-ease), transform var(--m-slow) var(--m-ease); border-radius: var(--r-sm); }
+.toast.out { opacity: 0; transform: translateY(-6px) scale(.98); }
+.phbanner { transition: opacity var(--m-slow) var(--m-ease); }
+/* Knoepfe: leises Druck-Feedback (Skalierung) + sichtbarer Tastaturfokus */
+.btn { transition: background var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-spring-soft), box-shadow var(--m-base) var(--m-ease), opacity var(--m-base) var(--m-ease); will-change: auto; }
+.btn:active:not(:disabled) { transform: scale(.96); transition-duration: 60ms; }
+.btn.primary { box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 4px 14px rgba(185, 151, 79, .28); }
+.btn.primary:hover:not(:disabled) { box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 6px 20px rgba(185, 151, 79, .4); }
+.btn:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #8fd1ff; outline-offset: 2px; border-radius: var(--r-xs); }
+/* Ruhiger Leerlauf: Hand-Faecher animiert weich (Feder) beim Neuordnen, ohne will-change-Dauerlast */
+@media (hover: hover) { .handrow .cw { will-change: auto; transition: transform var(--m-slow) var(--m-spring-soft), translate var(--m-base) var(--m-ease), margin var(--m-base) var(--m-ease); } .handrow .cw:hover { transition-duration: var(--m-fast), var(--m-fast), var(--m-fast); transition-timing-function: var(--m-spring); } }
+/* Containment: grosse Panels beeinflussen das Layout des Tisches nicht (weniger Reflow-Kosten) */
+.log, .modal-body, .toasts { contain: layout style; }
+/* Leises Status-Pill fuer System-Hinweise (statt Toast mitten im Geschehen) */
+.statuspill { position: fixed; z-index: 49; left: calc(var(--sal, 0px) + 10px); top: calc(var(--hh, 36px) + 6px); max-width: min(46vw, 380px); padding: 3px 12px; border-radius: var(--r-pill); font-size: var(--fs-cap); line-height: 1.5; letter-spacing: .01em; color: #aab8cc; background: rgba(10, 21, 38, .82); border: 1px solid var(--mat-edge); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: m-in var(--m-base) var(--m-ease) backwards; transition: opacity var(--m-slow) var(--m-ease); }
+.statuspill.out { opacity: 0; }
+/* Zahlen-Ticker: gleich breite Ziffern, kein Springen der Breite */
+[data-tick], .pile-n, .pl-e b, .pl-p b, .scol .pts { font-variant-numeric: tabular-nums; }
+/* Effekte aus / reduzierte Bewegung: alles sofort, ohne Federn */
+.fx-aus .modal, .fx-aus .modal-back, .fx-aus .popover, .fx-aus .toast, .fx-aus .statuspill { animation: none; }
+.fx-aus .btn:active:not(:disabled) { transform: none; }
+@media (prefers-reduced-motion: reduce) { .modal, .modal-back, .popover, .toast, .statuspill { animation: none; } .btn:active:not(:disabled) { transform: none; } .handrow .cw { transition-duration: 1ms; } }
+/* Overlay-Orchestrierung: das ruhige Status-Pill liegt UNTER Modals/Banner/Entscheidungs-Karten (z-index) - nie zwei Elemente gleichzeitig in der Bildmitte. (Kein html:has(): zu teuer bei jeder DOM-Aenderung.) */
+
 /* ===== polish.css ===== */
 /* polish.css - Overlay-/Kopfzeilen-Politur (Endabnahme): ein Textplatz in der Kopfzeile, keine ueberlappenden Texte */
 /* Kopfzeile: Zug / Phasenleiste / Showdown-Tag teilen sich EINE Zeile; der Showdown-Text kuerzt mit Ellipse, nichts ueberlappt */
@@ -3118,6 +3179,25 @@ html.is-mobile .dcard.wide .dc-art, html.is-mobile .dcard.wide .dc-why { display
 html.is-mobile .dc-cands .cw.dec { --cw: 46px !important; }
 html.is-mobile .dcard.wide .dc-btns .btn { min-height: 34px; }
 
+/* Battlefield-Wahl direkt auf dem Brett */
+.bf.bfpick, .base.bfpick { position: relative; cursor: pointer; outline: 3px solid #ffd35a; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(255, 211, 90, .28), 0 0 28px 6px rgba(255, 211, 90, .75); animation: bfpickpulse 1.3s ease-in-out infinite; transition: transform .12s ease; z-index: 5; }
+.bf.bfpick:hover, .bf.bfpick:focus-visible, .base.bfpick:hover, .base.bfpick:focus-visible { transform: translateY(-4px) scale(1.015); outline-color: #fff2b0; }
+.bf.bfpick.picked { outline-color: #6ff0a0; box-shadow: 0 0 0 5px rgba(111, 240, 160, .35), 0 0 28px 6px rgba(111, 240, 160, .8); animation: none; }
+.bf.bfnopick, .base.bfnopick { opacity: .5; filter: grayscale(.55) brightness(.8); cursor: not-allowed; }
+@keyframes bfpickpulse { 0%, 100% { box-shadow: 0 0 0 5px rgba(255, 211, 90, .2), 0 0 20px 4px rgba(255, 211, 90, .55); } 50% { box-shadow: 0 0 0 6px rgba(255, 211, 90, .4), 0 0 34px 9px rgba(255, 211, 90, .9); } }
+.bf-choose { position: absolute; left: 50%; top: -13px; transform: translateX(-50%); z-index: 8; padding: 2px 14px; border-radius: 13px; font: 800 12px/1.3 inherit; letter-spacing: .08em; text-transform: uppercase; color: #1a1205; background: linear-gradient(#ffe08a, #e0a93a); border: 1px solid #fff2b0; box-shadow: 0 2px 8px rgba(0, 0, 0, .55); pointer-events: none; white-space: nowrap; }
+.bf.bfpick.picked .bf-choose { background: linear-gradient(#a8f5c4, #4fcf86); border-color: #d8ffe8; }
+.base .bf-choose { top: -12px; }
+.dc-bfhint { font-size: 12.5px; font-weight: 700; color: #ffe08a; }
+.dc-bfpick { display: flex; flex-direction: column; gap: 6px; }
+.dc-more > summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #9fb0cc; list-style: none; padding: 2px 0; }
+.dc-more > summary::-webkit-details-marker { display: none; }
+.dc-more > summary::before { content: "\25B8 "; } .dc-more[open] > summary::before { content: "\25BE "; }
+.dc-btns.bf-fb { margin-top: 4px; } .dc-btns.bf-fb .btn { min-height: 30px; font-size: 12px; padding: .25em .7em; }
+html.is-mobile .bf-choose { font-size: 10px; padding: 1px 9px; top: -10px; }
+html.is-mobile .dc-bfhint { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .bf.bfpick, .base.bfpick { animation: none; } }
+
 /* ===== world3d.css ===== */
 /* =====================================================================================
    Riftbound Arena - 3D-Welt (world3d.js). Nur aktiv, wenn html.w3d gesetzt ist (WebGL laeuft und Effekte != "Aus").
@@ -3164,6 +3244,25 @@ html.w3d.is-mobile .bf .bf-name { font-size: 9px; padding: 0 6px; background: rg
    inside .table between the play field (.bd3d) and the hands (.ohand z12 / .hand-me z30): above the cards, below hand, header, prompts, modals. */
 .table > .w3d-fg { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; display: none; touch-action: none; }
 html:not(.w3d) .table > .w3d-fg { display: none !important; }
+
+/* ======================================================================================
+   Table3D (table3d.js): Brettkarten werden als 3D-Koerper in der GL-Szene gezeichnet. Das DOM bleibt Layout + Hit-Test:
+   die Kartenflaeche wird unsichtbar, Abzeichen (Kosten, Might, Status, Schluesselwoerter), Glows und Klicks bleiben.
+   ====================================================================================== */
+html.t3d .bd3d .cw:not(.empty) > .card { background: none !important; background-color: transparent !important; border-color: transparent !important; filter: none !important; }
+html.t3d .bd3d .cw > .card::before { display: none !important; }
+html.t3d .bd3d .cw::before { display: none !important; }
+html.t3d .bd3d .cw > .card:not(.playable):not(.cand):not(.movable):not(.targeted):not(.picked):not(.selected):not(.react-now) { box-shadow: none !important; }
+html.t3d .bd3d .cw > .card > .face, html.t3d .bd3d .cw > .card > img.cimg, html.t3d .bd3d .cw > .card > .backmark { visibility: hidden !important; }
+html.t3d .bd3d .cw > .card > .face .cost, html.t3d .bd3d .cw > .card > .face .might, html.t3d .bd3d .cw > .card > .face .cstat, html.t3d .bd3d .cw > .card > .face .cstat .might { visibility: visible !important; }
+html.t3d .bd3d .cw > .card > .face .cstat > :not(.might) { visibility: hidden !important; }
+html.t3d .bd3d .cw:hover { transform: none !important; }
+html.t3d .bd3d .cw:hover > .card { translate: none !important; scale: none !important; }
+/* Echtbild nicht CORS-sicher in der Textur: das DOM-Bild bleibt sichtbar (Karte wie bisher, plus GL-Koerper/Schatten darunter) */
+html.t3d.t3d-dom .bd3d .cw > .card.has-img > img.cimg { visibility: visible !important; }
+html.t3d.t3d-dom .bd3d .cw > .card.has-img { background: #0b1226 !important; border-color: #3b4d6a !important; }
+html.t3d .brow > .base, html.t3d .rlane, html.t3d .brow.prio > .base { background: none !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+html.t3d .bf .bfc .card:not(.has-img), html.t3d .bf .bfc .card { background: none !important; }
 
 /* ===== zz-3d.css ===== */
 /* =====================================================================
@@ -5272,7 +5371,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
   define('ogn-179', { textDe: 'Action: Jeder Spieler tötet eines seiner Gear.',
     steps: [c => c.askCards({ key: 'mine', prompt: 'Choose one of your gear to kill.', candidates: ids(myGear(c)), min: 1, max: 1 }),
       c => { const g = c.E.gearOnBoard(c.state).filter(x => x.controller === c.oppIdx); c.askCards({ key: 'theirs', player: c.oppIdx, prompt: 'Choose one of your gear to kill.', candidates: ids(g), min: 1, max: 1 }); },
-      c => { for (const id of (c.mem.mine || []).concat(c.mem.theirs || [])) { const g = c.E.getCard(c.state, id); if (g && c.E.isGear(g) && g.zone === 'base') { c.log('kills ' + c.E.cardName(g) + '.'); c.E.kill(c.state, g); } } }] });
+      c => { for (const id of (c.mem.mine || []).concat(c.mem.theirs || [])) { const g = c.E.getCard(c.state, id); if (g && c.E.isGear(g)) { c.log('kills ' + c.E.cardName(g) + '.'); c.E.kill(c.state, g); } } }] });
 
   // Fading Memories: Einheit auf einem Battlefield oder Gear erhaelt Temporary (permanent, bis sie stirbt).
   define('ogn-180', { textDe: 'Gib einer Einheit auf einem Battlefield oder einem Gear Temporary (sie stirbt zu Beginn der Beginning-Phase ihres Kontrolleurs, vor dem Punkten).',
@@ -7472,7 +7571,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const isBomb = g => RB.Engine._.E.cardTags(null, g).indexOf('Bomb') >= 0;
 
   // ---- Token: Bomb (Gear mit [Deploy]). "When it dies, deal 2 to an enemy there and kill your other Bombs there." (Reminder-Text von rad-001)
-  if (!defs.bomb) C.register({ id: 'bomb', name: 'Bomb', type: 'gear', supertypes: ['Token'], domains: [], energy: null, power: null, might: null, tags: ['Bomb'], keywords: { Deploy: true },
+  if (!defs.bomb) C.register({ id: 'bomb', name: 'Bomb', type: 'gear', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_RAD-T02.png', domains: [], energy: null, power: null, might: null, tags: ['Bomb'], keywords: { Deploy: true },
     textDe: 'Bomb-Token (Gear, [Deploy]). Wenn ich sterbe, füge einer gegnerischen Einheit hier 2 Schaden zu und töte deine anderen Bomben hier.',
     triggers: [{ on: 'death', who: 'self', text: 'Bomb dies: 2 damage to an enemy unit here, kill your other Bombs here.',
       targets: [{ key: 'foe', prompt: 'Bomb: choose an enemy unit here (2 damage).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.zone).filter(u => u.controller !== c.controller)) }],
@@ -7982,7 +8081,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // rad-068 Orianna, Mechanical Marvel: Einmal je Zug, solange ich an einem Battlefield bin, kostet ein Gear [1][A] weniger.
   define('rad-068', { textDe: 'Einmal pro Zug, solange ich an einem Battlefield bin: Ein Gear kostet [1][A] weniger.',
-    costAura: (state, src, p, card) => (/^bf/.test(src.zone) && defs[card.defId].type === 'gear' ? { energy: -1, any: -1, min: 0, oncePerTurn: true } : null) });
+    costAura: (state, src, p, card) => (/^bf/.test(src.zone) && (defs[card.defId].type === 'gear' || defs[card.defId].alsoGear) ? { energy: -1, any: -1, min: 0, oncePerTurn: true } : null) });
 
   // rad-070 Hold 'Em: Kostet [2] weniger, wenn du in diesem Zug eine Einheit oder ein Gear an ein Battlefield gespielt hast. Gib einer Einheit +3 Macht diesen Zug.
   define('rad-070', { textDe: 'Aktion. Kostet [2] weniger, wenn du in diesem Zug eine Einheit oder ein Gear an ein Battlefield gespielt hast. Eine Einheit erhält +3 Macht in diesem Zug.',
@@ -8078,7 +8177,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       targets: [{ key: 'bn', cost: true, costAction: 'banish', min: 1, max: 1, prompt: 'Mordekaiser: banish a unit or gear from your trash (cost).', cand: c => c.me.trash.filter(x => defs[x.defId].type === 'unit' || defs[x.defId].type === 'gear').map(x => x.id) }] }] });
 
   // rad-145 Orianna, Lady of Clockwork (Legende): Zu Beginn deiner Main Phase darfst du [1] zahlen, um ein eigenes Gear zu waehlen. Es wird zur Einheit-Gear mit Macht = Energiekosten, bis du mit mir ein anderes waehlst.
-  const oriGears = c => c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller && !(g.unitGear && g.unitGear.src === c.src.id)).map(g => g.id);
+  const oriGears = c => c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller && defs[g.defId].type === 'gear' && !(g.unitGear && g.unitGear.src === c.src.id)).map(g => g.id);
   define('rad-145', { textDe: 'Zu Beginn deiner Main Phase darfst du [1] zahlen, um ein eigenes Gear zu wählen. Es wird zu einem Unit-Gear mit Macht gleich seinen Energiekosten, bis du mit mir ein anderes Gear wählst.',
     triggers: [{ on: 'startOfMain', who: 'you', text: 'Main Phase: pay [1] to turn a gear into a unit?', condition: c => c.canPay({ energy: 1 }) && oriGears(c).length > 0,
       steps: [c => c.askMay({ key: 'm', prompt: 'Orianna: pay [1] and turn a friendly gear into a unit?' }),
@@ -8280,7 +8379,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // sfd-213 Ornn's Forge: das erste eigene Nicht-Token-Gear je Zug kostet [1] weniger (Energie).
   define('sfd-213', { id: 'bf_ornns_forge', textDe: 'Solange du dieses Battlefield kontrollierst, kostet das erste eigene Nicht-Token-Gear, das du pro Zug spielst, [1] weniger.',
-    costAura: (state, src, p, card) => (defs[card.defId].type === 'gear' && !card.token && !((state.players[p].playedBy || {}).gear > 0) ? { energy: -1, min: 0 } : null) });
+    costAura: (state, src, p, card) => ((defs[card.defId].type === 'gear' || defs[card.defId].alsoGear) && !card.token && !((state.players[p].playedBy || {}).gear > 0) ? { energy: -1, min: 0 } : null) });
 
   // sfd-214 Power Nexus: Halten hier: [A][A][A][A] zahlen, 1 Punkt.
   define('sfd-214', { id: 'bf_power_nexus', textDe: 'Wenn du hier hältst, darfst du [A][A][A][A] bezahlen, um 1 Punkt zu erhalten.',
@@ -8840,8 +8939,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   define('sfd-t03', { id: 'gold', textDe: 'Töte dieses Gold, Erschöpfen, Reaction: Füge 1 beliebige Power hinzu.',
     activated: [{ text: 'Kill this Gold, Exhaust: +1 Power (any domain).', timing: 'reaction', cost: { exhaust: true, killSelf: true }, mana: { power: 1 } }] });
   // Mech-Token (3 Macht) und Sand-Soldier-Token (2 Macht): in den Rohdaten nicht enthalten, daher hier angelegt (ohne Code).
-  C.register({ id: 'mech', name: 'Mech', type: 'token', supertypes: ['Token'], domains: [], energy: null, power: null, might: 3, tags: ['Mech'], textDe: 'Mech-Token (3 Macht).' });
-  C.register({ id: 'sand_soldier', name: 'Sand Soldier', type: 'token', supertypes: ['Token'], domains: [], energy: null, power: null, might: 2, tags: ['Sand Soldier'], textDe: 'Sand-Soldier-Token (2 Macht).' });
+  C.register({ id: 'mech', name: 'Mech', type: 'token', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_SFD-T01.png', domains: [], energy: null, power: null, might: 3, tags: ['Mech'], textDe: 'Mech-Token (3 Macht).' });
+  C.register({ id: 'sand_soldier', name: 'Sand Soldier', type: 'token', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_SFD-T02.png', domains: [], energy: null, power: null, might: 2, tags: ['Sand Soldier'], textDe: 'Sand-Soldier-Token (2 Macht).' });
 
   // ---- Equipment (Gear mit [Equip]): Equip-Aktion, Might-Bonus und Quick-Draw kommen aus den Rohdaten/der Engine; nur der Text fehlt ----
   define('sfd-033', { textDe: 'Equip [C]. +1 Macht und Tank für die Einheit.', gives: ['Tank'] });                                      // Doran's Shield
@@ -10916,7 +11015,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     allCostAura: (state, src, p, card, o) => (state.showdown && state.showdown.bf === src.zone && (defs[card.defId].keywords.Reaction || (o && o.hidden)) ? { any: 1 } : null) });
   // ven-161 Piltovan Forge: Solange du es kontrollierst, kostet die erste aktivierte Faehigkeit eines eigenen Gears pro Zug [1] weniger.
   define('ven-161', { id: 'bf_piltovan_forge', textDe: 'Solange du dies kontrollierst, kostet die erste aktivierte Fähigkeit eines eigenen Gears in jedem Zug [1] weniger.',
-    abilityCostAura: (state, src, p, host, ab) => (EE().ctrlOfSource(state, src) === p && host.controller === p && defs[host.defId].type === 'gear' && !((state.turnFlags || {})['act:' + p + ':gear']) ? { energy: -1 } : null) });
+    abilityCostAura: (state, src, p, host, ab) => (EE().ctrlOfSource(state, src) === p && host.controller === p && (defs[host.defId].type === 'gear' || defs[host.defId].alsoGear) && !((state.turnFlags || {})['act:' + p + ':gear']) ? { energy: -1 } : null) });
   // ven-163 Risen Altar: [Empower]-Kosten deiner Einheiten hier kosten [1] oder [A] weniger.
   define('ven-163', { id: 'bf_risen_altar', textDe: 'Die [Empower]-Kosten deiner Einheiten hier kosten [1] oder [A] weniger.',
     abilityCostAura: (state, src, p, host, ab) => (ab.empower && EE().ctrlOfSource(state, src) === p && host.controller === p && host.zone === src.zone && EE().isUnit(host) ? { either: 1 } : null) });
@@ -11226,7 +11325,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   }
 
   // ---- Tokens (nur einmal registrieren) ----
-  if (!defs.tentacle) C.register({ id: 'tentacle', name: 'Tentacle', type: 'token', supertypes: ['Token'], domains: [], energy: null, power: null, might: 1, tags: ['Tentacle', 'Bilgewater'], textDe: 'Tentacle-Token (1 Macht).' });
+  if (!defs.tentacle) C.register({ id: 'tentacle', name: 'Tentacle', type: 'token', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_VEN-T06.png', domains: [], energy: null, power: null, might: 1, tags: ['Tentacle', 'Bilgewater'], textDe: 'Tentacle-Token (1 Macht).' });
 
   // Kinkou Lifeblade: Empower [2]; Empowered: +1 Macht und Ganking (alles aus dem Text gelesen).
   define('ven-093', { textDe: 'Empower [2]. Empowered: Ich habe +1 Macht und Ganking.' });
@@ -11429,7 +11528,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // ---- Token: Shadow Clone (0 Macht; Core Rules 142.4.b/143.2.b: 0 Macht ohne Schaden stirbt nicht) ----
   // "When I attack, you may banish a unit from your trash. If you do, give me [Assault 4] this turn."
-  if (!defs.shadow_clone) C.register({ id: 'shadow_clone', name: 'Shadow Clone', type: 'token', supertypes: ['Token'], domains: [], energy: null, power: null, might: 0, tags: ['Shadow Clone', 'Ionia'], keywords: {},
+  if (!defs.shadow_clone) C.register({ id: 'shadow_clone', name: 'Shadow Clone', type: 'token', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_VEN-T05.png', domains: [], energy: null, power: null, might: 0, tags: ['Shadow Clone', 'Ionia'], keywords: {},
     textDe: 'Shadow-Clone-Token (0 Macht). Wenn ich angreife, darfst du eine Einheit aus deinem Trash verbannen. Wenn du das tust, erhalte ich in diesem Zug Assault 4.',
     triggers: [{ on: 'attack', who: 'self', text: 'I attack: banish a unit from your trash for Assault 4?', condition: c => !!c.card && c.me.trash.some(x => defs[x.defId].type === 'unit'),
       steps: [c => c.askCards({ key: 'u', prompt: 'Shadow Clone: banish a unit from your trash (I get Assault 4)? No selection = no.', min: 0, max: 1, candidates: c.me.trash.filter(x => defs[x.defId].type === 'unit').map(x => x.id), cards: c.me.trash.filter(x => defs[x.defId].type === 'unit').map(x => ({ id: x.id, defId: x.defId })) }),
@@ -11571,7 +11670,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   define('ven-057', { textDe: 'Empower [3]. Empowered: Wenn ich mich bewege, ziehe 1 Karte.',                                                // Covert Informant
     triggers: [{ on: 'move', text: 'I move (Empowered): Draw 1.', condition: c => !!c.card && c.E.isEmpowered(c.card), resolve(c) { c.draw(1); } }] });
   define('ven-058', { textDe: 'Kommt erschöpft ins Spiel. Wenn du mich spielst und 3 oder mehr andere Gear kontrollierst, ziehe 1 Karte.',   // Patched Porobot
-    entersExhausted: true,
+    entersExhausted: true, alsoGear: true,   // offiziell Unit - Gear (Doppeltyp)
     triggers: [{ on: 'play', text: 'I am played (3+ other gear): Draw 1.', condition: c => myGear(c).filter(g => g.id !== c.src.id).length >= 3, resolve(c) { c.draw(1); } }] });
   define('ven-059', { textDe: 'Aktion. Kostet [2] weniger, wenn du etwas Empowered kontrollierst. 4 Schaden an eine Einheit auf einem Battlefield.',   // Shock Blast
     costMod: c => (hasEmpowered(c.E, c.state, c.controller) ? { energy: -2 } : null), targets: [unitAtBf],
@@ -12207,6 +12306,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const isBfId = z => typeof z === 'string' && /^bf[0-9]$/.test(z);
   const isUnitCard = c => { const t = defs[c.defId].type; return t === 'unit' || t === 'token' || !!c.unitGear; };   // c.unitGear = {might, src}: Gear, das (bis auf Weiteres) auch eine Einheit ist (Orianna, Lady of Clockwork)
   const isGearCard = c => defs[c.defId].type === 'gear';
+  // Gear im Sinne der Regeln: echte Gear-Karten (inkl. Orianna-Unit-Gear) UND Doppeltyp-Karten 'Unit - Gear' (def.alsoGear, z. B. Patched Porobot). Doppeltypen sind Einheiten (units/Kampf), zaehlen aber fuer alles, was 'Gear' sagt.
+  const isGearObj = c => { const d = defs[c.defId]; return d.type === 'gear' || !!d.alsoGear; };
+  const isDualUnitGear = c => !!defs[c.defId].alsoGear && defs[c.defId].type === 'unit';
   const isBoardZone = z => z === 'base' || isBfId(z);
   const DOMS = RB.Cards.DOMAINS;
 
@@ -12310,10 +12412,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     for (const b of state.battlefields) for (const c of b.units) out.push(c);
     return out;
   }
-  const gearOnBoard = state => { const out = []; for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (isGearCard(c)) out.push(c); for (const b of state.battlefields) { for (const c of (b.gear || [])) out.push(c); for (const c of b.units) if (isGearCard(c)) out.push(c); } return out; };   // Unit-Gear (b.units) zaehlt auch als Gear
-  const gearAtZone = (state, zone) => zone === 'base' ? state.players[0].base.concat(state.players[1].base).filter(isGearCard) : ((getBf(state, zone) || {}).gear || []).concat(((getBf(state, zone) || {}).units || []).filter(isGearCard));   // alle Gear (auch fremdes) an einem Ort
+  const gearOnBoard = state => { const out = []; for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (isGearObj(c)) out.push(c); for (const b of state.battlefields) { for (const c of (b.gear || [])) out.push(c); for (const c of b.units) if (isGearObj(c)) out.push(c); } return out; };   // Unit-Gear (b.units) zaehlt auch als Gear
+  const gearAtZone = (state, zone) => zone === 'base' ? state.players[0].base.concat(state.players[1].base).filter(isGearObj) : ((getBf(state, zone) || {}).gear || []).concat(((getBf(state, zone) || {}).units || []).filter(isGearObj));   // alle Gear (auch fremdes) an einem Ort
   // Alle Permanents (Einheiten + Gear), die Faehigkeiten haben koennen (ohne Legenden/Battlefields)
-  const permanents = state => unitsOnBoard(state).concat(gearOnBoard(state).filter(g => !g.unitGear));   // Unit-Gear nur einmal (als Einheit)
+  const permanents = state => unitsOnBoard(state).concat(gearOnBoard(state).filter(g => !g.unitGear && !isDualUnitGear(g)));   // Unit-Gear nur einmal (als Einheit)
   const hiddenCards = state => { const out = []; for (const b of state.battlefields) for (const h of (b.hidden || [])) out.push(h); return out; };
   const unitsAtBf = state => unitsOnBoard(state).filter(u => u.zone !== 'base');
   function unitsAtZone(state, zone) {
@@ -13647,6 +13749,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     detach(state, gear); gear.unitGear = { might: might || 0, src: srcId || null };
     if (isBfId(gear.zone)) getBf(state, gear.zone).units.push(gear); else state.players[gear.controller].base.push(gear);
     L(state, gear.controller, cardName(gear) + ' becomes a unit gear (Might ' + (might || 0) + ').', { kind: 'effect' });
+    if (isBfId(gear.zone)) stageContest(state, gear, gear.zone);   // 190.3.a: Gear wird am Battlefield zur Einheit -> umkaempft (Showdown/Eroberung nach der Aufloesung)
     return true;
   }
   function revertUnitGear(state, gear) {
@@ -14055,7 +14158,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const E = { markSpellBanished, addExtraLegend, removeExtraLegends, makeUnitGear, revertUnitGear, playedToBf: (state, p, bf) => turnFlag(state, 'playedBf:' + p + (bf ? ':' + bf : '')) || 0, banishTopPlayable, exhaustCard, showOffCandidates, gearAtZone, moveGear, setCopy, damagedThisTurn: (state, c) => c.damagedTurn === state.turn, gainXP, spendXP, hasLevel, xpGainedThisTurn: (state, p) => state.players[p].xpGained || 0, peekTop, announceLook, putOnTop, replaceBattlefield, swapBackBattlefield, addBattlefieldToken, becomeCopy, chosenThisTurn, joinAttack: (s, c) => joinAttack(s, c), unitsOnBoard, unitsAtBf, unitsAtZone, gearOnBoard, permanents, hiddenCards, getCard, getBf, getMight, hasKeyword: (s, c, k) => kwValue(s, c, k), cardName, bfName, dealDamage, kill: killUnit, draw, discard, moveToHand, returnToHand,
     moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
     takeControl, controlUntilLeave, beginAttackAt, spellItems, counterSpell, gainControlOfSpell, extraTurn, recycleRuneCard, chainSpecs, chainSpecCands, setChainChoice, isMighty, winScore, addPlMod, plMods, consumePlMod, setTurnFlag, turnFlag, hiddenCount, shuffle, rand, other,
-    isUnit: isUnitCard, isGear: isGearCard, saveFromDeath, toChampionZone, recycleRune, fireConquerEffects, fire, moveCardTo,
+    isUnit: isUnitCard, isGear: isGearCard, isGearObj, isDualUnitGear, saveFromDeath, toChampionZone, recycleRune, fireConquerEffects, fire, moveCardTo,
     ready(c) { c.exhausted = false; }, exhaust(c) { c.exhausted = true; }, buff(c) { c.buffed = true; }, stun(c) { c.stunned = true; } };
   // ---- Neu fuer Spiritforged (siehe docs/CARD_AUTHORING.md)
   const mightyUnits = (state, p) => unitsOnBoard(state).filter(u => u.controller === p && getMight(state, u) >= 5);
@@ -15005,7 +15108,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     detach(state, card); card.faceDown = false; delete card.playUntil; if (fromHidden) { card.hiddenAt = null; TAINT = true; }
     pl.playedThisTurn += 1;
     if (isBfId(sel.to) && (d.type === 'unit' || d.type === 'gear')) { const k1 = 'playedBf:' + p, k2 = k1 + ':' + sel.to; setTurnFlag(state, k1, (turnFlag(state, k1) || 0) + 1); setTurnFlag(state, k2, (turnFlag(state, k2) || 0) + 1); }   // Zaehler "Einheit/Gear an ein (dieses) Battlefield gespielt" (E.playedToBf; Hold 'Em, Hunters' Circle)
-    { const pb = pl.playedBy = pl.playedBy || { unit: 0, spell: 0, gear: 0, equipment: 0, token: 0 }; pb[d.type] = (pb[d.type] || 0) + 1; if (isEquipment(card)) pb.equipment++; }
+    { const pb = pl.playedBy = pl.playedBy || { unit: 0, spell: 0, gear: 0, equipment: 0, token: 0 }; pb[d.type] = (pb[d.type] || 0) + 1; if (d.alsoGear && d.type !== 'gear') pb.gear = (pb.gear || 0) + 1; if (isEquipment(card)) pb.equipment++; }
     const legion = pl.playedThisTurn >= 2;
     const costs = {}; for (const sp of allSpecs) if (sp.cost) costs[sp.key] = (sel.chosen[sp.key] || []).slice();   // gewaehlte Kostenobjekte (ev.costs)
     const show = (sel.chosen.show || []).map(id => getCard(state, id)).filter(Boolean).map(o => showSnapshot(state, o));   // [Show Off]: Werte zum Zeitpunkt des Zeigens (festgehalten)
@@ -15594,7 +15697,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       comp[c.id] = e;
     };
     for (const u of unitsOnBoard(state)) add(u, false);
-    for (const g of gearOnBoard(state)) if (!g.unitGear) comp[g.id] = { might: 0, keywords: kwList(state, g), canPlay: false, canMove: false, isEquipment: isEquipment(g), attachedTo: g.attachedTo || null, mightBonus: defs[g.defId].might || 0 };
+    for (const g of gearOnBoard(state)) if (!g.unitGear && !isDualUnitGear(g)) comp[g.id] = { might: 0, keywords: kwList(state, g), canPlay: false, canMove: false, isEquipment: isEquipment(g), attachedTo: g.attachedTo || null, mightBonus: defs[g.defId].might || 0 };
     for (const b of state.battlefields) for (const h of (b.hidden || [])) if (h.owner === me) comp[h.id] = { might: defs[h.defId].might || 0, keywords: kwList(state, h), canPlay: playIds.has(h.id), canMove: false };
     for (const c of state.players[me].hand) add(c, true);
     for (const c of state.players[me].trash) if (playIds.has(c.id)) {   // aus dem Trash spielbar (Flow, verliehenes Flow, Alternativkosten): tatsaechliche Kosten dieser Spielweise
@@ -22752,7 +22855,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     try { P.main = compile(VS, FS, 'main'); P.sky = compile(SKVS, SKFS, 'sky'); P.part = compile(PVS, PFS, 'part'); } catch (e) { if (root.console) console.warn('[World3D] ' + e.message); GLok = false; gl = null; cv = null; oc = null; return false; }
     const ev = oc || cv;
     ev.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stop(); }, false);
-    ev.addEventListener('webglcontextrestored', () => { lost = false; try { P.main = compile(VS, FS, 'main'); P.sky = compile(SKVS, SKFS, 'sky'); P.part = compile(PVS, PFS, 'part'); } catch (e) { GLok = false; return; } MESHES.forEach(m => m.up()); MODELS.forEach(m => { m.gpu = null; }); modelGL(); burstInit(); if (ST.on) start(); }, false);
+    ev.addEventListener('webglcontextrestored', () => { lost = false; try { P.main = compile(VS, FS, 'main'); P.sky = compile(SKVS, SKFS, 'sky'); P.part = compile(PVS, PFS, 'part'); } catch (e) { GLok = false; return; } MESHES.forEach(m => m.up()); MODELS.forEach(m => { m.gpu = null; }); modelGL(); burstInit(); try { const T3 = W._t3; if (T3 && T3.reset) T3.reset(); } catch (e) { /* ignore */ } if (ST.on) start(); }, false);
     modelGL(); burstInit(); document.body.insertBefore(cv, document.body.firstChild); resize();
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 1);
     return true;
@@ -22932,6 +23035,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     // Schuettel-Kamera
     camOffsets(dt, t);
     envUpdate(dt);
+    const T3 = W._t3; if (T3 && T3.on) { try { T3.update(dt, t); } catch (e) { T3.fail(e); } }   // Table3D: DOM-Karten -> GL-Karten (table3d.js)
     // Lane-Animationen
     let tw = 0; ENV.themeSky[0] = ENV.themeSky[1] = ENV.themeSky[2] = ENV.themeSky2[0] = ENV.themeSky2[1] = ENV.themeSky2[2] = 0; let cl = 0, stz = 0, nb0 = 0, nb1 = 0, nb2 = 0;
     for (let i = 0; i < LL.length; i++) { const L = LL[i];
@@ -22964,6 +23068,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     const LY = ST.layers; if (TABLE) { drawMeshSolid(TABLE, _zero, _one, 0, null, t); if (!LY) drawMeshSolid(TABLE, _zero, _one, 0, null, t, true); }
     for (let i = 0; i < LL.length; i++) { const L = LL[i]; if (L.ready && L.mesh) { drawMeshSolid(L.mesh, L.pos, L.scl, 0, L, t); if (!LY) drawMeshSolid(L.mesh, L.pos, L.scl, 0, L, t, true); } }
     for (let i = 0; i < ACTORS.length; i++) { const a = ACTORS[i]; if (a.visible && a.mesh && !(LY && a.layer === 'fg')) { drawMeshSolid(a.mesh, a.pos, a.scl, a.yaw, null, t); } else if (a.pose && a.visible && !(LY && a.layer === 'fg')) drawModel(a); }
+    if (T3 && T3.on) { try { T3.solid(t); } catch (e) { T3.fail(e); } gl.useProgram(mp.p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); }
     // Himmel zuletzt (Early-Z verwirft alle vom Tisch/Dioramen verdeckten Pixel)
     { const s = P.sky; gl.depthMask(false); gl.useProgram(s.p); const u = s.u; gl.uniform2f(u.u_res, ST.w, ST.h); gl.uniform1f(u.u_time, t); gl.uniform3f(u.u_c1, ENV.c1[0], ENV.c1[1], ENV.c1[2]); gl.uniform3f(u.u_c2, ENV.c2[0], ENV.c2[1], ENV.c2[2]); gl.uniform3f(u.u_cc, ENV.cc[0], ENV.cc[1], ENV.cc[2]);
       gl.uniform1f(u.u_clouds, ENV.clouds); gl.uniform1f(u.u_stars, M.max(ENV.stars, ENV.st * .8)); gl.uniform3f(u.u_neb, ENV.neb[0], ENV.neb[1], ENV.neb[2]); gl.uniform2f(u.u_cam, C.shx, C.shy); gl.uniform1f(u.u_oct, q.oct); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); ST.draws++; }
@@ -22972,6 +23077,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.uniform1f(u.u_tintAmt, 0); gl.uniform1f(u.u_ringAmt, 0); gl.uniform1f(u.u_pulse, 0); gl.uniform1f(u.u_glow, 0); gl.uniform1f(u.u_raise, 1);
     if (TABLE) drawTrans(TABLE, _zero, _one, 0, null); for (let i = 0; i < LL.length; i++) { const L = LL[i]; if (L.ready && L.mesh) drawTrans(L.mesh, L.pos, L.scl, 0, L); } for (let i = 0; i < ACTORS.length; i++) { const a = ACTORS[i]; if (a.visible && a.mesh && !(LY && a.layer === 'fg')) drawTrans(a.mesh, a.pos, a.scl, a.yaw, null); }
+    if (T3 && T3.on) { try { T3.trans(t); } catch (e) { T3.fail(e); } gl.useProgram(mp.p); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
     // Partikel
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); const pp = P.part, pu = pp.u; gl.useProgram(pp.p); gl.uniformMatrix4fv(pu.u_vp, false, C.vp); gl.uniform1f(pu.u_time, t); gl.uniform1f(pu.u_pxk, K * C.d); gl.uniform1f(pu.u_dpr, ST.dpr); gl.uniform1f(pu.u_flick, 1);
     if (TABLE) drawPts(TABLE, _zero, _one); for (let i = 0; i < LL.length; i++) { const L = LL[i]; if (L.ready && L.mesh) drawPts(L.mesh, L.pos, L.scl); } for (let i = 0; i < ACTORS.length; i++) { const a = ACTORS[i]; if (a.visible && a.mesh && !(LY && a.layer === 'fg')) drawPts(a.mesh, a.pos, a.scl); }
@@ -23050,6 +23156,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   W.burst = burst;
   W.destroy = function () { stop(); setOn(false); };
   W.env = ENV;
+  W._core = { get gl() { return gl; }, C: C, ST: ST, ENV: ENV, PL: PL, PLC: PLC, getNL: () => NL, compile: compile, K: K, isLost: () => lost, lanes: () => LL, onRestore: [] };
   W.debugTheme = function (i, key, nm) { const L = LL[i]; if (!L) return false; laneBuild(L, { name: nm || key, id: nm || key }, key); ST.dirty = true; return true; };
   W.test = { frames: () => ST.frames, layout: () => LAYOUT, lanesRaw: () => LL };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -23325,6 +23432,485 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
+// ===== cardtex.js =====
+/* RB.CardTex - Kartentexturen fuer Table3D (table3d.js).
+   face(defId)   -> {canvas, land}  prozedural mit Canvas2D gezeichnete Kartenflaeche (Rahmen nach Domaene, Kunstflaeche mit Sigil, Name, Typzeile, Regeltext, Schluesselwort-Chips)
+   back()        -> canvas          Kartenrueckseite
+   art(defId, cb)-> versucht das echte Kartenbild (RB.Images) mit crossOrigin='anonymous' zu laden; cb(canvas|null). null = Bild nicht ladbar ODER Canvas "tainted" -> Aufrufer bleibt bei der prozeduralen Karte.
+   Kosten-/Might-/Status-Abzeichen werden NICHT in die Textur gemalt (dynamisch: sie bleiben als DOM-Overlays ueber der GL-Karte). */
+(function (root) {
+  'use strict';
+  const RB = root.RB = root.RB || {}; const M = Math;
+  const TW = 256, TH = 358;                                  // Hochformat; Querformat (Battlefield) = 358 x 256
+  const DC = { Fury: '#e0452c', Calm: '#3fb6a8', Mind: '#4a90e2', Body: '#e8902e', Chaos: '#9a58d8', Order: '#e4c74a' };
+  const DD = { Fury: '#5a1710', Calm: '#0f4640', Mind: '#12356a', Body: '#6a3c0a', Chaos: '#3c1a62', Order: '#5c4a0c' };
+  function hstr(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = M.imul(h, 16777619); } return h >>> 0; }
+  function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = M.imul(t ^ (t >>> 15), t | 1); t ^= t + M.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function info(defId) { try { return RB.Engine && RB.Engine.cardInfo ? RB.Engine.cardInfo(defId) : null; } catch (e) { return null; } }
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function hex2rgb(c) { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function mix(a, b, t) { const A = hex2rgb(a), B = hex2rgb(b); return 'rgb(' + ((A[0] + (B[0] - A[0]) * t) | 0) + ',' + ((A[1] + (B[1] - A[1]) * t) | 0) + ',' + ((A[2] + (B[2] - A[2]) * t) | 0) + ')'; }
+  function wrap(g, text, maxW) {
+    const out = []; String(text).split('\n').forEach(par => { const words = par.split(/\s+/).filter(Boolean); let line = ''; words.forEach(w => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; }); out.push(line); }); return out;
+  }
+  const SYM = { S: '⚔', A: '◆', T: '↻', '>': '▸', E: '⚡' };
+  function clean(t) { return String(t || '').replace(/\[([A-Za-z0-9>]+)\]/g, (m, k) => SYM[k] || (/^\d+$/.test(k) ? '(' + k + ')' : k)).replace(/\s*\([^()]*\)/g, m => m.length > 46 ? '' : m); }
+  // Sigil je Domaene (Form wie in der UI)
+  function sigil(g, d, cx, cy, r) {
+    g.beginPath();
+    if (d === 'Fury') { g.moveTo(cx, cy - r); g.lineTo(cx + r * .95, cy + r * .7); g.lineTo(cx - r * .95, cy + r * .7); g.closePath(); }
+    else if (d === 'Calm') g.arc(cx, cy, r * .85, 0, M.PI * 2);
+    else if (d === 'Mind') { g.moveTo(cx, cy - r); g.lineTo(cx + r * .8, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r * .8, cy); g.closePath(); }
+    else if (d === 'Body') g.rect(cx - r * .75, cy - r * .75, r * 1.5, r * 1.5);
+    else if (d === 'Chaos') { for (let i = 0; i < 10; i++) { const a = -M.PI / 2 + i * M.PI / 5, rr_ = i & 1 ? r * .42 : r; g[i ? 'lineTo' : 'moveTo'](cx + M.cos(a) * rr_, cy + M.sin(a) * rr_); } g.closePath(); }
+    else if (d === 'Order') { for (let i = 0; i < 6; i++) { const a = i * M.PI / 3 + M.PI / 6; g[i ? 'lineTo' : 'moveTo'](cx + M.cos(a) * r, cy + M.sin(a) * r); } g.closePath(); }
+    else { g.arc(cx, cy, r * .7, 0, M.PI * 2); }
+  }
+  function metalFrame(g, w, h, c1, c2) {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#d9c486'); gr.addColorStop(.35, c1); gr.addColorStop(.7, '#3a3320'); gr.addColorStop(1, c2);
+    rr(g, 0, 0, w, h, w * .055); g.fillStyle = gr; g.fill();
+    g.save(); rr(g, 0, 0, w, h, w * .055); g.clip(); g.strokeStyle = 'rgba(255,240,200,.55)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2); g.restore();
+  }
+  function art(g, x, y, w, h, doms, seed, kind) {
+    const R = rng(seed), c1 = DC[doms[0]] || '#8a93a3', c2 = DC[doms[doms.length > 1 ? 1 : 0]] || c1, d1 = DD[doms[0]] || '#262a34';
+    g.save(); rr(g, x, y, w, h, 7); g.clip();
+    const bg = g.createLinearGradient(x, y, x + w * .4, y + h); bg.addColorStop(0, mix(c1, '#0a0f1c', .62)); bg.addColorStop(.6, mix(c2, '#05080f', .72)); bg.addColorStop(1, '#05080f'); g.fillStyle = bg; g.fillRect(x, y, w, h);
+    // Lichtkegel + Berge/Klingen: seed-abhaengige Silhouetten
+    const gl = g.createRadialGradient(x + w * (.3 + R() * .4), y + h * .3, 4, x + w * .5, y + h * .4, w * .8); gl.addColorStop(0, 'rgba(255,255,255,.34)'); gl.addColorStop(.3, mix(c1, '#ffffff', .15).replace('rgb', 'rgba').replace(')', ',.22)')); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(x, y, w, h);
+    const n = 3 + (R() * 3 | 0);
+    for (let k = 0; k < n; k++) { const t = k / n, base = y + h * (.55 + t * .45); g.beginPath(); g.moveTo(x, y + h); let px = x; g.lineTo(x, base); while (px < x + w) { px += 10 + R() * 26; g.lineTo(M.min(px, x + w), base - (R() * .22 + (1 - t) * .12) * h); } g.lineTo(x + w, y + h); g.closePath(); g.fillStyle = 'rgba(' + (6 + k * 6) + ',' + (10 + k * 7) + ',' + (22 + k * 8) + ',' + (.45 + t * .5) + ')'; g.fill(); }
+    if (kind === 'spell') { for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(255,255,255,' + (.1 + R() * .25) + ')'; g.lineWidth = 1 + R() * 2; g.beginPath(); const sx = x + R() * w, sy = y + R() * h; g.moveTo(sx, sy); g.bezierCurveTo(sx + 30 * R(), sy - 40, sx - 30, sy - 70 * R(), sx + (R() - .5) * 90, sy - 100 * R()); g.stroke(); } }
+    g.globalAlpha = .26; g.fillStyle = c1; sigil(g, doms[0], x + w / 2, y + h * .46, h * .34); g.fill(); g.globalAlpha = .55; g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+    if (doms.length > 1) { g.globalAlpha = .5; g.fillStyle = c2; sigil(g, doms[1], x + w * .78, y + h * .2, h * .13); g.fill(); g.globalAlpha = 1; }
+    for (let i = 0; i < 24; i++) { g.fillStyle = 'rgba(255,255,255,' + (R() * .5) + ')'; g.fillRect(x + R() * w, y + R() * h, 1.4, 1.4); }
+    const vg = g.createLinearGradient(x, y, x, y + h); vg.addColorStop(0, 'rgba(0,0,0,.25)'); vg.addColorStop(.25, 'rgba(0,0,0,0)'); vg.addColorStop(.8, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(x, y, w, h);
+    g.restore(); rr(g, x, y, w, h, 7); g.lineWidth = 2; g.strokeStyle = 'rgba(0,0,0,.7)'; g.stroke(); rr(g, x + 1.5, y + 1.5, w - 3, h - 3, 6); g.lineWidth = 1; g.strokeStyle = 'rgba(255,230,170,.35)'; g.stroke();
+  }
+  // --- Token-Embleme (prozedural; fuer Tokens ohne offizielles Bild). TOKEN_IDS: Gold/Bomb sind Gear, tragen aber das Token-Label.
+  const TOKEN_IDS = { mech: 1, sand_soldier: 1, tentacle: 1, shadow_clone: 1, bomb: 1, gold: 1, recruit: 1, sprite: 1, bird: 1, reflection: 1 };
+  function tokenEmblem(g, id, cx, cy, s) {
+    const P = (c, f, st) => { if (f) { g.fillStyle = f; g.fill(); } g.lineWidth = s * .035; g.strokeStyle = st || '#0b1220'; g.stroke(); };
+    const PS = (fn, f) => { g.save(); g.translate(cx, cy); g.scale(s, s); g.beginPath(); fn(); g.fillStyle = f; g.fill(); g.lineWidth = .035; g.strokeStyle = '#0b1220'; g.stroke(); g.restore(); };
+    const rect = (x, y, w, h, f) => { rr(g, cx + x * s, cy + y * s, w * s, h * s, s * .05); P(0, f); };
+    const circ = (x, y, r, f) => { g.beginPath(); g.arc(cx + x * s, cy + y * s, r * s, 0, M.PI * 2); P(0, f); };
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    if (id === 'mech') { rect(-.2, -.5, .4, .26, '#8aa4c8'); rect(-.12, -.42, .24, .08, '#ffd35a'); rect(-.3, -.2, .6, .36, '#6f8bb5'); rect(-.46, -.18, .14, .3, '#8aa4c8'); rect(.32, -.18, .14, .3, '#8aa4c8'); rect(-.24, .18, .18, .28, '#5a7399'); rect(.06, .18, .18, .28, '#5a7399'); circ(0, -.02, .07, '#ffd35a'); }
+    else if (id === 'sand_soldier') { PS(() => { g.moveTo(-.3, -.05); g.bezierCurveTo(-.3, -.35, -.16, -.5, 0, -.5); g.bezierCurveTo(.16, -.5, .3, -.35, .3, -.05); g.closePath(); }, '#d9b66a'); rect(-.3, -.08, .6, .15, '#a9824a'); rect(-.2, -.03, .4, .06, '#1b1405'); PS(() => { g.moveTo(-.42, .5); g.bezierCurveTo(-.42, .22, -.22, .12, 0, .12); g.bezierCurveTo(.22, .12, .42, .22, .42, .5); g.closePath(); }, '#c29a55'); }
+    else if (id === 'gold') { circ(0, 0, .42, '#f0c63e'); circ(0, 0, .3, '#f8dd78'); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -M.PI / 2 + i * M.PI / 5, r = i % 2 ? .1 : .22; g[i ? 'lineTo' : 'moveTo'](cx + M.cos(a) * r * s, cy + M.sin(a) * r * s); } g.closePath(); P(0, '#d9a21b'); }
+    else if (id === 'bomb') { circ(-.03, .08, .34, '#2c3340'); circ(-.14, -.04, .08, '#5b6679'); rect(-.1, -.36, .2, .12, '#8a8f99'); g.beginPath(); g.moveTo(.1, -.32); g.quadraticCurveTo(.3, -.36, .36, -.52); g.lineWidth = s * .05; g.strokeStyle = '#c9a05a'; g.stroke(); circ(.38, -.54, .07, '#ff8a2a'); }
+    else if (id === 'shadow_clone') { PS(() => { g.moveTo(0, -.5); g.bezierCurveTo(.2, -.5, .26, -.3, .26, -.2); g.bezierCurveTo(.26, -.1, .2, -.05, .16, -.02); g.bezierCurveTo(.4, .05, .46, .22, .46, .5); g.lineTo(-.46, .5); g.bezierCurveTo(-.46, .22, -.4, .05, -.16, -.02); g.bezierCurveTo(-.2, -.05, -.26, -.1, -.26, -.2); g.bezierCurveTo(-.26, -.3, -.2, -.5, 0, -.5); g.closePath(); }, '#3a2f66'); g.beginPath(); g.ellipse(cx, cy - s * .24, s * .15, s * .17, 0, 0, M.PI * 2); P(0, '#1c1636'); g.strokeStyle = '#b79cff'; g.lineWidth = s * .04; g.beginPath(); g.moveTo(cx - s * .1, cy - s * .26); g.lineTo(cx - s * .03, cy - s * .26); g.moveTo(cx + s * .03, cy - s * .26); g.lineTo(cx + s * .1, cy - s * .26); g.stroke(); }
+    else if (id === 'tentacle') { g.beginPath(); g.moveTo(cx - s * .3, cy + s * .5); g.bezierCurveTo(cx - s * .4, cy + s * .1, cx - s * .1, cy, cx - s * .1, cy - s * .2); g.bezierCurveTo(cx - s * .1, cy - s * .45, cx + s * .2, cy - s * .55, cx + s * .25, cy - s * .35); g.bezierCurveTo(cx + s * .3, cy - s * .15, cx + s * .1, cy - s * .1, cx + s * .15, cy + s * .1); g.bezierCurveTo(cx + s * .2, cy + s * .3, cx + s * .3, cy + s * .35, cx + s * .3, cy + s * .5); g.lineWidth = s * .2; g.strokeStyle = '#2f8f86'; g.stroke(); g.lineWidth = s * .12; g.strokeStyle = '#4fc3b6'; g.stroke(); }
+    else if (id === 'bird') { g.beginPath(); g.moveTo(cx - s * .46, cy - s * .05); g.bezierCurveTo(cx - s * .2, cy - s * .1, cx - s * .05, cy + s * .05, cx, cy + s * .15); g.bezierCurveTo(cx + s * .1, cy - s * .15, cx + s * .25, cy - s * .28, cx + s * .45, cy - s * .25); g.bezierCurveTo(cx + s * .3, cy - s * .15, cx + s * .22, cy - s * .05, cx + s * .2, cy + s * .08); g.bezierCurveTo(cx + s * .1, cy + s * .2, cx + s * .05, cy + s * .3, cx, cy + s * .4); g.bezierCurveTo(cx - s * .15, cy + s * .25, cx - s * .3, cy + s * .1, cx - s * .46, cy - s * .05); P(0, '#e8d6a0'); circ(.2, -.18, .05, '#f0a63a'); }
+    else if (id === 'sprite') { g.beginPath(); g.ellipse(cx - s * .22, cy - s * .12, s * .26, s * .14, -.5, 0, M.PI * 2); P(0, 'rgba(157,230,255,.85)'); g.beginPath(); g.ellipse(cx + s * .22, cy - s * .12, s * .26, s * .14, .5, 0, M.PI * 2); P(0, 'rgba(157,230,255,.85)'); g.beginPath(); g.ellipse(cx, cy + s * .12, s * .09, s * .26, 0, 0, M.PI * 2); P(0, '#ffe27a'); circ(0, -.14, .1, '#fff0b8'); }
+    else if (id === 'reflection') { g.beginPath(); g.ellipse(cx, cy - s * .22, s * .2, s * .24, 0, 0, M.PI * 2); P(0, 'rgba(191,230,255,.85)'); g.beginPath(); g.moveTo(cx - s * .42, cy + s * .5); g.bezierCurveTo(cx - s * .42, cy + s * .2, cx - s * .2, cy + s * .08, cx, cy + s * .08); g.bezierCurveTo(cx + s * .2, cy + s * .08, cx + s * .42, cy + s * .2, cx + s * .42, cy + s * .5); g.closePath(); P(0, 'rgba(156,207,240,.85)'); }
+    else if (id === 'recruit') { g.beginPath(); g.moveTo(cx, cy - s * .5); g.lineTo(cx + s * .34, cy - s * .36); g.lineTo(cx + s * .3, cy + s * .1); g.quadraticCurveTo(cx + s * .2, cy + s * .35, cx, cy + s * .5); g.quadraticCurveTo(cx - s * .2, cy + s * .35, cx - s * .3, cy + s * .1); g.lineTo(cx - s * .34, cy - s * .36); g.closePath(); P(0, '#9fb1c8'); g.beginPath(); g.moveTo(cx, cy - s * .36); g.lineTo(cx, cy + s * .36); g.moveTo(cx - s * .22, cy - s * .05); g.lineTo(cx + s * .22, cy - s * .05); g.lineWidth = s * .05; g.strokeStyle = '#0b1220'; g.stroke(); }
+    else { circ(0, 0, .4, '#6f8bb5'); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -M.PI / 2 + i * M.PI / 5, r = i % 2 ? .12 : .28; g[i ? 'lineTo' : 'moveTo'](cx + M.cos(a) * r * s, cy + M.sin(a) * r * s); } g.closePath(); P(0, '#ffd35a'); }
+    g.restore();
+  }
+  function isTokenInf(inf, defId) { return String(inf.type || '').toLowerCase() === 'token' || !!TOKEN_IDS[defId] || (inf.supertypes || []).indexOf('Token') >= 0; }
+  function paintCard(inf, defId, forceLand) {
+    const type = String(inf.type || '').toLowerCase(), doms = inf.domains || [], land = type === 'battlefield' || (!!forceLand && type !== 'rune');
+    const w = land ? TH : TW, h = land ? TW : TH, cv = mk(w, h), g = cv.getContext('2d'); const d0 = doms[0], c1 = DC[d0] || '#7d8798', c2 = DC[doms[doms.length > 1 ? 1 : 0]] || c1;
+    metalFrame(g, w, h, mix(c1, '#3a3320', .55), '#14120c');
+    // Innenflaeche
+    const ix = 9, iy = 9, iw = w - 18, ih = h - 18; rr(g, ix, iy, iw, ih, w * .04); const pg = g.createLinearGradient(0, iy, 0, iy + ih); pg.addColorStop(0, mix(c1, '#0b1226', .72)); pg.addColorStop(.35, '#0b1226'); pg.addColorStop(1, mix(c2, '#080c18', .8)); g.fillStyle = pg; g.fill();
+    if (type === 'rune') {
+      const rg = g.createRadialGradient(w / 2, h * .42, 6, w / 2, h * .42, w * .6); rg.addColorStop(0, mix(c1, '#ffffff', .25)); rg.addColorStop(.45, mix(c1, '#0b1226', .35)); rg.addColorStop(1, '#0b1226'); g.fillStyle = rg; rr(g, ix, iy, iw, ih, 12); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.88)'; sigil(g, d0, w / 2, h * .44, w * .27); g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.45)'; g.stroke();
+      g.strokeStyle = 'rgba(255,240,200,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(w / 2, h * .44, w * .38, 0, M.PI * 2); g.stroke();
+      g.font = 'bold 20px Georgia,serif'; g.textAlign = 'center'; g.fillStyle = '#f3ead0'; g.fillText(inf.name || (d0 + ' Rune'), w / 2, h * .86); return { canvas: cv, land: false };
+    }
+    if (land) {
+      art(g, 15, 15, w - 30, h * .5, doms.length ? doms : ['Order'], hstr(defId), 'bf');
+      g.fillStyle = 'rgba(8,12,24,.82)'; rr(g, 15, h * .56, w - 30, h * .4, 8); g.fill();
+      g.font = 'bold 24px Georgia,serif'; g.textAlign = 'center'; g.fillStyle = '#f6e9c4'; g.shadowColor = '#000'; g.shadowBlur = 4; g.fillText(inf.name || '', w / 2, h * .54 + 3); g.shadowBlur = 0;
+      g.font = '14px system-ui,sans-serif'; g.textAlign = 'left'; g.fillStyle = '#dfe4ee'; const L = wrap(g, clean(inf.text), w - 56); L.slice(0, 5).forEach((l, i) => g.fillText(l, 28, h * .62 + 22 + i * 18)); return { canvas: cv, land: true };
+    }
+    const isUnit = type === 'unit' || type === 'token' || type === 'legend';
+    // Kopf: Namensband
+    const nb = g.createLinearGradient(0, 0, w, 0); nb.addColorStop(0, 'rgba(0,0,0,.55)'); nb.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = nb; rr(g, ix + 4, iy + 4, iw - 8, 46, 8); g.fill();
+    g.fillStyle = mix(c1, '#000000', .1); g.fillRect(ix + 4, iy + 47, iw - 8, 3);
+    g.textAlign = 'center'; g.fillStyle = '#f7ecd0'; g.shadowColor = '#000'; g.shadowBlur = 3; let fs = 25; g.font = 'bold ' + fs + 'px Georgia,serif'; const nm = inf.name || defId; while (g.measureText(nm).width > iw - 74 && fs > 13) { fs -= 1; g.font = 'bold ' + fs + 'px Georgia,serif'; } g.fillText(nm, w / 2 + 12, iy + 33); g.shadowBlur = 0;
+    // Kostenfassung (Platz fuer das DOM-Abzeichen) + Domaenen-Pips
+    g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(ix + 22, iy + 27, 20, 0, M.PI * 2); g.fill(); g.lineWidth = 2.5; g.strokeStyle = 'rgba(230,205,140,.75)'; g.stroke();
+    art(g, ix + 6, iy + 56, iw - 12, ih * .43, doms.length ? doms : ['Chaos'], hstr(defId), type === 'spell' ? 'spell' : 'unit');
+    if (isTokenInf(inf, defId)) {   // TOKEN: Emblem + Label in der Kunstflaeche (nur wenn kein offizielles Bild; art() ueberlagert sonst)
+      const ax = ix + 6, ay = iy + 56, aw = iw - 12, ah = ih * .43; tokenEmblem(g, defId, ax + aw / 2, ay + ah * .5, ah * .78);
+      g.save(); g.font = 'bold 11px system-ui,sans-serif'; g.textAlign = 'center'; const tw = g.measureText('TOKEN').width + 16; g.fillStyle = 'rgba(8,12,24,.78)'; rr(g, ax + aw / 2 - tw / 2, ay + ah - 21, tw, 16, 8); g.fill(); g.strokeStyle = 'rgba(236,206,130,.7)'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#f3dfa0'; g.fillText('TOKEN', ax + aw / 2, ay + ah - 9); g.restore();
+    }
+    // Typzeile
+    const ty = iy + 56 + ih * .43 + 5; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(ix + 6, ty, iw - 12, 20);
+    const sup = (inf.supertypes || []).filter(x => x !== 'Basic' && x !== 'Token').join(' '); const tl = (sup ? sup + ' ' : '') + (type ? type[0].toUpperCase() + type.slice(1) : '') + (inf.tags && inf.tags.length ? ' · ' + inf.tags.slice(0, 2).join(', ') : '');
+    g.font = 'italic 12.5px Georgia,serif'; g.fillStyle = '#d8d2bd'; g.textAlign = 'center'; g.fillText(tl, w / 2, ty + 14);
+    // Regeltext
+    const bx = ix + 6, by = ty + 24, bw = iw - 12, bh = iy + ih - 6 - by; const tg = g.createLinearGradient(0, by, 0, by + bh); tg.addColorStop(0, 'rgba(232,222,190,.94)'); tg.addColorStop(1, 'rgba(205,194,160,.94)'); g.fillStyle = tg; rr(g, bx, by, bw, bh, 6); g.fill();
+    g.textAlign = 'left'; g.fillStyle = '#1b1a16'; const txt = clean(inf.text || ''); let f = 14; let L;
+    for (; f >= 8; f -= .5) { g.font = f + 'px system-ui,sans-serif'; L = wrap(g, txt, bw - 14); if (L.length * f * 1.2 <= bh - 14) break; }
+    L.forEach((l, i) => { g.fillText(l, bx + 7, by + 8 + f + i * f * 1.2); });
+    if (isUnit) { /* Platz fuer Might-Abzeichen unten rechts */ g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.arc(ix + iw - 26, iy + ih - 24, 20, 0, M.PI * 2); g.fill(); }
+    // Glanz-/Kratzer-Schleier: leichte diagonale Spiegelung
+    const sh = g.createLinearGradient(0, 0, w, h); sh.addColorStop(0, 'rgba(255,255,255,.10)'); sh.addColorStop(.35, 'rgba(255,255,255,0)'); sh.addColorStop(.7, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,.05)'); g.fillStyle = sh; rr(g, 0, 0, w, h, w * .055); g.fill();
+    return { canvas: cv, land: false };
+  }
+  function paintBack() {
+    const w = TW, h = TH, cv = mk(w, h), g = cv.getContext('2d'); metalFrame(g, w, h, '#6b5a2e', '#14120c');
+    rr(g, 9, 9, w - 18, h - 18, 12); const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#16284e'); bg.addColorStop(.5, '#0c1630'); bg.addColorStop(1, '#101c3a'); g.fillStyle = bg; g.fill();
+    g.save(); rr(g, 9, 9, w - 18, h - 18, 12); g.clip(); g.strokeStyle = 'rgba(120,150,210,.18)'; g.lineWidth = 1;
+    for (let i = -h; i < w + h; i += 14) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i + h, 0); g.lineTo(i, h); g.stroke(); } g.restore();
+    const cx = w / 2, cy = h / 2; for (let k = 0; k < 3; k++) { const r = 74 - k * 18; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r * .8, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r * .8, cy); g.closePath(); g.lineWidth = k === 0 ? 4 : 2.5; g.strokeStyle = k === 0 ? 'rgba(236,206,130,.9)' : 'rgba(150,180,240,.65)'; g.stroke(); }
+    const rg = g.createRadialGradient(cx, cy, 2, cx, cy, 44); rg.addColorStop(0, 'rgba(255,240,200,.75)'); rg.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = rg; g.fillRect(cx - 50, cy - 50, 100, 100);
+    g.strokeStyle = 'rgba(236,206,130,.6)'; g.lineWidth = 2; rr(g, 20, 20, w - 40, h - 40, 8); g.stroke();
+    return cv;
+  }
+  const CT = RB.CardTex = { TW: TW, TH: TH, DC: DC };
+  const cache = new Map(); let backC = null;
+  CT.face = function (defId, forceLand) { const ck = forceLand ? defId + '|L' : defId; let e = cache.get(ck); if (e) return e; const inf = info(defId) || { name: String(defId), type: 'unit', domains: [], text: '' }; try { e = paintCard(inf, defId, forceLand); } catch (ex) { const c = mk(TW, TH), g = c.getContext('2d'); g.fillStyle = '#1b2438'; g.fillRect(0, 0, TW, TH); g.fillStyle = '#eee'; g.font = '20px sans-serif'; g.fillText(String(defId).slice(0, 18), 14, 40); e = { canvas: c, land: false }; } cache.set(ck, e); if (cache.size > 220) { const k = cache.keys().next().value; cache.delete(k); } return e; };
+  CT.back = function () { return backC || (backC = paintBack()); };
+  CT.isLand = function (defId) { const i = info(defId); return !!i && String(i.type || '').toLowerCase() === 'battlefield'; };
+  CT.domainsOf = function (defId) { const i = info(defId); return i && i.domains || []; };
+  // echtes Bild: nur wenn es per CORS in ein Canvas darf (sonst null -> prozedural). Ergebnis je defId gecacht.
+  const artState = new Map();
+  CT.art = function (defId, cb) {
+    const st = artState.get(defId); if (st) { if (st.done) cb(st.canvas); else st.q.push(cb); return; }
+    const I = RB.Images; let u = null; try { u = I && (I.get ? I.get(defId) : I.byDef && I.byDef[defId]); } catch (e) { u = null; }
+    if (!u) { const inf = info(defId); u = inf && inf.imageUrl || null; }   // Fallback wie die DOM-Karten (cardInfo.imageUrl)
+    if (!u || CT.noArt) { artState.set(defId, { done: true, canvas: null }); cb(null); return; }
+    const e = { done: false, canvas: null, q: [cb] }; artState.set(defId, e);
+    const fin = c => { e.done = true; e.canvas = c; const q = e.q; e.q = null; q.forEach(f => { try { f(c); } catch (x) { /* ignore */ } }); };
+    try {
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer'; im.decoding = 'async';
+      im.onload = () => { try { const land = im.naturalWidth > im.naturalHeight, w = land ? TH : TW, h = land ? TW : TH, c = mk(w, h), g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h); g.getImageData(0, 0, 1, 1); fin(c); } catch (ex) { CT.corsBlocked = true; fin(null); } };
+      im.onerror = () => fin(null); im.src = u;
+      setTimeout(() => { if (!e.done) fin(null); }, 15000);
+    } catch (ex) { fin(null); }
+  };
+  CT._cache = cache;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// ===== table3d.js =====
+/* RB.World3D Table3D - Brettkarten als echte 3D-Koerper in der GL-Szene (abgerundete Boxen mit Dicke, Kartentextur, Szenenlicht, weiche Schatten).
+   Das DOM-Brett bleibt Layout- UND Hit-Test-Quelle: jede `.tboard .cw` wird je Frame gelesen (Layout-Mitte + berechnete Transform von .cw/.card) und als GL-Karte exakt an dieselbe Stelle gezeichnet.
+   Die DOM-Kartenflaeche wird per CSS (html.t3d) unsichtbar (Abzeichen/Status/Glows/Hit-Test bleiben). Faellt das Echtbild nicht CORS-sicher in die Textur, bleibt das DOM-Bild sichtbar (html.t3d-dom).
+   Schalter: localStorage rb.t3d ('1' an / '0' aus; Standard: an auf Desktop mit WebGL2, ausser unter Automation/Android-WebView/Reduziert), Hash #t3d=1|0. API: RB.World3D.table3d(true|false|'auto'), RB.World3D._t3.stats() */
+(function (root) {
+  'use strict';
+  const RB = root.RB = root.RB || {}; if (!root.document || !root.document.documentElement) return; const W = RB.World3D; if (!W || !W._core) return;
+  const CO = W._core, C = CO.C, ST = CO.ST, ENV = CO.ENV, K = CO.K, M = Math, PI = M.PI;
+  const T3 = W._t3 = { on: false, cards: new Map(), ghosts: [], N: 0, texN: 0, why: '', pref: 'auto', pile: [], mats: [] };
+  const ls = { get(k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { root.localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  const doc = root.document, html = doc.documentElement;
+  const CT = () => RB.CardTex;
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+  const TH0 = .03;          // Kartendicke (Welteinheiten, 1 = 100 px)
+  const BASE = .012;        // Karte liegt knapp ueber der Tischebene
+
+  /* ------------------------------------------------------------------ Shader */
+  const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv; layout(location=3) in float a_kind;
+uniform mat4 u_vp; uniform vec3 u_pos; uniform float u_yaw; uniform float u_pitch; uniform float u_roll; uniform float u_s; uniform float u_th;
+out vec3 v_wp; out vec3 v_n; out vec2 v_uv; out float v_kind; out float v_y;
+void main(){
+  vec3 p=vec3(a_pos.x*u_s, a_pos.y*u_th - 0.5*u_th, a_pos.z*u_s); vec3 n=a_nrm;
+  float c=cos(u_yaw), s=sin(u_yaw); p=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z); n=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);
+  float cp=cos(u_pitch), sp=sin(u_pitch); p=vec3(p.x,cp*p.y-sp*p.z,sp*p.y+cp*p.z); n=vec3(n.x,cp*n.y-sp*n.z,sp*n.y+cp*n.z);
+  float cr=cos(u_roll), sr=sin(u_roll); p=vec3(cr*p.x-sr*p.y,sr*p.x+cr*p.y,p.z); n=vec3(cr*n.x-sr*n.y,sr*n.x+cr*n.y,n.z);
+  vec3 wp=p+u_pos+vec3(0.0,0.5*u_th,0.0); v_wp=wp; v_n=n; v_uv=a_uv; v_kind=a_kind; v_y=a_pos.y;
+  gl_Position=u_vp*vec4(wp,1.0);
+}`;
+  const FS = `#version 300 es
+precision highp float;
+in vec3 v_wp; in vec3 v_n; in vec2 v_uv; in float v_kind; in float v_y; out vec4 o;
+uniform sampler2D u_tex; uniform sampler2D u_back;
+uniform vec3 u_sunDir; uniform vec3 u_sunCol; uniform vec3 u_skyCol; uniform vec3 u_gndCol; uniform vec3 u_fogCol; uniform vec2 u_fog; uniform vec3 u_eye; uniform float u_time; uniform mat4 u_vp;
+uniform vec4 u_pl[8]; uniform vec3 u_plc[8]; uniform int u_nl;
+uniform float u_isBack; uniform float u_diss; uniform float u_alpha; uniform float u_dim; uniform vec4 u_hl; uniform float u_layers; uniform float u_foil; uniform float u_exp; uniform float u_flash;
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+void main(){
+  vec3 n=normalize(v_n); vec3 V=normalize(u_eye-v_wp); vec3 base; float emis=0.0; float gloss=0.0;
+  if(v_kind<0.5){
+    vec4 t=u_isBack>0.5?texture(u_back,v_uv):texture(u_tex,v_uv); base=t.rgb; gloss=0.55;
+    base=mix(base,vec3(dot(base,vec3(0.3,0.5,0.2))),u_dim*0.55)*(1.0-u_dim*0.38);
+    // Glanz-Streifen (Kartenfolie), wandert mit dem Blickwinkel
+    float sweep=dot(normalize(vec2(1.0,0.6)),v_uv-0.5)*2.4+dot(V.xz,vec2(0.9,0.5))*1.2; float st=exp(-pow(sweep,2.0)*7.0)*0.07; base+=vec3(1.0,0.96,0.85)*st*(0.5+u_foil*1.4);
+    if(u_foil>0.0){ float f=sin((v_uv.x+v_uv.y)*9.0+V.x*6.0+u_time*0.4)*0.5+0.5; base+=u_foil*0.08*vec3(f,1.0-f,0.7+0.3*f); }
+  } else { float ln=1.0; if(u_layers>1.5){ float q=fract(v_y*u_layers); ln=0.62+0.38*smoothstep(0.0,0.35,q)*smoothstep(1.0,0.75,q); } base=vec3(0.86,0.82,0.7)*0.62*ln; if(u_isBack>0.5) base=vec3(0.16,0.2,0.34)*ln*1.3; gloss=0.1; }
+  float alpha=u_alpha;
+  if(u_diss>0.001){ float nz=vn(v_uv*vec2(14.0,18.0))*0.7+vn(v_uv*40.0)*0.3; float d=u_diss*1.25-nz; if(d<0.0) discard; float e=1.0-smoothstep(0.0,0.11,d); emis+=e*1.6; base=mix(base,vec3(1.0,0.55,0.16),e*0.85); }
+  float ndl=max(dot(n,u_sunDir),0.0); vec3 hemi=mix(u_gndCol,u_skyCol,n.y*0.5+0.5);
+  vec3 lit=vec3(0.56)+hemi*0.55+u_sunCol*vec3(1.1,1.02,0.86)*ndl*0.62; vec3 sp=vec3(0.0);
+  for(int i=0;i<8;i++){ if(i>=u_nl) break; vec3 d=u_pl[i].xyz-v_wp; float L=length(d)+0.001; float at=clamp(1.0-L/u_pl[i].w,0.0,1.0); at*=at; float nd=max(dot(n,d/L),0.0)*0.8+0.2; lit+=u_plc[i]*at*nd; vec3 R=reflect(-d/L,n); sp+=u_plc[i]*at*pow(max(dot(R,V),0.0),36.0)*gloss*0.5; }
+  vec3 R2=reflect(-u_sunDir,n); sp+=u_sunCol*pow(max(dot(R2,V),0.0),46.0)*gloss*0.5;
+  if(v_kind<0.5){ // Ecken-/Randabdunklung (AO) + Fresnel-Glanz
+    vec2 e=min(v_uv,1.0-v_uv); float ed=min(e.x,e.y); base*=0.9+0.1*smoothstep(0.0,0.03,ed); }
+  vec3 col=base*lit*u_exp+base*emis+sp;
+  // Zustands-Rand (spielbar/Ziel/ausgewaehlt): leuchtet knapp innerhalb des Kartenrands
+  if(u_hl.a>0.001 && v_kind<0.5){ vec2 e=min(v_uv,1.0-v_uv); float ed=min(e.x*1.0,e.y*0.72); float rim=1.0-smoothstep(0.0,0.045,ed); float pul=0.78+0.22*sin(u_time*4.0); col+=u_hl.rgb*rim*u_hl.a*pul*1.15; col+=u_hl.rgb*u_hl.a*0.05; }
+  col+=vec3(1.0,0.9,0.6)*u_flash;
+  float f=clamp(((gl_FragCoord.w>0.0?1.0/gl_FragCoord.w:0.0)/100.0-u_fog.x)/(u_fog.y-u_fog.x),0.0,1.0); col=mix(col,u_fogCol,f*f*0.7);
+  col=1.0-exp(-col*1.7);
+  o=vec4(col,alpha);
+}`;
+  // weiche Schatten (Kontakt + gerichteter Wurf) als Quad auf der Tischebene, Rechteck-SDF
+  const SVS = `#version 300 es
+precision highp float;
+layout(location=0) in vec2 a_q;
+uniform mat4 u_vp; uniform vec4 u_a; uniform vec4 u_b; uniform vec2 u_off; uniform float u_yaw;
+out vec2 v_p;
+void main(){ vec2 half_=u_a.zw; float ext=u_b.x+u_b.y+length(u_off)+0.02; vec2 lp=a_q*(half_+vec2(ext)); v_p=lp;
+  float c=cos(u_yaw), s=sin(u_yaw); vec2 w=vec2(c*lp.x+s*lp.y,-s*lp.x+c*lp.y); vec3 wp=vec3(u_a.x+w.x, 0.003, u_a.y+w.y);
+  gl_Position=u_vp*vec4(wp,1.0); }`;
+  const SFS = `#version 300 es
+precision highp float; in vec2 v_p; out vec4 o;
+uniform vec4 u_a; uniform vec4 u_b; uniform vec2 u_off; uniform float u_yaw; uniform vec3 u_tint;
+float sdb(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+vec2(r); return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
+void main(){
+  vec2 hs=u_a.zw; float r=min(hs.x,hs.y)*0.12;
+  // Kontakt: eng, dunkel; Wurf: um u_off verschoben (in Kartenkoordinaten), weich
+  float dC=sdb(v_p,hs,r); float a1=(1.0-smoothstep(-u_b.x*0.4,u_b.x,dC))*u_b.z;
+  float c=cos(u_yaw), s=sin(u_yaw); vec2 offL=vec2(c*u_off.x-s*u_off.y,s*u_off.x+c*u_off.y); float dW=sdb(v_p-offL,hs,r); float a2=(1.0-smoothstep(-u_b.y*0.5,u_b.y,dW))*u_b.w;
+  float a=1.0-(1.0-a1)*(1.0-a2); o=vec4(u_tint*a,a);
+}`;
+  // Matte / Intarsien (Tischflaeche unter Basen, Runen, Schlachtfeld-Rahmen): weich gekantetes Rechteck mit Stoff-/Leder-Struktur
+  const MVS = `#version 300 es
+precision highp float; layout(location=0) in vec2 a_q; uniform mat4 u_vp; uniform vec4 u_r; uniform float u_y; out vec2 v_p; out vec3 v_w;
+void main(){ vec2 lp=a_q*u_r.zw; v_p=lp; vec3 wp=vec3(u_r.x+lp.x,u_y,u_r.y+lp.y); v_w=wp; gl_Position=u_vp*vec4(wp,1.0); }`;
+  const MFS = `#version 300 es
+precision highp float; in vec2 v_p; in vec3 v_w; out vec4 o;
+uniform vec4 u_r; uniform vec3 u_c; uniform vec3 u_sunCol; uniform vec3 u_skyCol; uniform float u_a; uniform float u_rim; uniform float u_time; uniform vec3 u_gl;
+float h21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
+float sdb(vec2 p, vec2 b, float r){ vec2 q=abs(p)-b+vec2(r); return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
+void main(){
+  vec2 hs=u_r.zw; float d=sdb(v_p,hs,0.09); if(d>0.0) discard;
+  float cloth=vn(v_w.xz*95.0)*0.5+vn(v_w.xz*310.0)*0.5; vec3 base=u_c*(0.8+0.34*cloth);
+  float edge=smoothstep(0.0,0.075,-d); vec3 col=base*(0.62+0.38*edge)*(vec3(0.55)+u_skyCol*0.9+u_sunCol*0.5);
+  float st=smoothstep(0.012,0.0,abs(d+0.038)); col=mix(col,u_gl,st*0.55*u_rim); col+=u_gl*exp(d*22.0)*0.1*u_rim;
+  float f=smoothstep(0.03,0.0,abs(d+0.004)); col=mix(col,vec3(0.02),f*0.7);
+  o=vec4(1.0-exp(-col*1.7),u_a);
+}`;
+
+  /* ------------------------------------------------------------------ GL-Ressourcen */
+  let gl = null, PC = null, PS = null, PM = null, meshes = null, quadVao = null, quadVb = null, aniso = null, backTex = null; const TEX = new Map();
+  function rrPoly(hw, hh, r, seg) { const pts = []; const cx = [hw - r, -hw + r, -hw + r, hw - r], cz = [hh - r, hh - r, -hh + r, -hh + r]; const a0 = [0, PI / 2, PI, PI * 1.5]; for (let k = 0; k < 4; k++) for (let i = 0; i <= seg; i++) { const a = a0[k] + i / seg * PI / 2; pts.push([cx[k] + M.cos(a) * r, cz[k] + M.sin(a) * r, M.cos(a), M.sin(a)]); } return pts; }
+  function buildMesh(aw, ah) {
+    const hw = aw / 2, hh = ah / 2, r = .06, seg = 5; const P = rrPoly(hw, hh, r, seg), n = P.length; const V = [], I = [];
+    const uv = (x, z) => [(x + hw) / aw, (z + hh) / ah];
+    V.push(0, 1, 0, 0, 1, 0, .5, .5, 0); for (let i = 0; i < n; i++) { const p = P[i], u = uv(p[0], p[1]); V.push(p[0], 1, p[1], 0, 1, 0, u[0], u[1], 0); }
+    for (let i = 0; i < n; i++) I.push(0, 1 + i, 1 + (i + 1) % n);
+    const sb = V.length / 9;   // Seitenwand: pro Perimeterpunkt 2 Vertices (oben/unten) mit glatter Aussen-Normale
+    for (let i = 0; i < n; i++) { const p = P[i]; V.push(p[0], 1, p[1], p[2], 0, p[3], .5, .5, 1, p[0], 0, p[1], p[2], 0, p[3], .5, .5, 1); }
+    for (let i = 0; i < n; i++) { const a = sb + i * 2, b = sb + ((i + 1) % n) * 2; I.push(a, a + 1, b, b, a + 1, b + 1); }
+    const vb = gl.createBuffer(), ib = gl.createBuffer(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 36, 24); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 36, 32);
+    gl.bindVertexArray(null); return { vao: vao, n: I.length, vb: vb, ib: ib };
+  }
+  function glInit() {
+    gl = CO.gl; if (!gl) return false;
+    PC = CO.compile(VS, FS, 't3card'); PS = CO.compile(SVS, SFS, 't3shadow'); PM = CO.compile(MVS, MFS, 't3mat');
+    meshes = { p: buildMesh(1, 1.398), l: buildMesh(1.398, 1) };
+    quadVao = gl.createVertexArray(); quadVb = gl.createBuffer(); gl.bindVertexArray(quadVao); gl.bindBuffer(gl.ARRAY_BUFFER, quadVb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+    aniso = gl.getExtension('EXT_texture_filter_anisotropic'); TEX.clear(); backTex = null; return true;
+  }
+  function upload(canvas) {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, M.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
+    gl.activeTexture(gl.TEXTURE0); return t;
+  }
+  let paintBudget = 3;
+  function texOf(defId, land) {
+    const key = defId + (land ? '|L' : ''); let r = TEX.get(key);
+    if (r) { r.last = T3.frame; return r; }
+    if (paintBudget <= 0) return null; paintBudget--;
+    const f = CT().face(defId, land); r = { tex: upload(f.canvas), land: f.land, last: T3.frame, art: false, defId: defId }; TEX.set(key, r); T3.texN = TEX.size;
+    if (!CT().noArt && !T3.noArt) CT().art(defId, c => { if (!c || !gl || !T3.on) { if (!c && CT().corsBlocked && !T3.domImg) { T3.domImg = true; html.classList.add('t3d-dom'); } return; } const old = r.tex; try { r.tex = upload(c); r.art = true; if (old) gl.deleteTexture(old); } catch (e) { /* ignore */ } });
+    if (TEX.size > 150) { let worst = null, wk = null; TEX.forEach((v, k) => { if (v.last < T3.frame - 30 && (!worst || v.last < worst.last)) { worst = v; wk = k; } }); if (worst) { gl.deleteTexture(worst.tex); TEX.delete(wk); } }
+    return r;
+  }
+  function getBack() { if (!backTex) backTex = upload(CT().back()); return backTex; }
+
+  /* ------------------------------------------------------------------ DOM -> Pose */
+  const tmpP = { x: 0, y: 0 };
+  function offs(el, tb, o) { let x = 0, y = 0, e = el; while (e && e !== tb) { x += e.offsetLeft; y += e.offsetTop; const p = e.offsetParent; if (p && p !== tb) { x += p.clientLeft; y += p.clientTop; } e = p; } if (e !== tb) return false; o.x = x; o.y = y; return true; }
+  const _o = { x: 0, y: 0 }, _o2 = { x: 0, y: 0 };
+  const XF = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, tz: 0, ox: 0, oy: 0, id: true };
+  function readXf(el) {
+    const cs = root.getComputedStyle(el), t = cs.transform; XF.id = true; XF.tz = 0; XF.a = 1; XF.b = 0; XF.c = 0; XF.d = 1; XF.e = 0; XF.f = 0;
+    if (t && t !== 'none') { const i = t.indexOf('('), v = t.slice(i + 1, -1).split(','); if (t.charCodeAt(7) === 51 || t.indexOf('matrix3d') === 0) { if (v.length === 16) { XF.a = +v[0]; XF.b = +v[1]; XF.c = +v[4]; XF.d = +v[5]; XF.e = +v[12]; XF.f = +v[13]; XF.tz = +v[14]; XF.id = false; } } else if (v.length === 6) { XF.a = +v[0]; XF.b = +v[1]; XF.c = +v[2]; XF.d = +v[3]; XF.e = +v[4]; XF.f = +v[5]; XF.id = false; } }
+    const sc = cs.scale; if (sc && sc !== 'none') { const s = parseFloat(sc); if (s && s !== 1) { XF.a *= s; XF.b *= s; XF.c *= s; XF.d *= s; XF.id = false; } }
+    const to = cs.transformOrigin; if (to) { const q = to.split(' '); XF.ox = parseFloat(q[0]) || 0; XF.oy = parseFloat(q[1]) || 0; } else { XF.ox = el.offsetWidth / 2; XF.oy = el.offsetHeight / 2; }
+    return !XF.id;
+  }
+  // transformiert den Punkt P (tboard-px) um den Ursprung (bx+ox, by+oy); liefert Winkel und Skalierung
+  function applyXf(P, bx, by, acc) { const px = bx + XF.ox, py = by + XF.oy, dx = P.x - px, dy = P.y - py; P.x = px + XF.a * dx + XF.c * dy + XF.e; P.y = py + XF.b * dx + XF.d * dy + XF.f; acc.ang += M.atan2(XF.b, XF.a); acc.sc *= M.hypot(XF.a, XF.b); acc.tz += XF.tz; }
+  const ACC = { ang: 0, sc: 1, tz: 0 };
+  const PT = { x: 0, y: 0 };
+  function poseOf(cw, card, tb) {
+    if (!card || !offs(card, tb, _o)) return false; const w = card.offsetWidth, h = card.offsetHeight; if (w < 6 || h < 6) return false;
+    PT.x = _o.x + w / 2; PT.y = _o.y + h / 2; ACC.ang = 0; ACC.sc = 1; ACC.tz = 0;
+    if (readXf(card)) applyXf(PT, _o.x, _o.y, ACC);
+    if (offs(cw, tb, _o2) && readXf(cw)) applyXf(PT, _o2.x, _o2.y, ACC);
+    const bw = cw.closest && cw.closest('.bfwrap'); if (bw && cw.classList.contains('bfc') && offs(bw, tb, _o2) && readXf(bw)) applyXf(PT, _o2.x, _o2.y, ACC);
+    if (C.flat) {   // flaches DOM (Reduziert/Mobil): Bildschirmmitte -> Tischebene, Breite ueber die Bodenprojektion
+      const r = card.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; W.pickGround(cx, cy, G0); W.pickGround(cx - 40, cy, G1); W.pickGround(cx + 40, cy, G2); const kx = M.abs(G2.x - G1.x) / 80;
+      POSE.x = G0.x; POSE.z = G0.z; POSE.w = w * ACC.sc * kx; POSE.h = h * ACC.sc * kx;
+    } else { POSE.x = (PT.x - C.bw / 2) / K; POSE.z = (PT.y - C.bh) / K; POSE.w = w * ACC.sc / K; POSE.h = h * ACC.sc / K; } POSE.ang = ACC.ang; POSE.tz = ACC.tz / K; POSE.pw = w; POSE.ph = h; return true;
+  }
+  const G0 = { x: 0, y: 0, z: 0 }, G1 = { x: 0, y: 0, z: 0 }, G2 = { x: 0, y: 0, z: 0 };
+  const POSE = { x: 0, z: 0, w: 1, h: 1, ang: 0, tz: 0, pw: 0, ph: 0 };
+
+  /* ------------------------------------------------------------------ Entitaeten */
+  const PTR = { x: -1, y: -1 }; doc.addEventListener('pointermove', e => { PTR.x = e.clientX; PTR.y = e.clientY; }, { passive: true });
+  let ORD = [], GH = T3.ghosts, frameNo = 0; T3.frame = 0;
+  const _pj = { x: 0, y: 0 };
+  function spring(e, k, tg, dt) { if (ST.rm) { e[k] = tg; e[k + 'v'] = 0; return; } const a = (tg - e[k]) * 240 - e[k + 'v'] * 24; e[k + 'v'] += a * dt; e[k] += e[k + 'v'] * dt; }
+  function newEnt(key) { return { key: key, el: null, f: -1, x: 0, z: 0, y: BASE, yaw: 0, s: 1, w: 1, h: 1, land: false, back: false, defId: null, th: TH0, layers: 0, lift: 0, liftv: 0, pitch: 0, pitchv: 0, roll: 0, rollv: 0, spawn: 1, alpha: 1, dim: 0, hl: [0, 0, 0, 0], dis: 0, kind: 'card', fresh: true, rank: 0, ex: 0, exv: 0, lastSeen: 0, hov: false, flash: 0, tz: 0 }; }
+  const HLC = { playable: [1, .78, .25], movable: [.4, .72, 1], cand: [.35, 1, .5], targeted: [1, .45, .35], picked: [.4, 1, .9], selected: [1, 1, 1], 'react-now': [.7, .5, 1] };
+  function hlOf(card, out) { let a = 0, r = 0, g = 0, b = 0; const cl = card.classList; for (const k in HLC) if (cl.contains(k)) { const c = HLC[k]; r = c[0]; g = c[1]; b = c[2]; a = k === 'selected' || k === 'picked' ? 1 : .8; if (k === 'picked' || k === 'selected' || k === 'targeted') break; } out[0] = r; out[1] = g; out[2] = b; out[3] = a; }
+  function keyOf(cw, card) {
+    let id = card && card.getAttribute('data-card-id'); if (id) return 'c' + id; id = cw.getAttribute('data-fx'); if (id) return 'f' + id;
+    if (!cw.__t3k) cw.__t3k = 'e' + (++keySeq); return cw.__t3k;
+  }
+  let keySeq = 0;
+  function defOf(card) { const id = card.getAttribute('data-card-id'); if (id) { try { const S = RB.UI && RB.UI._S, r = S && S.idx && S.idx[id]; if (r && r.card && r.card.defId) return r.card.defId; } catch (e) { /* ignore */ } } return card.getAttribute('data-def-id'); }
+
+  function collect(dt, t) {
+    const tb = doc.querySelector('.table .tboard'); ORD.length = 0; if (!tb || !C.bw) return;
+    frameNo = ++T3.frame; paintBudget = 3; const els = tb.querySelectorAll('.cw'); let newN = 0, rank = 0;
+    for (let i = 0; i < els.length; i++) {
+      const cw = els[i]; if (cw.classList.contains('empty')) continue; const par = cw.parentElement; if (par && par.closest && par.closest('.cw')) continue;   // verschachtelte Vorschau (Hidden-Peek)
+      if (cw.classList.contains('flyhid') || cw.closest('.pstack')) continue;
+      const card = cw.firstElementChild; if (!card || !card.classList.contains('card')) continue;
+      if (!poseOf(cw, card, tb)) continue;
+      const key = keyOf(cw, card); let e = T3.cards.get(key); let ghostRev = false;
+      if (!e) { for (let g = GH.length - 1; g >= 0; g--) if (GH[g].key === key) { e = GH[g]; GH.splice(g, 1); ghostRev = true; break; } }
+      if (!e) { e = newEnt(key); T3.cards.set(key, e); newN++; } else if (ghostRev) { T3.cards.set(key, e); e.dis = 0; }
+      e.el = cw; e.f = frameNo; e.rank = rank++;
+      const back = cw.classList.contains('back'); e.back = back; const def = back ? null : defOf(card); e.defId = def; e.kind = 'card';
+      const cs = root.getComputedStyle(cw), op = parseFloat(cs.opacity); e.alpha = (op === op ? op : 1) * (cs.visibility === 'hidden' ? 0 : 1);
+      e.x = POSE.x; e.z = POSE.z; e.w = POSE.w; e.h = POSE.h; e.pw = POSE.pw; e.ph = POSE.ph;
+      const exh = cw.classList.contains('exh') || cw.classList.contains('exh-land'); const hov = !!(cw.matches && cw.matches(':hover')) && !back;
+      e.hov = hov; e.dim = cw.classList.contains('rune') ? (exh ? 1 : 0) : (exh ? .7 : 0); if (cw.classList.contains('exh-land')) e.dim = .5;
+      const land = POSE.pw > POSE.ph * 1.05; e.land = land;
+      const tgEx = exh && !cw.classList.contains('land') && M.abs(POSE.ang) < .7 ? 1 : 0;   // erschoepft = auf dem Tisch quer gelegt
+      spring(e, 'ex', tgEx, dt); if (M.abs(e.ex) > 1.4) e.ex = 1.4;
+      e.yaw = -POSE.ang - e.ex * PI / 2 * (cw.classList.contains('rune') ? .86 : 1); e.s = e.w * (1 - .1 * e.ex);
+      e.tz = POSE.tz; hlOf(card, e.hl); if (card.classList.contains('dragging')) e.alpha *= .35;
+      e.y = BASE + M.min(e.rank, 80) * .0004 - e.ex * .0;
+      let tr = 0, tp = hov ? .2 : 0; if (hov && PTR.x >= 0) { W.project(e.x, e.y, e.z, _pj); const nx = clamp((PTR.x - _pj.x) / M.max(8, e.pw * .5), -1.2, 1.2), ny = clamp((PTR.y - _pj.y) / M.max(8, e.ph * .5), -1.2, 1.2); tr = -nx * .09; tp += ny * .06; }
+      spring(e, 'lift', hov ? .05 : 0, dt); e.lift = M.max(0, e.lift); spring(e, 'pitch', tp, dt); spring(e, 'roll', tr, dt);
+      if (e.fresh) { e.fresh = false; e.spawn = ST.rm ? 1 : 0; e.born = t; }
+      ORD.push(e);
+    }
+    // Matten unter Basis / Runenreihe (aus dem DOM-Layout)
+    { let n = 0; const ms = tb.querySelectorAll('.brow > .base, .brow .rlane'); for (let i = 0; i < ms.length; i++) { const el = ms[i]; if (!offs(el, tb, _o) || el.offsetWidth < 20) continue; const m = T3.mats[n] || (T3.mats[n] = { x: 0, z: 0, w: 1, d: 1, kind: 0, me: false }); m.x = (_o.x + el.offsetWidth / 2 - C.bw / 2) / K; m.z = (_o.y + el.offsetHeight / 2 - C.bh) / K; m.w = el.offsetWidth / K; m.d = el.offsetHeight / K; m.kind = el.classList.contains('rlane') ? 1 : 0; const row = el.closest('.brow'); m.me = !!(row && row.classList.contains('me')); n++; } T3.mats.length = n; }
+    // Stapel (Deck / Trash)
+    const piles = tb.querySelectorAll('.pile.stackp'); T3.pile.length = 0;
+    for (let i = 0; i < piles.length; i++) {
+      const p = piles[i], st = p.querySelector('.pstack'); if (!st) continue; const cw = st.querySelector('.cw.pk:not(.empty)'); const cnt = parseInt((p.querySelector('.pile-n') || {}).textContent, 10) || 0; if (!cw || !cnt) continue;
+      const card = cw.firstElementChild; if (!card || !poseOf(cw, card, tb)) continue;
+      const key = 'p' + (p.getAttribute('data-pk') || i) + '-' + (p.getAttribute('data-owner') || ''); let e = T3.cards.get(key); if (!e) { e = newEnt(key); T3.cards.set(key, e); e.fresh = false; e.spawn = 1; e.kind = 'pile'; }
+      e.el = cw; e.f = frameNo; e.x = POSE.x; e.z = POSE.z; e.w = POSE.w; e.h = POSE.h; e.pw = POSE.pw; e.ph = POSE.ph; e.s = e.w; e.yaw = -POSE.ang; e.back = cw.classList.contains('back'); e.defId = e.back ? null : defOf(card);
+      e.land = false; e.alpha = 1; e.dim = 0; e.layers = M.min(cnt, 40); e.th = TH0 + M.min(cnt, 60) * .0042; e.y = BASE; e.hl[3] = 0; e.hov = false; e.lift = 0; e.pitch = 0; e.roll = 0; e.ex = 0; e.rank = 0;
+      if (p.classList.contains('cand') || p.classList.contains('playable-pile')) { e.hl[0] = 1; e.hl[1] = .78; e.hl[2] = .25; e.hl[3] = .7; }
+      ORD.push(e);
+    }
+    T3.bulk = newN > 8 || frameNo < 4 || performance.now() - T3.t0 < 900; if (T3.bulk) { for (let i = 0; i < ORD.length; i++) { if (ORD[i].born === t) ORD[i].spawn = 1; } }
+    // nicht mehr vorhanden: Geist (Aufloesung) fuer Einheiten/Gear, sonst weg
+    T3.cards.forEach((e, k) => { if (e.f !== frameNo) { if (e.kind === 'card' && !e.back && e.alpha > .5 && e.spawn >= 1 && !T3.bulk && GH.length < 24 && e.lastDraw === frameNo - 1) { e.gt = t; e.dis = 0; GH.push(e); } T3.cards.delete(k); } });
+    T3.N = ORD.length;
+  }
+
+  /* ------------------------------------------------------------------ Zeichnen */
+  const _eye = [0, 0, 0];
+  function setScene(P, t) {
+    const u = P.u; gl.uniformMatrix4fv(u.u_vp, false, C.vp);
+    gl.uniform3f(u.u_sunDir, ENV.dirN[0], ENV.dirN[1], ENV.dirN[2]); gl.uniform3f(u.u_sunCol, ENV.sun[0] * .75, ENV.sun[1] * .75, ENV.sun[2] * .75); gl.uniform3f(u.u_skyCol, ENV.sky[0], ENV.sky[1], ENV.sky[2]); gl.uniform3f(u.u_gndCol, ENV.gnd[0], ENV.gnd[1], ENV.gnd[2]);
+    gl.uniform3f(u.u_fogCol, ENV.fog[0], ENV.fog[1], ENV.fog[2]); gl.uniform2f(u.u_fog, 13, 34); gl.uniform3f(u.u_eye, C.ex, C.ey, C.ez); gl.uniform1f(u.u_time, t);
+    gl.uniform1i(u.u_nl, CO.getNL()); gl.uniform4fv(u.u_pl, CO.PL); gl.uniform3fv(u.u_plc, CO.PLC); gl.uniform1f(u.u_exp, 1.32);
+  }
+  function drawCard(e, t, dis, depthOnly) {
+    const u = PC.u; const tr = e.back ? null : texOf(e.defId, e.land);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tr ? tr.tex : getBack()); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, getBack());
+    const land = tr ? tr.land : e.land; const m = land ? meshes.l : meshes.p; if (e.m !== m) { e.m = m; }
+    gl.bindVertexArray(m.vao);
+    const sp = e.spawn, se = sp >= 1 ? 1 : 1 - M.pow(1 - sp, 3), drop = (1 - se) * .42 * (sp >= 1 ? 0 : 1);
+    const lift = e.lift + drop + (e.tz > 0 ? e.tz : 0);
+    gl.uniform3f(u.u_pos, e.x, e.y + e.th * .0 + lift, e.z); gl.uniform1f(u.u_yaw, e.yaw + (1 - se) * .5); gl.uniform1f(u.u_pitch, e.pitch + (1 - se) * -.35); gl.uniform1f(u.u_roll, e.roll); gl.uniform1f(u.u_s, (land ? e.s / 1.398 : e.s) * (.9 + .1 * se)); gl.uniform1f(u.u_th, e.th);
+    gl.uniform1f(u.u_isBack, e.back || !tr ? 1 : 0); gl.uniform1f(u.u_diss, dis || 0); gl.uniform1f(u.u_alpha, 1); gl.uniform1f(u.u_dim, e.dim); gl.uniform4f(u.u_hl, e.hl[0], e.hl[1], e.hl[2], e.hl[3]); gl.uniform1f(u.u_layers, e.layers);
+    gl.uniform1f(u.u_foil, e.defId && T3.foil && T3.foil(e.defId) ? 1 : 0); gl.uniform1f(u.u_flash, e.flash > 0 ? e.flash : 0);
+    gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); ST.draws++; ST.tris += m.n / 3;
+  }
+  const SH = { a: new Float32Array(4), b: new Float32Array(4) };
+  function drawShadows(t) {
+    gl.useProgram(PS.p); const u = PS.u; gl.uniformMatrix4fv(u.u_vp, false, C.vp); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.depthFunc(gl.ALWAYS); gl.bindVertexArray(quadVao);
+    const sd = ENV.dirN, k = 1 / M.max(.35, sd[1]), ox = -sd[0] * k, oz = -sd[2] * k, night = ENV.st; gl.uniform3f(u.u_tint, 0, 0, 0);
+    const draw = (e, h, a) => { const ls_ = e.m === meshes.l, s = (ls_ ? e.s / 1.398 : e.s) * (e.spawn >= 1 ? 1 : .95); gl.uniform4f(u.u_a, e.x, e.z, ls_ ? .699 * s : .5 * s, ls_ ? .5 * s : .699 * s); gl.uniform4f(u.u_b, .012 + h * .08, .035 + h * .9, .62 * a, .4 * a * (1 - night * .5)); gl.uniform2f(u.u_off, ox * h, oz * h); gl.uniform1f(u.u_yaw, e.yaw); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); ST.draws++; };
+    for (let i = 0; i < ORD.length; i++) { const e = ORD[i]; if (e.alpha < .05) continue; const se = e.spawn >= 1 ? 1 : 1 - M.pow(1 - e.spawn, 3); draw(e, e.lift + (1 - se) * .42 + e.th + .02, e.alpha * (.4 + .6 * se)); }
+    gl.bindVertexArray(null); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.depthMask(true);
+  }
+  function drawMats(t) {
+    if (!PM || !T3.mats.length) return; gl.useProgram(PM.p); const mu = PM.u; gl.uniformMatrix4fv(mu.u_vp, false, C.vp); gl.uniform3f(mu.u_sunCol, ENV.sun[0], ENV.sun[1], ENV.sun[2]); gl.uniform3f(mu.u_skyCol, ENV.sky[0], ENV.sky[1], ENV.sky[2]); gl.uniform1f(mu.u_time, t); gl.uniform1f(mu.u_a, 1); gl.bindVertexArray(quadVao);
+    for (let i = 0; i < T3.mats.length; i++) { const m = T3.mats[i]; gl.uniform4f(mu.u_r, m.x, m.z, m.w / 2, m.d / 2); gl.uniform1f(mu.u_y, .004 + m.kind * .001);
+      if (m.kind === 1) { gl.uniform3f(mu.u_c, .2, .13, .09); gl.uniform3f(mu.u_gl, .85, .65, .35); } else if (m.me) { gl.uniform3f(mu.u_c, .11, .2, .42); gl.uniform3f(mu.u_gl, .45, .7, 1); } else { gl.uniform3f(mu.u_c, .42, .12, .14); gl.uniform3f(mu.u_gl, 1, .5, .45); }
+      gl.uniform1f(mu.u_rim, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); ST.draws++; }
+    gl.bindVertexArray(null);
+  }
+  T3.solid = function (t) {
+    if (!gl || !PC) return; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    drawMats(t); gl.depthFunc(gl.LESS);
+  };
+  T3.trans = function (t) {
+    if (!gl || !PC) return; gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    const p0 = performance.now(); if (!T3.noShadow) drawShadows(t);
+    gl.useProgram(PC.p); setScene(PC, t); const u = PC.u; gl.uniform1i(u.u_tex, 2); gl.uniform1i(u.u_back, 3); gl.disable(gl.CULL_FACE);
+    // Karten in DOM-Reihenfolge (Hover zuletzt). Pro Karte erst ein Tiefen-Reset unter der Silhouette (Karte liegt immer ueber Gelaende/Dioramen), dann die eigentliche Karte.
+    const one = e => { if (e.alpha < .02) return; e.lastDraw = frameNo; gl.colorMask(false, false, false, false); gl.depthFunc(gl.ALWAYS); drawCard(e, t, 0, true); gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL); drawCard(e, t, 0, false); };
+    for (let i = 0; i < ORD.length; i++) if (!ORD[i].hov) one(ORD[i]);
+    for (let i = 0; i < ORD.length; i++) if (ORD[i].hov) one(ORD[i]);
+    for (let i = GH.length - 1; i >= 0; i--) { const g = GH[i], a = (t - g.gt) / .55; if (a >= 1) { GH.splice(i, 1); continue; } g.f = frameNo; g.lastDraw = -9; drawCard(g, t, a); }
+    gl.bindVertexArray(null); gl.depthFunc(gl.LESS); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); T3.msD = (T3.msD || 0) * .93 + (performance.now() - p0) * .07;
+  };
+
+  /* ------------------------------------------------------------------ Lebenszyklus */
+  T3.update = function (dt, t) { const p0 = performance.now(); collect(dt, t); T3.msU = (T3.msU || 0) * .93 + (performance.now() - p0) * .07; const E = T3.cards; for (let i = 0; i < ORD.length; i++) { const e = ORD[i]; if (e.spawn < 1) { e.spawn = M.min(1, e.spawn + dt / .5); if (e.spawn >= 1 && !ST.rm && e.kind === 'card') { W.burst(e.x, .02, e.z, 6, [.8, .74, .62], .35, .06, .7, true); e.flash = .0; } } } void E; };
+  T3.fail = function (e) { if (root.console) console.warn('[Table3D] disabled:', e && e.message || e); T3.why = 'error'; T3.stop(); T3.dead = true; };
+  T3.reset = function () { if (!T3.on) return; try { glInit(); } catch (e) { T3.fail(e); } };
+  T3.start = function () {
+    if (T3.on || T3.dead) return false; if (!CO.gl) return false; try { if (!glInit()) return false; } catch (e) { T3.dead = true; T3.why = String(e && e.message || e).slice(0, 300); if (root.console) console.warn('[Table3D] init failed: ' + T3.why); return false; }
+    T3.cards.clear(); GH.length = 0; T3.frame = 0; T3.bulk = true; T3.why = ''; T3.on = true; html.classList.add('t3d'); ST.dirty = true; T3.t0 = performance.now(); return true;
+  };
+  T3.stop = function () { if (!T3.on) return; T3.on = false; html.classList.remove('t3d'); html.classList.remove('t3d-dom'); T3.domImg = false; T3.cards.clear(); GH.length = 0; ORD.length = 0; if (gl) { TEX.forEach(v => { try { gl.deleteTexture(v.tex); } catch (e) { /* ignore */ } }); } TEX.clear(); T3.texN = 0; ST.dirty = true; };
+  T3.stats = function () { return { on: T3.on, msUpdate: +(T3.msU || 0).toFixed(2), msDraw: +(T3.msD || 0).toFixed(2), noShadow: !!T3.noShadow, cards: ORD.length, ghosts: GH.length, tex: TEX.size, pile: T3.pile.length, why: T3.why, artBlocked: !!T3.domImg }; };
+  T3.glCards = function () { const out = []; ORD.forEach(e => out.push({ key: e.key, x: e.x, z: e.z, y: e.y, w: e.s, back: e.back, defId: e.defId, el: e.el, alpha: e.alpha, yaw: e.yaw, land: e.land, kind: e.kind })); return out; };
+  T3.texInfo = function () { const o = []; TEX.forEach((v, k) => o.push({ k: k, art: v.art })); return o; };
+
+  /* Standardwert: an auf Desktop mit WebGL2 (nicht Android-WebView/Stabil, nicht Automation, nicht Effects != Full). Auto-Rueckfall bei dauerhaft schwacher Leistung. */
+  function wanted() {
+    const h = String(root.location && root.location.hash || ''); let v = T3.override != null ? T3.override : /t3d=1/.test(h) ? '1' : /t3d=0/.test(h) ? '0' : ls.get('rb.t3d');
+    T3.pref = v === '1' ? 'on' : v === '0' ? 'off' : 'auto'; if (v === '0') return false; if (T3.perfOff && v !== '1') return false;
+    if (v === '1') return true;
+    const nav = root.navigator || {}; if (nav.webdriver || ST.stable || ST.mobile || ST.lite) return false; return ST.mode === 'voll' && ST.qn === 'high';
+  }
+  let slow = 0, tick = 0;
+  function check() {
+    const ok = ST.on && ST.layers && !ST.stable && !!CO.gl && !T3.dead && wanted();
+    if (ok && !T3.on) T3.start(); else if (!ok && T3.on) T3.stop();
+    if (T3.on) { if (!navigator.webdriver && ST.avg > 0) T3.noShadow = ST.avg > 26 && T3.pref !== 'on' ? true : (ST.avg < 20 ? false : T3.noShadow); }
+    if (T3.on && !ST.mobile) { tick++; if (T3.pref !== 'on' && ST.avg > 0) { if (ST.avg > 38 && T3.on && performance.now() - T3.t0 > 6000) slow++; else slow = M.max(0, slow - 1); if (slow >= 5) { T3.perfOff = true; T3.why = 'perf'; T3.stop(); } } }
+  }
+  setInterval(check, 600);
+  W.table3d = function (v) { T3.override = v === 'auto' ? 'auto' : v ? '1' : '0'; if (v === 'auto') { ls.set('rb.t3d', 'auto'); T3.perfOff = false; } else { ls.set('rb.t3d', v ? '1' : '0'); T3.perfOff = false; T3.dead = false; } check(); return T3.on; };
+  W.table3dPref = function () { wanted(); return T3.pref; };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
 // ===== tiltview.js =====
 /* RB.TiltView - Kameramodus des Tisches: Top (wie bisher) / Tilted / Seated (fast wie am Tisch sitzen).
    Reine CSS-Klassen auf <html> (view-top|view-tilted|view-seated, Werte in zz-3d.css); die World3D-Kamera liest die berechnete
@@ -23455,11 +24041,71 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
     const t = T || (s => s);
     const vr = h('div', { class: 'srow' }, h('span', { title: t('Camera angle of the table (Full effects only)') }, t('View')), h('div', { class: 'segs' }, MODES.map(k => h('button', { class: 'seg' + (cur === k ? ' on' : ''), 'data-viewmode': k, title: t(TIP[k]), onclick: () => set(k) }, t(LBL[k])))));
     const co = camOn(), cr = h('div', { class: 'srow' }, h('span', { title: t('Mouse wheel zooms, right/middle-drag tilts, Shift+drag pans, double-click resets (desktop, Full effects)') }, t('Camera controls')), h('div', { class: 'segs' }, [[true, 'On'], [false, 'Off']].map(o => h('button', { class: 'seg' + (co === o[0] ? ' on' : ''), 'data-camctl': o[0] ? '1' : '0', onclick: ev => { ls.set('rb.camctl', o[0] ? '1' : '0'); if (!o[0]) reset(true); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, t(o[1])))));
-    return h('div', { style: 'display:contents' }, [vr, cr]);
+    const W3 = root.RB && root.RB.World3D, t3 = () => { const v = W3 && W3.table3dPref ? W3.table3dPref() : 'auto'; return v === 'off' ? 'off' : v === 'on' ? 'on' : 'auto'; };   // Table3D (table3d.js): Brettkarten als 3D-Koerper
+    const tr = W3 && W3.table3d ? h('div', { class: 'srow' }, h('span', { title: t('Board cards are real 3D objects in the scene (shadows, thickness, lighting). Auto = on for desktop when it runs smoothly; the classic flat cards are the fallback.') }, t('3D Table (new)')), h('div', { class: 'segs' }, [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(o => h('button', { class: 'seg' + (t3() === o[0] ? ' on' : ''), 'data-t3d': o[0], onclick: ev => { W3.table3d(o[0] === 'auto' ? 'auto' : o[0] === 'on'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, t(o[1]))))) : null;
+    return h('div', { style: 'display:contents' }, [vr, cr, tr]);
   }
   if (typeof document !== "undefined") { init(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initCam); else initCam(); }
   root.RB = root.RB || {}; root.RB.TiltView = { set: set, get: () => cur, modes: MODES, row: row, cam: { state: CAM, reset: reset, step: step, on: camOn, init: initCam } };
 })(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// ===== motion.js =====
+/* motion.js - winziger Motion-Helfer (RB.Motion): Feder-Keyframes (WAAPI), unterbrechbares FLIP, Zahlen-Ticker, Status-Pill.
+   Alles ohne Abhaengigkeiten; respektiert Effects-Einstellung (html.fx-aus) und prefers-reduced-motion. Wird von ui.js nur defensiv benutzt. */
+(function () {
+  const RB = window.RB = window.RB || {};
+  const mq = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const off = () => mq.matches || document.documentElement.classList.contains('fx-aus');
+  // gedaempfte Feder x(t) -> 0..1 (Overshoot je nach damping), abgetastet zu Keyframe-Offsets; Ergebnis wird gecached
+  const cache = {};
+  function springSamples(stiff, damp, n) {
+    const key = stiff + '/' + damp + '/' + n; if (cache[key]) return cache[key];
+    const out = [], w = Math.sqrt(stiff), z = damp / (2 * w), dur = 6 / (Math.max(.2, z) * w);   // Einschwingzeit ~ 6 Zeitkonstanten
+    for (let i = 0; i <= n; i++) {
+      const t = i / n * dur; let x;
+      if (z < 1) { const wd = w * Math.sqrt(1 - z * z); x = 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t)); }
+      else x = 1 - Math.exp(-w * t) * (1 + w * t);
+      out.push(i === n ? 1 : x);
+    }
+    return cache[key] = { v: out, ms: Math.round(dur * 1000) };
+  }
+  const PRESET = { snappy: [420, 30], soft: [180, 22], bouncy: [300, 17] };
+  /* spring(el, {x,y,s,o} from -> to) ; Rueckgabe Animation. Unterbrechbar: startet immer vom AKTUELLEN gerenderten Zustand, wenn from fehlt. */
+  function spring(el, from, to, o) {
+    o = o || {}; if (!el || !el.animate) return null;
+    const pr = PRESET[o.preset || 'soft'], sm = springSamples(o.stiff || pr[0], o.damp || pr[1], 28), tf = (s, k) => 'translate(' + (s.x || 0) * k + 'px,' + (s.y || 0) * k + 'px) scale(' + (s.s == null ? 1 : s.s) + ')';
+    const live = el.getAnimations ? el.getAnimations().filter(a => a.__spring) : []; let cur = from;
+    if (!cur) { const m = new DOMMatrixReadOnly(getComputedStyle(el).transform); cur = { x: m.e, y: m.f, s: Math.hypot(m.a, m.b) || 1 }; }   // Retargeting: aktueller Wert
+    live.forEach(a => a.cancel());
+    if (off()) return null;
+    const mix = (a, b, k) => ({ x: (a.x || 0) + ((b.x || 0) - (a.x || 0)) * k, y: (a.y || 0) + ((b.y || 0) - (a.y || 0)) * k, s: (a.s == null ? 1 : a.s) + ((b.s == null ? 1 : b.s) - (a.s == null ? 1 : a.s)) * k });
+    const kf = sm.v.map(k => { const m = mix(cur, to, k); return { transform: tf(m, 1), offset: undefined }; });
+    kf.forEach((f, i) => { f.offset = i / (kf.length - 1); });
+    const a = el.animate(kf, { duration: Math.min(o.max || 700, sm.ms), fill: 'none', easing: 'linear' }); a.__spring = 1; return a;
+  }
+  /* flip(el, firstRect, opts): bewegt el per Feder von firstRect zur aktuellen Position (nur transform, keine Layout-Kosten) */
+  function flip(el, first, o) {
+    if (!el || off()) return null; const last = el.getBoundingClientRect(); const dx = first.left - last.left, dy = first.top - last.top; if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return null;
+    return spring(el, { x: dx, y: dy, s: 1 }, { x: 0, y: 0, s: 1 }, o);
+  }
+  /* tick(el, value): Zahl weich nachlaufen lassen (rAF, 280ms, ease-out); unterbrechbar: neues Ziel startet vom angezeigten Wert */
+  function tick(el, to, o) {
+    if (!el) return; const dur = (o && o.ms) || 280; to = +to; const from = el.__tv != null ? el.__tv : parseFloat(el.textContent);
+    if (el.__tr) { cancelAnimationFrame(el.__tr); el.__tr = 0; }
+    if (off() || !isFinite(from) || from === to || document.hidden) { el.textContent = String(to); el.__tv = to; return; }
+    const t0 = performance.now(), fmt = (o && o.fmt) || (v => String(Math.round(v)));
+    const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.__tv = from + (to - from) * e; el.textContent = fmt(el.__tv); if (k < 1) el.__tr = requestAnimationFrame(step); else { el.__tr = 0; el.__tv = to; el.textContent = fmt(to); } };
+    el.__tr = requestAnimationFrame(step);
+  }
+  /* status(text): ruhige Pill fuer Systemhinweise (Szenenqualitaet, Verbindung ...) - immer nur EINE, ersetzt die vorige */
+  function status(text, ms) {
+    let p = document.querySelector('.statuspill'); if (p) { clearTimeout(p.__t); p.remove(); }
+    p = document.createElement('div'); p.className = 'statuspill'; p.setAttribute('role', 'status'); p.textContent = text; document.body.appendChild(p);
+    p.__t = setTimeout(() => { p.classList.add('out'); setTimeout(() => p.remove(), 420); }, ms || 6000); return p;
+  }
+  RB.Motion = { spring, flip, tick, status, off, springSamples };
+})();
 </script>
 <script>
 // ===== ui.js =====
@@ -23522,7 +24168,10 @@ function morphAttrs(o, n) {
   for (let i = oa.length - 1; i >= 0; i--) { const nm = oa[i].name; if (!n.hasAttribute(nm)) o.removeAttribute(nm); }
 }
 function morphEl(o, n) {
-  if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+  if (n.nodeType === 3) {
+    if (o.nodeValue !== n.nodeValue) { const pe = o.parentNode; if (pe && pe.nodeType === 1 && window.RB && RB.Motion && /^\d+$/.test(n.nodeValue) && /^\d+$/.test(o.nodeValue) && (pe.classList.contains('pile-n') || (pe.nodeName === 'B' && pe.parentNode && /\bpl-[ep]\b/.test(pe.parentNode.className)))) RB.Motion.tick(pe, +n.nodeValue, { ms: 260 }); else o.nodeValue = n.nodeValue; }
+    return;
+  }
   morphAttrs(o, n);
   if (n.nodeName === 'IMG') return;
   morphKids(o, n);
@@ -24215,7 +24864,7 @@ function init(rootEl) {
     document.addEventListener('pointerdown', e => { if (S.settingsEl && !(e.target.closest && (e.target.closest('.settings-pop') || e.target.closest('[data-act="settings"]')))) closeSettings(); }, true);
     rootEl.addEventListener('pointermove', tiltMove);
     document.addEventListener('mouseleave', () => { tiltReset(TILT.el); TILT.el = null; });
-    rootEl.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .seg, .deck-card'); if (b && !b.disabled) sfx('click'); }, true);
+    rootEl.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button, .seg, .deck-card'); if (b && !b.disabled) { sfx('click'); if (S.touch && navigator.vibrate && !S.mute) { try { navigator.vibrate(b.classList.contains('primary') ? 12 : 6); } catch (e) { /* haptic: optional */ } } } }, true);
     window.addEventListener('resize', () => { PT.resize(); EFX.resize(); });
     document.addEventListener('pointerdown', e => { S.touch = e.pointerType === 'touch'; S.mx = e.clientX; S.my = e.clientY; }, true);
     document.addEventListener('pointermove', e => { S.mx = e.clientX; S.my = e.clientY; if (S.inGame && !S.drag && !S.tgRaf && tgActive()) S.tgRaf = requestAnimationFrame(() => { S.tgRaf = 0; drawTgAim(); }); }, true);
@@ -24232,6 +24881,7 @@ function init(rootEl) {
   window.addEventListener('resize', () => { applyScale(); if (S.inGame) { clearTimeout(rzT); rzT = setTimeout(() => { if (S.view && !S.drag) refresh(); }, 120); } });
   document.addEventListener('keydown', onKey); kwInit();
   rootEl.addEventListener('click', onClick);
+  rootEl.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target && e.target.closest && e.target.closest('[data-bfpick]'); if (!el || e.target !== el) return; e.preventDefault(); e.stopPropagation(); handleDest(el.getAttribute('data-bfpick'), e); }, true);   // Tastatur: fokussiertes, waehlbares Battlefield/Basis
   rootEl.addEventListener('mouseover', onOver);
   rootEl.addEventListener('mouseout', onOut);
   rootEl.addEventListener('pointerdown', onPDown);
@@ -24262,7 +24912,7 @@ function applyScale() {
     for (let i = 0; i < 4; i++) { const strip = Math.max(30, Math.max(22, u * 0.4) * 1.4 + 6); u = Math.min((avail - 2 * strip - 36 - hint) / rows, 40 + (H - 360) * 0.12, W / 11); u = clamp(u, 30, 92); }
   }
   st.setProperty('--peeks', clamp((H * 0.6) / (u * 1.954), 1.1, compact ? 2.2 : 1.5).toFixed(2));
-  S.hv = f; st.setProperty('--hh', hh + 'px'); st.setProperty('--hint', hint0 + 'px'); st.setProperty('--hgh', hgh + 'px'); st.setProperty('--hgm', (document.documentElement.classList.contains('is-mobile') && S.handSplit ? 24 : 0) + 'px'); st.setProperty('--cu', u.toFixed(1) + 'px'); st.setProperty('--hv', f.toFixed(3));
+  S.hv = f; st.setProperty('--hh', hh + 'px'); st.setProperty('--hint', hint0 + 'px'); st.setProperty('--hgh', hgh + 'px'); st.setProperty('--hgm', (document.documentElement.classList.contains('is-mobile') && S.handSplit ? 34 : 30) + 'px'); st.setProperty('--cu', u.toFixed(1) + 'px'); st.setProperty('--hv', f.toFixed(3));
   st.setProperty('--rcw', Math.max(22, u * 0.4).toFixed(1) + 'px'); st.setProperty('--showw', clamp(H * 0.27, 110, 230).toFixed(0) + 'px'); st.setProperty('--pvw', clamp(H * 0.285, 92, 245).toFixed(0) + 'px'); st.setProperty('--vh', H + 'px');
   const root_ = S.root; if (root_) { root_.classList.toggle('compact', compact); root_.classList.toggle('tiny', H < 420); }
 }
@@ -25474,9 +26124,10 @@ function renderAll() {
   const d = myDecision();
   S.sel = S.sel.filter(id => S.moveTo[id] && d && d.kind === 'main');
   if (!(d && (d.kind === 'targets' || d.kind === 'mulligan'))) S.tsel = []; else { const cs = candSet(d); S.tsel = S.tsel.filter(id => cs.has(id)); }
-  closePopover();
+  closePopover(); if (S.drag) S.drag.hsig = null;
   if (S.pf) { const P = S.pfp = S.pfp || {}; [['header', renderHeader], ['table', renderTable], ['side', renderSide], ['arrows', drawArrows], ['modals', syncModals], ['overlays', syncOverlays], ['log', updateLog], ['start', syncStart]].forEach(f => { const t = performance.now(); f[1](); const d = performance.now() - t; const e = P[f[0]] = P[f[0]] || [0, 0]; e[0] += d; e[1] = Math.max(e[1], d); }); }
   else { renderHeader(); renderTable(); renderSide(); drawArrows(); syncModals(); syncOverlays(); updateLog(); syncStart(); }
+  if (S.plDirty) { S.plDirty = 0; placeLast(); }
   try { rehideFlying(); } catch (e) { /* ignore */ }
   try { applyEvHl(); } catch (e) { /* ignore */ }
   syncAP();
@@ -25485,7 +26136,7 @@ function renderAll() {
 }
 function refresh() { // lokale Aenderung (Auswahl): ohne Animationen neu zeichnen
   if (!S.view) return; S.prevPts = null; indexView(S.view); closePopover();
-  renderHeader(); renderTable(); renderSide(); drawArrows(); syncModals(); syncOverlays(); syncStart(); syncAP();
+  renderHeader(); renderTable(); renderSide(); drawArrows(); syncModals(); syncOverlays(); syncStart(); if (S.plDirty) { S.plDirty = 0; placeLast(); } try { rehideFlying(); } catch (e) { /* ignore */ } syncAP();
   if (S.hoverEl && !document.body.contains(S.hoverEl)) hidePreview();
 }
 function pn(i) { const v = S.view; return v.players[i] ? v.players[i].name : 'Player'; }
@@ -25512,7 +26163,7 @@ function renderHeader() {
         '☰', h('span', { class: 'dl' }, hasChat ? ' Log + Chat' : ' Log'), S.chatUnread && hasChat ? h('em', { class: 'badge' }, S.chatUnread) : null),
       h('button', { class: 'btn sm ico', 'data-act': 'mute', onclick: () => setMute(!S.mute), title: S.mute ? T('Turn sound on') : T('Turn sound off') }, S.mute ? '🔇' : '🔊'),
       gearBtn()));
-  placeLast();
+  S.plDirty = 1;   // Perf: Position erst nach allen Schreibzugriffen von renderAll lesen (ein Layout statt eines erzwungenen mittendrin)
 }
 // Phasenleiste: Erwachen -> Beginn -> Channeln -> Ziehen -> Haupt -> Ende; aktuelle Phase hervorgehoben
 const PH_ORDER = ['awaken', 'beginning', 'channel', 'draw', 'main', 'ending'];
@@ -25721,11 +26372,12 @@ function gearGroup(gear) {
 function baseEl(i, mine) {
   const v = S.view, p = v.players[i];
   const dests = selDests() || dragDests();
-  const od = mine ? optBfIds(myDecision()) : null;
-  const ok = mine && ((dests && dests.has('base')) || (od && od.indexOf('base') >= 0));
+    const bpk = mine ? bfPickSet() : null, bpOk = !!(bpk && bpk.has('base'));
+  const ok = mine && ((dests && dests.has('base')) || bpOk);
   const all = p.base || [], gear = all.filter(c => isGearCard(c) && !(c.attachedTo && onBoardId(c.attachedTo))), units = all.filter(c => !isGearCard(c));
   const row = h('div', { class: 'units' + (gear.length ? ' with-gear' : '') }, units.map(c => unitSlot(c, 'board', 'base')), gear.length ? h('div', { class: 'gearrow', title: 'Gear' }, gearGroup(gear)) : null);
-  return h('div', Object.assign({ class: 'base ' + (mine ? 'mine' : 'opp') + (ok ? ' dest-ok' : '') + (gear.length ? ' has-gear' : ''), 'data-base': String(i) }, mine ? { 'data-dest': 'base' } : {}),
+  return h('div', Object.assign({ class: 'base ' + (mine ? 'mine' : 'opp') + (ok ? ' dest-ok' : '') + (bpOk ? ' bfpick cand' : bpk && mine ? ' bfnopick' : '') + (gear.length ? ' has-gear' : ''), 'data-base': String(i) }, mine ? { 'data-dest': 'base' } : {}, bpOk ? { role: 'button', tabindex: '0', 'aria-label': 'Choose your base', 'data-bfpick': 'base' } : {}),
+    bpOk ? h('div', { class: 'bf-choose', 'aria-hidden': 'true' }, 'Choose') : null,
     h('div', { class: 'zlabel' }, mine ? 'Your base' : 'Base of ' + p.name), row);
 }
 function pilesEl(i) {
@@ -25854,14 +26506,15 @@ function bfEl(bf) {
   const ctl = bf.controller == null ? 'none' : bf.controller === me ? 'me' : 'opp';
   const dests = selDests() || dragDests();
   const ok = dests && dests.has(bf.id);
-  const d = myDecision(); const cand = d && (candSet(d).has(bf.id) || (d.kind === 'option' && (optBfIds(d) || []).indexOf(bf.id) >= 0));
+  const d = myDecision(); const pks = bfPickSet(); const cand = !!(d && (candSet(d).has(bf.id) || (pks && pks.has(bf.id))));
   const sd = v.showdown && v.showdown.bf === bf.id ? v.showdown : null;
   const oppU = (bf.units || []).filter(u => u.controller !== me), myU = (bf.units || []).filter(u => u.controller === me);
   const ctlLabel = ctl === 'me' ? 'You control' : ctl === 'opp' ? pn(1 - me) + ' controls' : 'Uncontrolled';
   const cardW = cardEl(bf.card, { size: 'bfc', zone: 'bfcard' });
   cardW.classList.add('bfc');
   const comb = sd && sd.combat;
-  return h('div', { class: 'bf ctl-' + ctl + (bf.card.token ? ' tokbf' : '') + (S.ambBf && S.ambBf.has(bf.id) ? ' amb-ok' : '') + (bf.replaced ? ' replaced' : '') + (bf.contested ? ' contested' : '') + (ok ? ' dest-ok' : '') + (cand ? ' cand' + (S.tsel.indexOf(bf.id) >= 0 ? ' picked' : '') : '') + (sd ? ' sd' : '') + (comb ? ' combat' : ''), 'data-bf': bf.id, 'data-dest': bf.id, 'data-target-id': bf.id },
+  return h('div', Object.assign({ class: 'bf ctl-' + ctl + (bf.card.token ? ' tokbf' : '') + (S.ambBf && S.ambBf.has(bf.id) ? ' amb-ok' : '') + (bf.replaced ? ' replaced' : '') + (bf.contested ? ' contested' : '') + (ok ? ' dest-ok' : '') + (cand ? ' cand' + (pks ? ' bfpick' : '') + (S.tsel.indexOf(bf.id) >= 0 ? ' picked' : '') : (pks ? ' bfnopick' : '')) + (sd ? ' sd' : '') + (comb ? ' combat' : ''), 'data-bf': bf.id, 'data-dest': bf.id, 'data-target-id': bf.id }, cand && pks ? { role: 'button', tabindex: '0', 'aria-label': 'Choose ' + inf.name, 'data-bfpick': bf.id } : {}),
+    cand && pks ? h('div', { class: 'bf-choose', 'aria-hidden': 'true' }, S.tsel.indexOf(bf.id) >= 0 ? 'Chosen' : 'Choose') : null,
     h('div', { class: 'bf-card' },
       h('div', { class: 'bf-name', title: inf.name }, inf.name),
       bf.replaced && bf.replaced.defId ? h('div', { class: 'bf-repl', 'data-def-id': bf.replaced.defId, title: 'Replaced: ' + ci(bf.replaced.defId).name + ' (swaps back as soon as the token effect allows it)' }, h('i', null, '↺'), ' replaced: ' + snip(ci(bf.replaced.defId).name, 16)) : (bf.card.token ? h('div', { class: 'bf-repl tok', title: 'Token battlefield' }, 'Token') : null),
@@ -26169,7 +26822,7 @@ function perfGuard() {
       if (bad >= 2 && S.scn !== 'aus' && S.scnCap !== 'aus' && !S.fxBusy && !S.noGuard) {
         bad = 0; const nx = (S.scn === 'voll' && !S.scnCap) ? 'einfach' : 'aus'; S.scnCap = nx;
         dropScenes(); if (S.inGame && S.view) syncScenes();
-        toast(nx === 'aus' ? 'Scenes turned off because of a low frame rate (Settings: Battlefield scenes).' : 'Scene quality reduced because of a low frame rate.', 'info');
+        { const msg = nx === 'aus' ? 'Scenes turned off: low frame rate (Settings: Battlefield scenes)' : 'Scene quality reduced: low frame rate'; if (RB.Motion) RB.Motion.status(msg, 7000); else toast(msg, 'info'); }
       }
     }
     requestAnimationFrame(tick);
@@ -26739,11 +27392,20 @@ function dcStripCards(d) {   // Kandidaten ausserhalb des Bretts (gesehene / Dec
   offIds.forEach(id => { if (!cards.some(c => c.id === id)) { const l = S.loc[id]; if (l && l.card && !l.card.hidden) cards.push(l.card); } });
   return cards.length <= 8 && cards.some(c => cs.has(c.id)) ? cards : null;
 }
+function dcBtnsEl(d, btns) {   // Battlefield-Wahl: Orte direkt auf dem Brett anklicken; die Namens-Knoepfe bleiben als Ausweichloesung unter "Options" (Abbrechen bleibt sichtbar)
+  const arr = btns || [];
+  if (!(d.kind === 'option' && decidePanel(d) && optBfIds(d))) return h('div', { class: 'dc-btns' }, arr);
+  const cancel = arr.filter(b => b.getAttribute && b.getAttribute('data-dbtn') === 'cancel'), rest = arr.filter(b => cancel.indexOf(b) < 0);
+  const open = S.bfOptOpen === dcKey(d);
+  const det = h('details', { class: 'dc-more' }, h('summary', null, 'Options (' + rest.length + ')'), h('div', { class: 'dc-btns bf-fb' }, rest));
+  if (open) det.open = true; det.addEventListener('toggle', () => { S.bfOptOpen = det.open ? dcKey(d) : null; });
+  return h('div', { class: 'dc-bfpick' }, det, cancel.length ? h('div', { class: 'dc-btns' }, cancel) : null);
+}
 function dcardEl(d, X) {
   const v = S.view, src = dcSource(d), yn = dcIsYN(d), optT = d.kind === 'targets' && trigOptional(d), pay = d.kind === 'pay', mode = !!(d.kind === 'option' && d.map), bfIds = d.kind === 'option' ? optBfIds(d) : null;
   const sh = src ? dcShort(src.name) : '', pr = dcStrip(d.prompt, sh), why = src && !d.setupStep ? dcWhy(src, d) : null;
   const arts = d.kind === 'option' ? decisionCards(d) : []; if (!arts.length && src) arts.push({ defId: src.defId, id: src.id });
-  let kick = optT ? 'Optional – you may' : yn ? 'Your choice' : mode ? 'Choose a mode' : bfIds ? 'Choose a battlefield' : pay ? 'Pay the cost' : d.kind === 'targets' ? (d.isCost ? 'Choose a cost' : (d.max > 1 ? 'Choose targets' : 'Choose a target')) : d.setupStep ? 'Game setup' : 'Choose one';
+  let kick = optT ? 'Optional – you may' : yn ? 'Your choice' : bfIds ? 'Choose a battlefield' : mode ? 'Choose a mode' : pay ? 'Pay the cost' : d.kind === 'targets' ? (d.isCost ? 'Choose a cost' : (d.max > 1 ? 'Choose targets' : 'Choose a target')) : d.setupStep ? 'Game setup' : 'Choose one';
   let head = pay ? (sh ? 'Pay for ' + sh : 'Pay the cost') : (sh ? sh + ': ' : '') + dcCap(pr);
   const effT = src && !mode && !d.setupStep && !pay ? ((src.it && src.it.text) ? dcClean(src.it.text) : (S.apCtx && S.apCtx.id === src.id && S.apCtx.text) ? dcClean(S.apCtx.text) : dcPara(ci(src.defId).text, d.prompt)) : '';
   let strip = null; { const sc = dcStripCards(d), cs = candSet(d); if (sc) strip = h('div', { class: 'dc-cands' }, sc.map(c => { const w = pickableCard(c, 'pick', cs, d, true); w.setAttribute('data-def-id', c.defId); if (!cs.has(c.id)) w.classList.add('dim'); w.title = (cs.has(c.id) ? '' : 'Not choosable – ') + ci(c.defId).name; return w; })); }
@@ -26768,7 +27430,7 @@ function dcardEl(d, X) {
       S.dcLook && S.dcLook.key === dcKey(d) ? h('div', { class: 'dc-look' }, h('div', { class: 'dc-lt' }, S.dcLook.title), h('div', { class: 'dc-lc' }, S.dcLook.cards.slice(0, 8).map(c => { const w = cardEl({ defId: c.defId, id: null }, { size: 'tgt', noId: true, defOnly: true }); w.setAttribute('data-def-id', c.defId); w.title = c.name || ci(c.defId).name; return w; }))) : null,
       effT ? h('div', { class: 'dc-eff' }, richText(effT)) : null,
       cons, strip, showRes ? resLine() : null, X.paysrc || null,
-      h('div', { class: 'dc-btns' }, X.btns)));
+      dcBtnsEl(d, X.btns)));
   return p;
 }
 function dcDock(p) {   // dockt seitlich / unten an und weicht den markierten Kandidaten aus
@@ -27451,13 +28113,17 @@ function drawTgAim() {
 function updateHover(x, y) {
   const D = S.drag; if (!D || !S.el.table) return;
   const r = dropTargetAt(x, y);
-  S.el.table.querySelectorAll('.dest-hover').forEach(n => n.classList.remove('dest-hover'));
-  if (r.zone && r.zoneEl) r.zoneEl.classList.add('dest-hover');
-  if (r.bfT && r.bfEl) r.bfEl.classList.add('dest-hover');
+  const hsig = (r.zone && r.zoneEl ? r.zone : '') + '|' + (r.bfT && r.bfEl ? r.bfT : '') + '|' + (r.unit || '') + '|' + (r.any && !r.zone ? 1 : 0);   // Perf: DOM nur anfassen, wenn sich das Ziel unter dem Zeiger aendert
+  if (D.hsig !== hsig) {
+    D.hsig = hsig;
+    S.el.table.querySelectorAll('.dest-hover').forEach(n => n.classList.remove('dest-hover'));
+    if (r.zone && r.zoneEl) r.zoneEl.classList.add('dest-hover');
+    if (r.bfT && r.bfEl) r.bfEl.classList.add('dest-hover');
+    S.el.table.querySelectorAll('.eq-hover').forEach(n => n.classList.remove('eq-hover'));
+    if (r.unit) { const n = S.el.table.querySelector('.card[data-card-id="' + r.unit + '"]'); if (n) n.classList.add('eq-hover'); }
+    S.el.table.classList.toggle('drop-hover', !!(r.any && !r.zone));
+  }
   splitHover(x, D.kind === 'play' && r.zone && r.zoneEl && r.zoneEl.classList.contains('bf') ? r.zoneEl : null);
-  S.el.table.querySelectorAll('.eq-hover').forEach(n => n.classList.remove('eq-hover'));
-  if (r.unit) { const n = S.el.table.querySelector('.card[data-card-id="' + r.unit + '"]'); if (n) n.classList.add('eq-hover'); }
-  S.el.table.classList.toggle('drop-hover', !!(r.any && !r.zone));
 }
 function dropTargetAt(x, y) {
   const el = document.elementFromPoint(x, y); const D = S.drag; const res = { el, zone: null, any: false };
@@ -28475,10 +29141,19 @@ function openPick() {
   });
 }
 const OPT_BIG = 9;
-function optBfIds(d) { // Option-Frage "Waehle ein Battlefield": Optionen = Battlefield-Namen -> Battlefield-ids (sonst null)
-  if (!d || d.kind !== 'option' || !(d.options || []).length || !S.view) return null;
-  const ids = d.options.map(o => { if (/^(your )?base$/i.test(String(o).trim())) return 'base'; const b = (S.view.battlefields || []).find(x => ci(x.card.defId).name === o); return b ? b.id : null; });
+function optBfIds(d) { // Option-Frage "Waehle ein Battlefield/Ort": bevorzugt d.values (engine: 'base' | Battlefield-id), sonst Namen -> ids (sonst null)
+  if (!d || d.kind !== 'option' || d.setupStep || !(d.options || []).length || !S.view) return null;
+  const bfs = S.view.battlefields || [], isId = x => x === 'base' || bfs.some(b => b.id === x);
+  if (Array.isArray(d.values) && d.values.length === d.options.length && d.values.every(isId) && new Set(d.values).size === d.values.length) return d.values.slice();
+  const ids = d.options.map(o => { const t = String(o).trim(); if (/^(your )?base$/i.test(t)) return 'base'; const n = t.replace(/^battlefield\s+/i, ''); const b = bfs.find(x => ci(x.card.defId).name === n || ci(x.card.defId).name === t); return b ? b.id : null; });
   return ids.every(x => x) && new Set(ids).size === ids.length ? ids : null;
+}
+// Alle Orte (Battlefield-ids / 'base'), die die aktuelle Entscheidung direkt auf dem Brett anklickbar macht (sonst null)
+function bfPickSet() {
+  const d = myDecision(); if (!d || !S.view) return null;
+  if (d.kind === 'option') { const ids = optBfIds(d); return ids ? new Set(ids) : null; }
+  if (d.kind === 'targets') { const bfs = S.view.battlefields || []; const c = (d.candidates || []).filter(x => x === 'base' || bfs.some(b => b.id === x)); return c.length ? new Set(c) : null; }
+  return null;
 }
 function openOptions(d) {
   openModal({
