@@ -23895,8 +23895,8 @@ void main(){
   function wanted() {
     const h = String(root.location && root.location.hash || ''); let v = T3.override != null ? T3.override : /t3d=1/.test(h) ? '1' : /t3d=0/.test(h) ? '0' : ls.get('rb.t3d');
     T3.pref = v === '1' ? 'on' : v === '0' ? 'off' : 'auto'; if (v === '0') return false; if (T3.perfOff && v !== '1') return false;
-    if (v === '1') return true;
-    const nav = root.navigator || {}; if (nav.webdriver || ST.stable || ST.mobile || ST.lite) return false; return ST.mode === 'voll' && ST.qn === 'high';
+    // v25.1: Table3D ist vorerst AUS (Kartenbilder sind in WebGL wegen CORS nicht nutzbar) - nur per #t3d=1 zum Entwickeln
+    return /t3d=1/.test(h) || T3.override === '1';
   }
   let slow = 0, tick = 0;
   function check() {
