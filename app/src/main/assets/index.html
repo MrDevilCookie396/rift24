@@ -3198,6 +3198,48 @@ html.is-mobile .bf-choose { font-size: 10px; padding: 1px 9px; top: -10px; }
 html.is-mobile .dc-bfhint { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) { .bf.bfpick, .base.bfpick { animation: none; } }
 
+/* ===== settings.css ===== */
+/* Settings panel v2 (ui.js: buildSettings): header + scrolling body + footer; sections, segmented controls, Advanced <details> */
+.settings-pop.settings-v2 { display: flex; flex-direction: column; gap: 0; padding: 0; width: min(420px, calc(100vw - 16px)); min-width: 0; overflow: hidden; }
+.settings-v2 .set-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #243a58; flex: none; }
+.settings-v2 .set-head h4 { margin: 0; }
+.settings-v2 .set-x { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+.settings-v2 .set-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 4px 14px 10px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.settings-v2 .sset { display: flex; flex-direction: column; gap: 9px; padding: 10px 0 6px; border-bottom: 1px solid #1a2d48; }
+.settings-v2 .sset:last-child { border-bottom: 0; }
+.settings-v2 .sset > h5, .settings-v2 summary { margin: 0; color: var(--gold); font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
+.settings-v2 summary { cursor: pointer; padding: 4px 0; list-style: none; user-select: none; }
+.settings-v2 summary::-webkit-details-marker { display: none; }
+.settings-v2 summary::after { content: ' \25BE'; }
+.settings-v2 details[open] > summary::after { content: ' \25B4'; }
+.settings-v2 .srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--ink, #e8e2d0); }
+.settings-v2 .slab { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.settings-v2 .st { font-weight: 600; }
+.settings-v2 .sd, .settings-v2 .snote { font-size: 11px; color: var(--dim); line-height: 1.3; }
+.settings-v2 .snote { color: #e0a85a; }
+.settings-v2 .snote:empty { display: none; }
+.settings-v2 .segs { flex-wrap: nowrap; justify-self: end; }
+.settings-v2 .segs .seg { flex: none; min-width: 46px; padding: .35em .75em; white-space: nowrap; }
+.settings-v2 .srow.dis .segs { opacity: .45; }
+.settings-v2 .srow.dis .seg { cursor: not-allowed; }
+.settings-v2 .sslider { display: flex; align-items: center; gap: 8px; width: 150px; }
+.settings-v2 .sslider input { flex: 1; min-width: 0; }
+.settings-v2 .sval { width: 36px; text-align: right; font-size: 11.5px; color: var(--dim); }
+.settings-v2 .srow.muted .sslider { opacity: .5; }
+.settings-v2 .music-credit { font-size: 10.5px; opacity: .65; line-height: 1.35; }
+.settings-v2 .set-foot { display: flex; gap: 8px; justify-content: space-between; padding: 10px 14px calc(10px + var(--sab, 0px)); border-top: 1px solid #243a58; flex: none; }
+@media (max-width: 480px) { .settings-v2 .srow { grid-template-columns: 1fr; } .settings-v2 .segs, .settings-v2 .sslider { justify-self: stretch; width: auto; } .settings-v2 .segs .seg { flex: 1; } }
+/* phones / touch: full-screen scrolling sheet */
+.is-mobile .settings-pop.settings-v2 { position: fixed !important; inset: 0 !important; right: 0 !important; top: 0 !important; width: auto; max-height: none !important; border-radius: 0; border: 0; z-index: 145; display: flex; padding: 0; overflow: hidden; }
+.is-mobile .settings-v2 .set-head { padding: calc(8px + var(--sat, 0px)) calc(14px + var(--sar, 0px)) 8px calc(14px + var(--sal, 0px)); }
+.is-mobile .settings-v2 .set-body { padding: 4px calc(14px + var(--sar, 0px)) 10px calc(14px + var(--sal, 0px)); display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-content: start; }
+.is-mobile .settings-v2 .sset { border-bottom: 1px solid #1a2d48; }
+.is-mobile .settings-v2 .sadv { grid-column: 1 / -1; }
+.is-mobile .settings-v2 .seg, .is-mobile .settings-v2 .btn { min-height: 40px; }
+.is-mobile .settings-v2 .set-x { width: 44px; height: 44px; font-size: 20px; }
+.is-mobile .settings-v2 .set-foot { padding-left: calc(14px + var(--sal, 0px)); padding-right: calc(14px + var(--sar, 0px)); }
+@media (max-width: 700px) { .is-mobile .settings-v2 .set-body { grid-template-columns: 1fr; } }
+
 /* ===== world3d.css ===== */
 /* =====================================================================================
    Riftbound Arena - 3D-Welt (world3d.js). Nur aktiv, wenn html.w3d gesetzt ist (WebGL laeuft und Effekte != "Aus").
@@ -21343,13 +21385,8 @@ RB.Images = { byDef, orient, get(defId) { return (this.byDef || byDef)[defId] ||
   function setOn(v) { CFG.on = !!v; ls.set('rb.critters', CFG.on ? '1' : '0'); if (!CFG.on) stopDraw(); else schedule(50); }
   function setFoil(v) { CFG.foil = !!v; ls.set('rb.foil', CFG.foil ? '1' : '0'); document.documentElement.classList.toggle('rb-foil-off', !CFG.foil); }
   document.documentElement.classList.toggle('rb-foil-off', !CFG.foil);
-  // Einstellungs-Zeile (Einhaengepunkt in ui.js: openSettings) - h = DOM-Helfer der UI, T = Uebersetzer
-  function row(h, T) {
-    T = T || (x => x); const mk2 = (label, get, set, key) => h('div', { class: 'srow' }, h('span', null, T(label)), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (get() === o[0] ? ' on' : ''), ['data-' + key]: o[0] ? '1' : '0', onclick: ev => { set(o[0]); const sg = ev.currentTarget.parentNode; [...sg.children].forEach((b, i) => b.classList.toggle('on', (i === 0) === o[0])); } }, o[1]))));
-    return h('div', { class: 'srow-group' }, mk2('Critters', () => CFG.on, setOn, 'critters'), mk2('Card foil', () => CFG.foil, setFoil, 'foil'));
-  }
   C3.hub = { EXN, EXI, callTo, C3, W3, nrm, dnrm, gp, readWorld, setSt, wake, tap3, petRemote, petBurst, say, sfx, heart, spark3, bump, hop3, zUp, placeSnack, free, nearestFree, anySpot3, spotNear, blockedAt, paused, pickAt, lookAt, rOf, hhOf, busy, emitLocal, coarse, fxMode, easeBack, put, sh, cm, sph, mixc, lock, coat, smoothc, VN, startHeld, snackButton, placeTray, trayDown, sdGhost, dropSnack, AVOID3, BLOCK, HARDBLOCK, S_, ls, rnd, clamp, lerp, nowMs, TAU, SNK, dcf, solid, move };
-  RB.Critters = { _hub: C3.hub, _place: placeSnack, _nrm: nrm, _dnrm: dnrm, seed, onLocalEvent, applyRemote, state, setState, roster: n => roster(n == null ? C3.seed : n), _free: free, _cardAt: cardAt, _rOf: rOf, _spot: anySpot3, _read: readWorld, mode: () => C3.on ? '3d' : run ? '2d' : 'off', snack: dropSnack, _c3: C3, _pick: pickAt, event, setOn, setFoil, row, get on() { return CFG.on; }, get foil() { return CFG.foil; }, get running() { return run; }, _stats: stats, _list: () => list, _wake: () => { schedule(10); } };
+  RB.Critters = { _hub: C3.hub, _place: placeSnack, _nrm: nrm, _dnrm: dnrm, seed, onLocalEvent, applyRemote, state, setState, roster: n => roster(n == null ? C3.seed : n), _free: free, _cardAt: cardAt, _rOf: rOf, _spot: anySpot3, _read: readWorld, mode: () => C3.on ? '3d' : run ? '2d' : 'off', snack: dropSnack, _c3: C3, _pick: pickAt, event, setOn, setFoil, get on() { return CFG.on; }, get foil() { return CFG.foil; }, get running() { return run; }, _stats: stats, _list: () => list, _wake: () => { schedule(10); } };
   schedule(800);
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -22149,7 +22186,7 @@ RB.Images = { byDef, orient, get(defId) { return (this.byDef || byDef)[defId] ||
   }
   function detach(s) { if (ST.sess !== s) return; deactivate(); clearInterval(pollT); pollT = 0; ST.sess = null; ST.mode = null; }
 
-  RB.Presence = { attach, detach, incoming, gesture, chat, openWheel, closeWheel, GESTS: ORDER.slice(), prefs: () => Object.assign({}, prefs), stats, _st: ST, _R: R, _M: M, _CH: CH, _cfg: CFG, _poll: poll, _quad: quad, toBoard, fromBoard, _art: svgFor };
+  RB.Presence = { attach, detach, incoming, gesture, chat, openWheel, closeWheel, GESTS: ORDER.slice(), prefs: () => Object.assign({}, prefs), setPref: (k, v) => { if (k in prefs) { prefs[k] = !!v; savePrefs(); onPrefs(); syncMenu(); } }, stats, _st: ST, _R: R, _M: M, _CH: CH, _cfg: CFG, _poll: poll, _quad: quad, toBoard, fromBoard, _art: svgFor };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -24037,16 +24074,9 @@ void main(){
     CAM.btn = b; document.body.appendChild(b);
     const hook = () => { const W = W3(); if (W && W.state) W.state.camStep = step; else root.setTimeout(hook, 400); }; hook();
   }
-  function row(h, T) {
-    const t = T || (s => s);
-    const vr = h('div', { class: 'srow' }, h('span', { title: t('Camera angle of the table (Full effects only)') }, t('View')), h('div', { class: 'segs' }, MODES.map(k => h('button', { class: 'seg' + (cur === k ? ' on' : ''), 'data-viewmode': k, title: t(TIP[k]), onclick: () => set(k) }, t(LBL[k])))));
-    const co = camOn(), cr = h('div', { class: 'srow' }, h('span', { title: t('Mouse wheel zooms, right/middle-drag tilts, Shift+drag pans, double-click resets (desktop, Full effects)') }, t('Camera controls')), h('div', { class: 'segs' }, [[true, 'On'], [false, 'Off']].map(o => h('button', { class: 'seg' + (co === o[0] ? ' on' : ''), 'data-camctl': o[0] ? '1' : '0', onclick: ev => { ls.set('rb.camctl', o[0] ? '1' : '0'); if (!o[0]) reset(true); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, t(o[1])))));
-    const W3 = root.RB && root.RB.World3D, t3 = () => { const v = W3 && W3.table3dPref ? W3.table3dPref() : 'auto'; return v === 'off' ? 'off' : v === 'on' ? 'on' : 'auto'; };   // Table3D (table3d.js): Brettkarten als 3D-Koerper
-    const tr = W3 && W3.table3d ? h('div', { class: 'srow' }, h('span', { title: t('Board cards are real 3D objects in the scene (shadows, thickness, lighting). Auto = on for desktop when it runs smoothly; the classic flat cards are the fallback.') }, t('3D Table (new)')), h('div', { class: 'segs' }, [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']].map(o => h('button', { class: 'seg' + (t3() === o[0] ? ' on' : ''), 'data-t3d': o[0], onclick: ev => { W3.table3d(o[0] === 'auto' ? 'auto' : o[0] === 'on'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, t(o[1]))))) : null;
-    return h('div', { style: 'display:contents' }, [vr, cr, tr]);
-  }
+  function setCam(on) { ls.set('rb.camctl', on ? '1' : '0'); if (!on) reset(true); }
   if (typeof document !== "undefined") { init(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initCam); else initCam(); }
-  root.RB = root.RB || {}; root.RB.TiltView = { set: set, get: () => cur, modes: MODES, row: row, cam: { state: CAM, reset: reset, step: step, on: camOn, init: initCam } };
+  root.RB = root.RB || {}; root.RB.TiltView = { set: set, get: () => cur, modes: MODES, setCam: setCam, cam: { state: CAM, reset: reset, step: step, on: camOn, init: initCam } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -24533,6 +24563,7 @@ function ambSync() {
 function syncSoundCtl() {
   document.querySelectorAll('[data-act="mute"]').forEach(b => { b.textContent = S.mute ? '🔇' : '🔊'; b.classList.toggle('on', S.mute); b.title = S.mute ? T('Turn sound on') : T('Turn sound off'); });
   document.querySelectorAll('input[data-role="vol"]').forEach(i => { if (+i.value !== Math.round(S.vol * 100)) i.value = Math.round(S.vol * 100); i.disabled = false; });
+  try { syncSettings(); } catch (e) { /* panel not built yet */ }
 }
 function soundCtl() {
   const sl = h('input', { type: 'range', min: 0, max: 100, step: 1, class: 'vol', 'data-role': 'vol', 'aria-label': T('Volume'), value: Math.round(S.vol * 100), oninput: () => { setVol(sl.value / 100); if (S.mute && +sl.value > 0) setMute(false); } });
@@ -24551,36 +24582,107 @@ function setFxMode(m) {
 }
 const fxFull = () => S.fx === 'voll';
 function setLang(l) {
-  if (I18n.lang === l) return; I18n.set(l); closeSettings();
+  if (I18n.lang === l) return; I18n.set(l); renderSettings();
   if (!S.inGame) { try { buildLobby(); } catch (e) { /* ignore */ } }
   else { toast(T('Language') + ': ' + (l === 'de' ? 'Deutsch (menus only)' : 'English'), 'ok'); }
 }
 function closeSettings() { if (S.settingsEl) { S.settingsEl.remove(); S.settingsEl = null; } }
+/* ------------------------------------------------------------------ Settings panel (v2): one registry, five sections + Advanced, "Reset to defaults".
+   Every setting = { id, ls (localStorage key), def, get, set, opts|slider }. Controls re-sync from get() after every change (syncSettings), so state never goes stale. */
+const smallDevice = () => window.innerWidth < 900 || window.innerHeight < 520 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const gfxDefault = () => (S.fxOn && !smallDevice() ? 'voll' : 'reduziert');
+function gfxGet() { return S.fx; }
+function gfxSet(m) { if (!FXM[m]) m = 'voll'; setFxMode(m); setScn(m === 'voll' ? 'voll' : m === 'reduziert' ? 'einfach' : 'aus'); }
+function setRevStay(b) { S.revStay = !!b; lsSet('rb.revstay', b ? '1' : '0'); }
+function setStepEv(b) { S.stepEv = !!b; lsSet('rb.stepev', b ? '1' : '0'); try { renderEvBar(); } catch (e) { /* ignore */ } }
+const onOff = () => [[true, 'On'], [false, 'Off']];
+const PRES = k => ({ get: () => !!(root.RB && RB.Presence && RB.Presence.prefs()[k]), set: v => { if (root.RB && RB.Presence && RB.Presence.setPref) RB.Presence.setPref(k, !!v); } });
+const SETTINGS = [
+  // --- Gameplay
+  { id: 'speed', sec: 'Gameplay', label: 'Opponent speed', desc: 'How fast the computer opponent plays its actions.', ls: 'rb.tempo', def: 'normal', get: () => S.tempo, set: setTempo, opts: [['langsam', 'Slow'], ['normal', 'Normal'], ['schnell', 'Fast']], leg: 'data-tempo' },
+  { id: 'autopay', sec: 'Gameplay', label: 'Auto-pay', desc: 'On: the game picks which runes to pay with. Off: you choose.', ls: 'rb.autopay', def: true, get: () => S.autoPay, set: setAutoPay, opts: onOff(), leg: 'data-autopay', bool: 1 },
+  { id: 'autocont', sec: 'Gameplay', label: 'Auto-continue', desc: 'On: play goes on by itself when you cannot respond. Off: you press Continue.', ls: 'rb.auto', def: false, get: () => S.auto, set: setAuto, opts: onOff(), leg: 'data-autoc', bool: 1, when: () => !(S.session && S.session.mode === 'hotseat') },
+  { id: 'groups', sec: 'Gameplay', label: 'Hand groups', desc: 'Sort your hand into Units, Spells and Gear (learning aid).', ls: 'rb.handsplit', def: false, get: () => !!S.handSplit, set: setHandSplit, opts: onOff(), leg: 'data-handsplit', bool: 1 },
+  // --- Display
+  { id: 'gfx', sec: 'Display', label: 'Graphics', desc: 'Full: 3D table, scenes, particles. Simple: lighter, for phones. Low: flat and fast.', ls: 'rb.fx', def: gfxDefault, get: gfxGet, set: gfxSet, opts: [['voll', 'Full'], ['reduziert', 'Simple'], ['aus', 'Low']], leg: 'data-fxmode' },
+  { id: 'view', sec: 'Display', label: 'Table view', desc: 'Camera angle of the table (needs Graphics: Full).', ls: 'rb.view', def: 'top', get: () => (root.RB && RB.TiltView ? RB.TiltView.get() : 'top'), set: v => RB.TiltView && RB.TiltView.set(v), opts: [['top', 'Top'], ['tilted', 'Tilted'], ['seated', 'Seated']], leg: 'data-viewmode', off: () => S.fx !== 'voll', offNote: 'Needs Graphics: Full', has: () => !!(root.RB && RB.TiltView) },
+  { id: 'csz', sec: 'Display', label: 'Card size', desc: 'Size of cards on the board and in your hand.', ls: 'rb.csz', def: 'M', get: () => S.csz, set: k => setCsz(k), opts: [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], leg: 'data-csz' },
+  // --- Sound
+  { id: 'sound', sec: 'Sound', label: 'Sound', desc: 'Turn all sound and music on or off.', ls: 'rb.mute', def: 'on', get: () => (S.mute ? 'off' : 'on'), set: v => setMute(v === 'off'), opts: [['on', 'On'], ['off', 'Off']], leg: 'data-sound' },
+  { id: 'vol-master', sec: 'Sound', label: 'Master volume', desc: '', ls: 'rb.audio.vol', def: 0.7, get: () => (AU() ? AU().volume.master : S.vol), set: v => setVol(v), slider: 'master' },
+  { id: 'vol-music', sec: 'Sound', label: 'Music', desc: '', ls: 'rb.audio.vol', def: 0.3, get: () => (AU() ? AU().volume.music : 0.3), set: v => setVolCat('music', v), slider: 'music' },
+  { id: 'vol-sfx', sec: 'Sound', label: 'Sound effects', desc: '', ls: 'rb.audio.vol', def: 1, get: () => (AU() ? AU().volume.sfx : 1), set: v => setVolCat('sfx', v), slider: 'sfx' },
+  // --- Online
+  { id: 'opphand', sec: 'Online', label: "Show opponent's hand", desc: 'Online games: show the opponent\'s hand gestures and emotes.', ls: 'rb.pres', def: true, bool: 1, opts: onOff(), leg: 'data-pres-show', has: () => !!(root.RB && RB.Presence && RB.Presence.setPref), ...PRES('show') },
+  // --- Creatures
+  { id: 'critters', sec: 'Creatures', label: 'Critters', desc: 'Little creatures wander across the table. Tap them for fun.', ls: 'rb.critters', def: true, bool: 1, opts: onOff(), leg: 'data-critters', has: () => !!(root.RB && RB.Critters), get: () => !!(RB.Critters && RB.Critters.on), set: v => RB.Critters.setOn(v) },
+  // --- Advanced
+  { id: 'cam', sec: 'Advanced', label: 'Camera controls', desc: 'Desktop: mouse wheel zooms, right-drag tilts, double-click resets.', ls: 'rb.camctl', def: true, bool: 1, opts: onOff(), leg: 'data-camctl', has: () => !!(root.RB && RB.TiltView && RB.TiltView.setCam), get: () => RB.TiltView.cam.on(), set: v => RB.TiltView.setCam(v) },
+  { id: 'foil', sec: 'Advanced', label: 'Card foil shine', desc: 'Shimmer effect on cards (Graphics: Full).', ls: 'rb.foil', def: true, bool: 1, opts: onOff(), leg: 'data-foil', has: () => !!(root.RB && RB.Critters), get: () => !!(RB.Critters && RB.Critters.foil), set: v => RB.Critters.setFoil(v) },
+  { id: 'vol-amb', sec: 'Advanced', label: 'Ambience volume', desc: '', ls: 'rb.audio.vol', def: 0.35, get: () => (AU() ? AU().volume.ambience : 0.35), set: v => setVolCat('ambience', v), slider: 'ambience' },
+  { id: 'goldpay', sec: 'Advanced', label: 'Auto-use Gold', desc: 'Spend ready Gold for Power before recycling runes.', ls: 'rb.goldpay', def: true, get: () => S.goldPay, set: setGoldPay, opts: onOff(), leg: 'data-goldpay', bool: 1 },
+  { id: 'reveals', sec: 'Advanced', label: 'Revealed cards', desc: 'Stay on screen until dismissed, or hide automatically.', ls: 'rb.revstay', def: true, get: () => S.revStay !== false, set: setRevStay, opts: [[true, 'Stay'], [false, 'Auto-hide']], leg: 'data-revstay', bool: 1 },
+  { id: 'evbar', sec: 'Advanced', label: 'Event bar', desc: 'Always show the latest event (step back with the arrow keys).', ls: 'rb.stepev', def: false, get: () => !!S.stepEv, set: setStepEv, opts: onOff(), leg: 'data-stepev', bool: 1 },
+  { id: 'expert', sec: 'Advanced', label: 'Expert mode', desc: 'Manual corrections after rules errors (online: the opponent must agree).', ls: 'rb.expert', def: false, bool: 1, opts: onOff(), leg: 'data-xpset', has: () => !!(root.RB && RB.ExpertUI && RB.ExpertUI.setOn), get: () => RB.ExpertUI.isOn(), set: v => RB.ExpertUI.setOn(v) },
+  { id: 'hidecur', sec: 'Advanced', label: 'Hide my cursor', desc: 'Online: do not show your mouse cursor to the opponent.', ls: 'rb.pres', def: false, bool: 1, opts: onOff(), leg: 'data-pres-hide', has: () => !!(root.RB && RB.Presence && RB.Presence.setPref), ...PRES('hideMine') },
+  { id: 'emosound', sec: 'Advanced', label: 'Emote & chat sounds', desc: 'Online: play a sound for emotes and chat.', ls: 'rb.pres', def: true, bool: 1, opts: onOff(), leg: 'data-pres-sound', has: () => !!(root.RB && RB.Presence && RB.Presence.setPref), ...PRES('sound') },
+  { id: 'vibrate', sec: 'Advanced', label: 'Vibration', desc: 'Phones: short buzz on hits.', ls: 'rb.vibrate', def: true, bool: 1, opts: onOff(), leg: 'data-vib', has: () => !!(root.RB && RB.Mobile && RB.Mobile.setVib) && document.documentElement.classList.contains('is-mobile'), get: () => !!RB.Mobile.vib, set: v => RB.Mobile.setVib(v) },
+  { id: 'lang', sec: 'Advanced', label: 'Menu language', desc: 'Card texts and game terms always stay in English.', ls: 'rb.lang', def: 'en', get: () => I18n.lang, set: setLang, opts: [['en', 'English'], ['de', 'Deutsch']], leg: 'data-lang' }
+];
+const SET_SECS = ['Gameplay', 'Display', 'Sound', 'Online', 'Creatures'];
+const setOf = id => SETTINGS.find(s => s.id === id);
+const setDef = s => (typeof s.def === 'function' ? s.def() : s.def);
+function applySetting(s, v) { try { s.set(v); } catch (e) { /* ignore */ } syncSettings(); }
+function resetSettings() {
+  // order matters: graphics before view; sliders last
+  SETTINGS.forEach(s => { if (s.has && !s.has()) return; try { s.set(setDef(s)); } catch (e) { /* ignore */ } });
+  try { setMute(false); } catch (e) { /* ignore */ }
+  syncSettings(); toast(T('Settings reset to defaults'), 'ok');
+}
+function syncSettings() {
+  const p = S.settingsEl; if (!p) return;
+  SETTINGS.forEach(s => {
+    const row = p.querySelector('[data-setrow="' + s.id + '"]'); if (!row) return;
+    if (s.slider) { const i = row.querySelector('input'); const v = Math.round(s.get() * 100); if (i && +i.value !== v && document.activeElement !== i) i.value = v; const o = row.querySelector('.sval'); if (o) o.textContent = v + '%'; row.classList.toggle('muted', !!S.mute); return; }
+    const cur = s.get(); row.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', String(b.getAttribute('data-val')) === String(cur)));
+    const off = s.off ? !!s.off() : false; row.classList.toggle('dis', off); row.querySelectorAll('.seg').forEach(b => { b.setAttribute('aria-disabled', off ? 'true' : 'false'); });
+    const note = row.querySelector('.snote'); if (note) note.textContent = off ? T(s.offNote) : '';
+  });
+  const m = p.querySelector('[data-act="mute"]'); if (m) m.textContent = S.mute ? '🔇' : '🔊';
+}
+function settingRow(s) {
+  const lab = h('div', { class: 'slab' }, h('span', { class: 'st' }, T(s.label)), s.desc ? h('span', { class: 'sd' }, T(s.desc)) : null, s.offNote ? h('span', { class: 'snote' }) : null);
+  let ctl;
+  if (s.slider) {
+    const val = Math.round(s.get() * 100), out = h('span', { class: 'sval' }, val + '%');
+    const inp = h('input', { type: 'range', min: 0, max: 100, step: 1, class: 'vol', 'data-role': 'vol-' + s.slider, 'aria-label': T(s.label), value: val, oninput: () => { s.set(inp.value / 100); if (s.id === 'vol-master' && S.mute && +inp.value > 0) setMute(false); out.textContent = inp.value + '%'; syncSettings(); } });
+    inp.value = val; ctl = h('div', { class: 'sslider' }, inp, out);
+  } else {
+    ctl = h('div', { class: 'segs' }, s.opts.map(o => h('button', Object.assign({ class: 'seg', type: 'button', 'data-set': s.id, 'data-val': String(o[0]), onclick: () => { const r = ctl.closest('.srow'); if (r && r.classList.contains('dis')) return; applySetting(s, o[0]); } }, s.leg ? { [s.leg]: String(o[0] === true ? '1' : o[0] === false ? '0' : o[0]) } : {}), T(o[1]))));
+  }
+  return h('div', { class: 'srow', 'data-setrow': s.id }, lab, ctl);
+}
+function buildSettings() {
+  const vis = s => !(s.has && !s.has()) && !(s.when && !s.when());
+  const sec = name => { const rows = SETTINGS.filter(s => s.sec === name && vis(s)); return rows.length ? h('section', { class: 'sset', 'data-sec': name }, h('h5', null, T(name)), rows.map(settingRow)) : null; };
+  const adv = SETTINGS.filter(s => s.sec === 'Advanced' && vis(s));
+  const tour = h('div', { class: 'srow' }, h('div', { class: 'slab' }, h('span', { class: 'st' }, T('Quick tour')), h('span', { class: 'sd' }, T('A short, skippable walkthrough of priority, the chain and showdowns.'))), h('div', { class: 'segs' }, h('button', { class: 'seg', type: 'button', 'data-act': 'tour-replay', onclick: tourStart }, T('Replay'))));
+  const credit = AU() && AU().music && AU().music.creditLine ? h('div', { class: 'music-credit' }, AU().music.creditLine) : null;
+  const advOpen = !!S.setAdvOpen;
+  const det = h('details', { class: 'sset sadv', 'data-sec': 'Advanced', open: advOpen ? true : null, ontoggle: ev => { S.setAdvOpen = ev.currentTarget.open; } }, h('summary', null, T('Advanced')), adv.map(settingRow), tour, credit);
+  const canConcede = S.inGame && S.view && S.view.phase !== 'gameover' && S.session;
+  return [
+    h('div', { class: 'set-head' }, h('h4', null, T('Settings')), h('button', { class: 'btn sm set-x', type: 'button', 'data-act': 'settings-close', 'aria-label': T('Close'), onclick: closeSettings }, '✕')),
+    h('div', { class: 'set-body' }, SET_SECS.map(sec), det),
+    h('div', { class: 'set-foot' }, h('button', { class: 'btn sm', type: 'button', 'data-act': 'settings-reset', onclick: resetSettings }, T('Reset to defaults')), canConcede ? h('button', { class: 'btn danger sm', type: 'button', 'data-act': 'concede', onclick: () => { closeSettings(); confirmConcede(); } }, T('Concede')) : null)
+  ];
+}
+function renderSettings() { const p = S.settingsEl; if (!p) return; const sc = p.querySelector('.set-body'), top = sc ? sc.scrollTop : 0; p.replaceChildren(...buildSettings()); syncSettings(); const nb = p.querySelector('.set-body'); if (nb) nb.scrollTop = top; }
 function openSettings(anchor) {
   if (S.settingsEl) { closeSettings(); return; }
-  const r = anchor.getBoundingClientRect();
-  const pop = h('div', { class: 'settings-pop', style: { right: Math.max(8, window.innerWidth - r.right) + 'px', top: (r.bottom + 6) + 'px', maxHeight: (window.innerHeight - r.bottom - 14) + 'px' } },
-    h('h4', null, T('Settings')),
-    h('div', { class: 'srow' }, h('span', { title: T('Game terms and card texts always stay in English.') }, T('Language')), h('div', { class: 'segs' }, [['en', 'English'], ['de', 'Deutsch (menus only)']].map(o => h('button', { class: 'seg' + (I18n.lang === o[0] ? ' on' : ''), 'data-lang': o[0], onclick: () => setLang(o[0]) }, o[0] === 'de' ? T('Deutsch (menus only)') : o[1])))),
-    h('div', { class: 'srow' }, h('span', null, T('Effects')), h('div', { class: 'segs' }, Object.keys(FXM).map(m => h('button', { class: 'seg' + (S.fx === m ? ' on' : ''), 'data-fxmode': m, title: m === 'voll' ? T('3D table, particles, projectiles, decay, waves') : m === 'aus' ? T('No projectiles, particles or tilting') : T('Simple projectiles and few particles'), onclick: () => setFxMode(m) }, FXM[m])))),
-    h('div', { class: 'srow' }, h('span', { title: T('Group your hand by card type: Units, Spells, Gear (learning mode)') }, T('Hand groups')), h('div', { class: 'segs' }, [[false, T('Off')], [true, T('On')]].map(o => h('button', { class: 'seg' + (!!S.handSplit === o[0] ? ' on' : ''), 'data-handsplit': o[0] ? '1' : '0', onclick: () => { setHandSplit(o[0]); closeSettings(); } }, o[1])))),
-    h('div', { class: 'srow' }, h('span', { title: T('Size of the cards on the board and in your hand') }, T('Card size')), h('div', { class: 'segs' }, Object.keys(CSZ).map(k => h('button', { class: 'seg' + (S.csz === k ? ' on' : ''), 'data-csz': k, title: k === 'M' ? T('Default') : null, onclick: () => setCsz(k) }, k)))),
-    h('div', { class: 'srow' }, h('span', null, T('Battlefield scenes')), h('div', { class: 'segs' }, Object.keys(SCN).map(m => h('button', { class: 'seg' + (S.scn === m ? ' on' : ''), 'data-scnmode': m, title: m === 'voll' ? T('Living scene behind each battlefield (full quality)') : m === 'aus' ? T('No scenes (saves battery and graphics)') : T('Scenes with few particles (recommended for phones)'), onclick: () => setScn(m) }, SCN[m])))),
-    root.RB && RB.TiltView ? RB.TiltView.row(h, T) : null,   // Hook: Kameramodus Top / Tilted / Seated (tiltview.js)
-    root.RB && RB.Critters ? RB.Critters.row(h, T) : null,   // Hook (Optik-Agent): Critters- und Foil-Schalter
-    S.session && S.session.mode === 'hotseat' ? null : h('div', { class: 'srow' }, h('span', { title: T('Off (default): you confirm every spell, ability and showdown of the opponent with "Continue" (Space / Enter). On: when you cannot respond, play continues automatically after a short display time (about 1.5 s).') }, T('Auto-confirm when I cannot respond')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.auto === o[0] ? ' on' : ''), 'data-autoc': o[0] ? '1' : '0', onclick: () => setAuto(o[0]) }, o[1])))),
-    h('div', { class: 'srow' }, h('span', { title: T('On (default): the engine picks the runes to pay with. Off: you choose which runes to exhaust or recycle yourself.') }, T('Auto-pay')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.autoPay === o[0] ? ' on' : ''), 'data-autopay': o[0] ? '1' : '0', onclick: () => setAutoPay(o[0]) }, o[1])))),
-    h('div', { class: 'srow' }, h('span', { title: T('On (default): ready Gold is used for Power before recycling Runes, so you do not forget it. Off: Gold is only used when Runes cannot pay, or when you activate it.') }, T('Auto-use Gold for Power')), h('div', { class: 'segs' }, [[true, T('On')], [false, T('Off')]].map(o => h('button', { class: 'seg' + (S.goldPay === o[0] ? ' on' : ''), 'data-goldpay': o[0] ? '1' : '0', onclick: () => setGoldPay(o[0]) }, o[1])))),
-    h('div', { class: 'srow' }, h('span', null, T('Opponent speed')), h('div', { class: 'segs' }, tempoSegs())),
-    h('div', { class: 'srow' }, h('span', { title: 'On (default): revealed cards stay on screen until you click them away. Off: they hide automatically. Every reveal is also kept in the "Revealed" history.' }, 'Reveals'), h('div', { class: 'segs' }, [[true, 'Stay until dismissed'], [false, 'Auto-hide']].map(o => h('button', { class: 'seg' + (S.revStay === o[0] ? ' on' : ''), 'data-revstay': o[0] ? '1' : '0', onclick: ev => { S.revStay = o[0]; lsSet('rb.revstay', o[0] ? '1' : '0'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); } }, o[1])))),
-    h('div', { class: 'srow' }, h('span', { title: 'Events always play automatically. You can step back through them at any time with the arrow keys (left / right) or the buttons; Esc returns to live. On: the event bar always shows the latest event.' }, 'Step through events'), h('div', { class: 'segs' }, [[false, 'Auto'], [true, 'Show event bar']].map(o => h('button', { class: 'seg' + (S.stepEv === o[0] ? ' on' : ''), 'data-stepev': o[0] ? '1' : '0', onclick: ev => { S.stepEv = o[0]; lsSet('rb.stepev', o[0] ? '1' : '0'); ev.currentTarget.parentNode.querySelectorAll('.seg').forEach(b => b.classList.toggle('on', b === ev.currentTarget)); renderEvBar(); } }, o[1])))),
-    h('div', { class: 'srow' }, h('span', { title: 'A short, skippable walkthrough: priority, the chain, showdowns and hidden cards.' }, 'Quick tour'), h('div', { class: 'segs' }, h('button', { class: 'seg', 'data-act': 'tour-replay', onclick: tourStart }, 'Replay'))),
-    h('div', { class: 'srow' }, h('span', null, T('Sound')), soundCtl()),
-    h('div', { class: 'srow vols' }, h('span', null, T('Volume')), h('div', { class: 'volgrid' }, [['master', T('Master')], ['sfx', T('Effects')], ['music', T('Music')], ['ambience', T('Ambience')]].map(k => h('label', { class: 'volrow' }, h('span', null, k[1]),
-      h('input', { type: 'range', min: 0, max: 100, step: 1, class: 'vol', 'data-role': 'vol-' + k[0], 'aria-label': T('Volume') + ' ' + k[1], value: Math.round((AU() ? AU().volume[k[0]] : 0.7) * 100), oninput: ev => { if (k[0] === 'master') setVol(ev.target.value / 100); else setVolCat(k[0], ev.target.value / 100); } }))))),
-    AU() && AU().music && AU().music.creditLine ? h('div', { class: 'srow music-credit', style: { fontSize: '11px', opacity: '.7', lineHeight: '1.35' } }, AU().music.creditLine) : null,
-    S.inGame && S.view && S.view.phase !== 'gameover' && S.session ? h('div', { class: 'srow' }, h('button', { class: 'btn danger', 'data-act': 'concede', onclick: () => { closeSettings(); confirmConcede(); } }, T('Concede'))) : null);
-  S.settingsEl = pop; S.el.popHost.appendChild(pop);
+  let r = anchor.getBoundingClientRect(); if (!r.width && !r.height) r = { right: window.innerWidth - 8, bottom: 40 };   // anchor hidden (e.g. lobby gear in game): dock top right
+  const pop = h('div', { class: 'settings-pop settings-v2', role: 'dialog', 'aria-label': T('Settings'), style: { right: Math.max(8, window.innerWidth - r.right) + 'px', top: (r.bottom + 6) + 'px', maxHeight: (window.innerHeight - r.bottom - 14) + 'px' } }, ...buildSettings());
+  S.settingsEl = pop; S.el.popHost.appendChild(pop); syncSettings();
 }
 const SCN = { get aus() { return T('Off'); }, get einfach() { return T('Simple'); }, get voll() { return T('Full'); } };
 const CSZ = { S: 0.9, M: 1, L: 1.2, XL: 1.4 };
@@ -29884,16 +29986,9 @@ function sync() {
 }
 function syncSoon() { if (syncT) return; syncT = requestAnimationFrame(() => { syncT = 0; sync(); }); }
 let syncT = 0;
-function settingsRow(pop) {
-  if (pop.querySelector('.m-vib')) return;
-  const mk = (v, label) => h('button', { class: 'seg' + ((M.vib ? '1' : '0') === v ? ' on' : ''), type: 'button', 'data-vib': v, onclick: () => { M.vib = v === '1'; lsSet('rb.vibrate', v); pop.querySelectorAll('[data-vib]').forEach(b => b.classList.toggle('on', b.getAttribute('data-vib') === v)); if (M.vib) vib(30); } }, label);
-  const row = h('div', { class: 'srow m-vib' }, h('span', null, 'Vibration'), h('div', { class: 'segs' }, mk('1', T('On')), mk('0', T('Off'))));
-  const last = pop.lastElementChild; if (last && last.querySelector && last.querySelector('[data-act="concede"]')) pop.insertBefore(row, last); else pop.appendChild(row);
-  pop.appendChild(h('button', { class: 'btn primary m-close', type: 'button', onclick: () => { const x = X(); if (x) { const st = S(); if (st && st.settingsEl) { st.settingsEl.remove(); st.settingsEl = null; } } } }, '\u2715'));
-}
+M.setVib = function (on) { M.vib = !!on; lsSet('rb.vibrate', on ? '1' : '0'); if (M.vib) vib(30); };
 function watch() {
   const s = S(); if (!s || !s.el || !s.el.game) return;
-  try { new MutationObserver(ms => { if (!M.on) return; ms.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('settings-pop')) settingsRow(n); })); }).observe(s.el.popHost, { childList: true }); } catch (e) { /* ignore */ }
   try { new MutationObserver(syncSoon).observe(s.el.game, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
   try { new MutationObserver(syncSoon).observe(s.root || doc.body, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* ignore */ }
   try { if (s.el.popHost) new MutationObserver(syncSoon).observe(s.el.popHost, { childList: true }); } catch (e) { /* ignore */ }
@@ -30205,14 +30300,6 @@ function setSetting(on) {
   doc.querySelectorAll('[data-xpset]').forEach(b => b.classList.toggle('on', b.getAttribute('data-xpset') === (on ? '1' : '0')));
   if (!on) { closeMenu(); closePanel(); XP.tapEdit = false; }
 }
-function settingsRow(pop) {
-  if (pop.querySelector('.xp-set')) return;
-  const on = lsGet('rb.expert', '0') === '1';
-  const mk = (val, label) => h('button', { class: 'seg' + ((on ? '1' : '0') === val ? ' on' : ''), type: 'button', 'data-xpset': val, 'data-xp': 'setting-' + (val === '1' ? 'on' : 'off'), onclick: () => setSetting(val === '1') }, label);
-  const e = ex(), online = e && e.online, st = e && e.on ? 'active' : (e && e.consent && e.consent[e.me] ? 'waiting for the opponent' : '');
-  const r = h('div', { class: 'srow xp-set' }, h('span', { title: 'Manual corrections (move cards, set damage/points, edit the chain) and jump back as far as you like. In online games both players must agree.' }, 'Expert mode', h('small', { class: 'xp-hint' }, 'For corrections after rules errors' + (online ? ' (online: the opponent must agree)' : '') + (st ? ' – ' + st : ''))), h('div', { class: 'segs' }, mk('0', T('Off')), mk('1', T('On'))));
-  const last = pop.lastElementChild; if (last && last.querySelector && last.querySelector('[data-act="concede"]')) pop.insertBefore(r, last); else pop.appendChild(r);
-}
 function syncMode(force) {
   const s = sess(), v = view(), e = ex(); if (!s || !v || !e) return;
   if (s.handover) return;
@@ -30284,11 +30371,10 @@ function boot() {
   root.addEventListener('contextmenu', onCtxCapture, true); root.addEventListener('click', onClickCapture, true); root.addEventListener('pointerup', onPointerUpCapture, true);
   doc.addEventListener('keydown', e => { if (e.key === 'Escape' && (XP.menu || XP.confirm)) { if (XP.confirm) { XP.confirm.remove(); XP.confirm = null; } else closeMenu(); } }, true);
   setInterval(tick, 300);
-  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) { if (n.classList && n.classList.contains('settings-pop')) settingsRow(n); } }).observe(doc.body, { childList: true, subtree: true }); } catch (e) { /* ignore */ }
   try { const S = US(); if (S && S.el && S.el.preview) new MutationObserver(() => injectEdit()).observe(S.el.preview, { childList: true, attributes: true, attributeFilter: ['class', 'style'] }); } catch (e) { /* ignore */ }
   try { const M = root.RB && RB.Mobile; new MutationObserver(() => injectEdit()).observe(doc.body, { childList: true }); } catch (e) { /* ignore */ }
 }
-RB.ExpertUI = { init: boot, openMenu, openPanel, closeMenu, closePanel, _XP: XP, tick };
+RB.ExpertUI = { setOn: setSetting, isOn: () => lsGet('rb.expert', '0') === '1', init: boot, openMenu, openPanel, closeMenu, closePanel, _XP: XP, tick };
 const start = () => { if (RB.UI && RB.UI._S) boot(); else setTimeout(start, 100); };
 if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', () => setTimeout(start, 0)); else setTimeout(start, 0);
 })(typeof window !== 'undefined' ? window : globalThis);
