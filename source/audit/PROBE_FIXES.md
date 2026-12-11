@@ -1,0 +1,15 @@
+# Probe flag verdicts and fixes (tests: test/rules.probefix.test.js, test/rules.another.test.js)
+- shen_leader_of_the_kinkou_order (hold counts itself): FALSE POSITIVE, source already excluded; another unit was still at Star Spring in the probe. Regression test added (0/1/2 others).
+- shen_scourge_of_shadows (same): FALSE POSITIVE, same reason, regression test added.
+- yordle_heart_of_the_tempest label named "Kennen": REAL (cosmetic), label now "I become Empowered" (cards.ven.sig.js).
+- rad-043 Riven: REAL, "Spend my Buff" options were offered/consumed while unbuffed; rivenFree now requires a Buff (and an enemy for Stun) (cards.rad.calm.js).
+- sfd-133 Boots of Swiftness (text lacks bonus): FALSE POSITIVE, +2 Might is the printed stat, Ganking granted by FAQ rule (RULES3.md).
+- Dancing Grenade repeat timing: FALSE POSITIVE, replay is offered after the spell resolved (damage dealt), as the text says.
+- bf_papertree no rune change: FALSE POSITIVE (probe diff does not track runes); test shows both players channel 1.
+- sfd-120 Sivir (no decline offered): FALSE POSITIVE, target has min 0 (test); the probe auto-picked.
+- sfd-080 Bellows Breath: REAL, two players' bases counted as "same location"; sameLoc now filters by controller at base (cards.sfd.mind.js).
+- ogn-248 Icathian Rain: REAL (data), printed text lacked "Do this 6 times:"; fixed in cards.data.js.
+- unl-082 Lillia duplicate log: REAL, createToken logs the play and cards logged it again; ctx.log in engine.js now drops a "plays a ..." line right after the engine's own play line (also fixes ~25 other token/Gold cards); delayed playGold double log removed.
+- Class sweep "another/other": new test/rules.another.test.js (67 unit/gear cards, 8 event kinds, wraps cand/askCards): 0 self-hits. Static "other friendly units have +N" (Baron Nashor etc.) checked: self might unchanged.
+- German strings: " zu " in 'moves X zu Y' logs (~14 files), 'verteidige' trigger labels (6 cards), 'Karten/Runen' option labels (Party Favors), 'unter/auf the deck', 'Bomb-Token zu', 'Macht' (engine.expert.js), Divine Judgment prompt nouns, engine invariant messages: all English now.
+- Deep re-audit (40 ogn + 40 unl longest texts, probe + focused scenes for Facebreaker, Siphon Power, Guillotine, Peak Guardian, Tasty Faefolk, Blitzcrank, Volibear, Mosstomper, Blue Sentinel, Vex, Keeper of Masks): no further bugs. Not exercisable by probe (need special scene): Teemo defend, Twisted Fate (empty rune deck in scene), Kai'Sa conquer, Level N cards, Gutter Palace, Master Yi.

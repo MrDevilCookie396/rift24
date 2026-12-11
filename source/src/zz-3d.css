@@ -1,0 +1,152 @@
+/* =====================================================================
+   Riftbound Arena - pseudo-3D pass (loads last). Only "Voll" (.fx-voll); on Reduziert/Aus nothing here applies.
+   Table plane = .bd3d (perspective on .table, rotateX --tilt). Hand, chain, decisions, previews live outside .bd3d = flat screen space.
+   Hit-testing stays native: no preserve-3d chains through the board, lifts are 2D (translate/scale + local perspective flatten).
+   ===================================================================== */
+:root { --tilt: 22deg; --persp: 1300px; }
+.compact { --tilt: 10deg; }
+.tiny { --tilt: 6deg; }
+.is-mobile { --tilt: 0deg; }
+
+/* key light from above + vignette on the plane */
+.fx-voll .bd3d > .tboard > .bd-light { background:
+  radial-gradient(ellipse 55% 34% at 50% -2%, rgba(255, 244, 214, .20), transparent 72%),
+  radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .34) 100%),
+  linear-gradient(180deg, rgba(0, 0, 0, .22), transparent 20%, transparent 78%, rgba(0, 0, 0, .12)); }
+
+/* soft contact shadow on the table below every board card (first child, so it paints under the card) */
+.fx-voll .bf .units .cw:not(.back)::before, .fx-voll .brow .cw:not(.back):not(.rune)::before {
+  content: ""; position: absolute; left: 4%; right: 4%; bottom: -.35em; height: 1.5em; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, .62), rgba(0, 0, 0, .28) 55%, transparent 100%);
+  opacity: .8; transform-origin: 50% 40%; transition: transform .22s var(--rb-ease, ease), opacity .22s; }
+.fx-voll .cw.exh::before { display: none; }
+
+@media (hover: hover) {
+  /* hovering a board card lifts it toward the camera: flatten against the tilt (local perspective), scale, shadow grows and softens */
+  .fx-voll .units .cw:not(.back):not(.exh), .fx-voll .zones .cw:not(.back):not(.exh) { transition: transform .2s var(--rb-ease, ease); transform-origin: 50% 100%; }
+  .fx-voll .units .cw:not(.back):not(.exh):hover, .fx-voll .zones .cw:not(.back):not(.exh):hover {
+    transform: perspective(820px) rotateX(calc(var(--tilt) * -.85)) translateY(-.2em) scale(1.06); }
+  .fx-voll .units .cw:not(.back):hover::before, .fx-voll .zones .cw:not(.back):hover::before { transform: translateY(.9em) scale(1.25, 1.5); opacity: .5; }
+  .fx-voll .units .cw:not(.back):hover .card, .fx-voll .zones .cw:not(.back):hover .card {
+    translate: 0 -.3em; scale: 1.03; box-shadow: var(--edge), 0 0 0 .02em rgba(255, 255, 255, .22), 0 .5em .7em rgba(0, 0, 0, .35), .3em 1.3em 1.6em rgba(0, 0, 0, .3); }
+}
+
+/* card thickness: bright top edge, dark bottom edge (box-shadow only, no layout change) */
+.fx-voll .units .cw .card.has-img::after, .fx-voll .zones .cw .card.has-img::after {
+  box-shadow: inset 0 0 0 .1em rgba(0, 0, 0, .55), inset 0 .12em 0 .02em rgba(255, 255, 255, .34), inset 0 -.14em 0 .02em rgba(0, 0, 0, .55); }
+
+/* raised battlefield plates: thicker side wall + deeper drop on the table */
+.fx-voll .bf.ctl-me::before { box-shadow: 0 6px 0 #05080f, 0 14px 22px rgba(0, 0, 0, .65), 0 0 18px rgba(74, 168, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.fx-voll .bf.ctl-opp::before { box-shadow: 0 6px 0 #05080f, 0 14px 22px rgba(0, 0, 0, .65), 0 0 18px rgba(255, 107, 95, .26), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.fx-voll .bf:not(.ctl-me):not(.ctl-opp)::before { box-shadow: 0 6px 0 #05080f, 0 14px 22px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .25); }
+
+/* dust/glow ring when a card settles: drawn by slamFx on the effects canvas; units that just arrived get a short light pulse */
+.fx-voll .cw.glint .card { filter: brightness(1.12); }
+
+@media (prefers-reduced-motion: reduce) { .fx-voll .units .cw, .fx-voll .zones .cw, .fx-voll .cw::before { transition: none; } }
+
+/* old "Hidden" veil label is redundant: the new hidden-card design carries its own ribbon (and the veil was clipped by its container) */
+.hid-slot .veil { display: none !important; }
+
+/* =====================================================================
+   "Rendered" pass (Optik-Agent epic): far-edge atmosphere (DoF-like, gradient only - no blur on cards), rim lights, card sheen + foil.
+   Everything is .fx-voll only; foil can be switched off (html.rb-foil-off, Settings -> Card foil).
+   ===================================================================== */
+.srow-group { display: contents; }
+/* far edge: cool haze + slight desaturation feel, near edge: warm bounce */
+.fx-voll .bd3d > .tboard > .bd-light { background:
+  radial-gradient(ellipse 55% 34% at 50% -2%, rgba(255, 244, 214, .20), transparent 72%),
+  linear-gradient(180deg, rgba(18, 30, 56, .46) 0, rgba(18, 30, 56, .22) 9%, rgba(18, 30, 56, 0) 24%),
+  radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, .34) 100%),
+  linear-gradient(180deg, transparent 80%, rgba(255, 190, 120, .06) 96%, rgba(0, 0, 0, .14)); }
+/* battlefield rim lights: warm key from above, side-colour from the controller */
+.fx-voll .bf.has-scene .bf-scene::before { background:
+  linear-gradient(180deg, rgba(255, 236, 190, .22) 0, rgba(255, 236, 190, 0) 7%),
+  linear-gradient(168deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .02) 26%, transparent 42%); }
+.fx-voll .bf.ctl-me.has-scene .bf-scene { box-shadow: inset 0 0 24px -8px rgba(86, 170, 255, .55); }
+.fx-voll .bf.ctl-opp.has-scene .bf-scene { box-shadow: inset 0 0 24px -8px rgba(255, 110, 96, .5); }
+
+/* specular sheen: one light sweep when a board card is hovered */
+@keyframes rb-sheen { from { background-position: 135% 0; } to { background-position: -35% 0; } }
+@keyframes rb-foil { from { background-position: 140% 0; } to { background-position: -40% 0; } }
+@media (hover: hover) {
+  .fx-voll .units .cw:not(.back):not(.exh):hover .card.has-img::after, .fx-voll .zones .cw:not(.back):hover .card.has-img::after {
+    background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, .26) 46%, rgba(255, 244, 214, .12) 52%, transparent 64%) 0 0 / 260% 100%; animation: rb-sheen .8s ease-out 1 both; }
+}
+/* foil for legends, champions (zone cards) and mighty units: static prismatic gradient, slow drift only on the (<= 4) zone cards, sweep on hover */
+.fx-voll:not(.rb-foil-off) .card.t-legend.has-img::after, .fx-voll:not(.rb-foil-off) .zones .card.t-unit.has-img::after, .fx-voll:not(.rb-foil-off) .units .card.mighty-u.has-img::after {
+  background: linear-gradient(115deg, transparent 18%, rgba(110, 200, 255, .15) 34%, rgba(255, 170, 235, .17) 44%, rgba(255, 238, 150, .17) 54%, rgba(130, 255, 205, .13) 64%, transparent 80%) 30% 0 / 260% 100%; }
+.fx-voll:not(.rb-foil-off) .zones .card.t-legend.has-img::after, .fx-voll:not(.rb-foil-off) .zones .card.t-unit.has-img::after { animation: rb-foil 9s linear infinite; }
+.fx-voll:not(.rb-foil-off) .zones .cw:hover .card.t-legend.has-img::after, .fx-voll:not(.rb-foil-off) .zones .cw:hover .card.t-unit.has-img::after { animation: rb-foil 1.4s linear infinite; }
+/* art-less fallback cards (offline / no image): same foil on the card body */
+.fx-voll:not(.rb-foil-off) .card.t-legend:not(.has-img):not(.exh)::before, .fx-voll:not(.rb-foil-off) .zones .card.t-unit:not(.has-img):not(.exh)::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(115deg, transparent 20%, rgba(110, 200, 255, .14) 36%, rgba(255, 170, 235, .16) 46%, rgba(255, 238, 150, .16) 56%, transparent 74%) 30% 0 / 260% 100%; animation: rb-foil 9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .fx-voll .card::after, .fx-voll .card::before { animation: none !important; } }
+
+/* =====================================================================
+   View modes (tiltview.js): html.view-top (default, values above) / view-tilted / view-seated. Only the play field (.bd3d) tilts;
+   hand, header, prompts, chain and overlays stay flat. Full effects only (.fx-voll). World3D reads the computed perspective/tilt.
+   ===================================================================== */
+.fx-voll .table { --porg: 14%; perspective-origin: 50% var(--porg); }
+.fx-voll .bd3d { }
+/* transitions only while the view mode changes (tiltview adds html.view-anim): otherwise the parallax / shake offsets written to perspective-origin would lag behind the GL camera */
+html.view-anim .fx-voll .table { transition: perspective .9s cubic-bezier(.33, .1, .2, 1), perspective-origin .9s cubic-bezier(.33, .1, .2, 1); }
+html.view-anim .fx-voll .bd3d { transition: transform .9s cubic-bezier(.33, .1, .2, 1); }
+html.view-tilted .fx-voll { --tilt: 31deg; --persp: 1150px; }
+html.view-tilted .fx-voll.compact { --tilt: 22deg; --persp: 1200px; }
+html.view-tilted .fx-voll.tiny, html.view-tilted .fx-voll.is-mobile { --tilt: 12deg; --persp: 1200px; }
+/* seated: the eye sits low and close to the table edge (short perspective distance, steeper tilt, vanishing point lower on screen => far side recedes strongly, near rim looms large) */
+html.view-seated .fx-voll { --tilt: 46deg; --persp: 1900px; --porg: 22%; }   /* v22.1: laengere Brennweite statt Weitwinkel -> nichts wird mehr in die Laenge gezogen */
+html.view-seated .fx-voll.compact { --tilt: 40deg; --persp: 1700px; --porg: 20%; }
+html.view-seated .fx-voll.tiny, html.view-seated .fx-voll.is-mobile { --tilt: 22deg; --persp: 880px; --porg: 24%; }
+/* mobile boards are flat by default (transform:none !important in style.css): allow the capped tilt when a view is chosen */
+html.view-tilted .fx-voll.is-mobile .bd3d, html.view-seated .fx-voll.is-mobile .bd3d { transform: rotateX(var(--tilt)) !important; }
+
+/* ---- polish: smoother hover / settle, legend + champion idle presence (cheap: <= 4 zone cards, transform/opacity/box-shadow only) ---- */
+.fx-voll .units .cw:not(.back):not(.exh), .fx-voll .zones .cw:not(.back):not(.exh) { transition: transform .26s cubic-bezier(.2, .8, .25, 1); }
+.fx-voll .units .cw .card, .fx-voll .zones .cw .card { transition: translate .26s cubic-bezier(.2, .8, .25, 1), scale .26s cubic-bezier(.2, .8, .25, 1), box-shadow .26s ease-out; will-change: auto; }
+@keyframes rb-idle-glow { 0%, 100% { box-shadow: var(--edge), 0 0 .5em rgba(255, 214, 120, .18), 0 .25em .5em rgba(0, 0, 0, .35); translate: 0 0; } 50% { box-shadow: var(--edge), 0 0 1.1em rgba(255, 224, 150, .42), 0 .35em .7em rgba(0, 0, 0, .3); translate: 0 -.05em; } }
+@keyframes rb-idle-glow-ch { 0%, 100% { box-shadow: var(--edge), 0 0 .5em rgba(120, 190, 255, .16), 0 .25em .5em rgba(0, 0, 0, .35); translate: 0 0; } 50% { box-shadow: var(--edge), 0 0 1.05em rgba(150, 210, 255, .38), 0 .35em .7em rgba(0, 0, 0, .3); translate: 0 -.04em; } }
+.fx-voll .zones .cw:not(:hover):not(.exh) .card.t-legend { animation: rb-idle-glow 4.6s ease-in-out infinite; }
+.fx-voll .zones .cw:not(:hover):not(.exh) .card.t-unit { animation: rb-idle-glow-ch 5.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fx-voll .zones .cw .card { animation: none !important; } .fx-voll .table, .fx-voll .bd3d { transition: none; } }
+
+/* ---- Camera controls (tiltview.js): reset button + drag cursor (desktop only) */
+.cam-reset { position: fixed; right: 14px; top: 56px; z-index: 60; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(214, 186, 120, .55); background: rgba(8, 12, 24, .72); color: #f3dfa6; font-size: 19px; line-height: 1; cursor: pointer; opacity: 0; pointer-events: none; transform: scale(.85); transition: opacity .25s, transform .25s; backdrop-filter: blur(4px); }
+.cam-reset.on { opacity: .92; pointer-events: auto; transform: none; } .cam-reset:hover { background: rgba(30, 38, 66, .9); }
+html:not(.w3d) .cam-reset, html.is-mobile .cam-reset { display: none; }
+html.cam-drag, html.cam-drag * { cursor: grabbing !important; }
+
+/* ===== Point-symmetric table (desktop): the opponent's side is the 180-degree rotation of mine (his left = my right), cards stay upright ===== */
+html:not(.is-mobile) { --symH: calc(var(--hero-w) + 24px); }
+html:not(.is-mobile) .tboard { padding-left: 6px; padding-right: 6px; }
+html:not(.is-mobile) .lanes { margin-left: var(--symH); margin-right: var(--symH); }
+html:not(.is-mobile) .brow.me, html:not(.is-mobile) .rrow.me { margin-left: var(--symH); }
+html:not(.is-mobile) .brow.opp, html:not(.is-mobile) .rrow.opp { margin-right: var(--symH); flex-direction: row-reverse; }
+html:not(.is-mobile) .brow.opp .piles { flex-direction: row-reverse; }
+html:not(.is-mobile) .brow.opp .rlane { align-items: flex-end; }
+html:not(.is-mobile) .brow.opp .zones.hrz { right: auto; left: 100%; margin-right: 0; margin-left: 14px; }
+html:not(.is-mobile) .brow.opp .hrz .cw.hand { left: auto; right: 0; top: auto; bottom: 0; }
+html:not(.is-mobile) .brow.opp .hrz .cw.hand + .cw.hand { left: 0; right: auto; top: 0; bottom: auto; }
+html:not(.is-mobile) .rrow.active.opp { background: linear-gradient(270deg, rgba(255, 107, 95, .2), transparent 70%); box-shadow: inset -3px 0 0 var(--opp, #ff6b5f); }
+
+/* Mobile: same point symmetry, the opponent's rail (legend, champion, deck, trash) sits on the right, mine on the left */
+html.is-mobile { --symM: calc(var(--m-rail) + 8px); }
+html.is-mobile .tboard { padding-left: 4px; padding-right: 4px; }
+html.is-mobile .lanes { margin-left: var(--symM); margin-right: var(--symM); }
+html.is-mobile .brow.me { margin-left: var(--symM); }
+html.is-mobile .brow.opp { margin-right: var(--symM); flex-direction: row-reverse; }
+html.is-mobile .brow.opp .zones.hrz { right: auto; left: 100%; margin-right: 0; margin-left: 8px; }
+html.is-mobile .brow.opp .piles { right: auto; left: 100%; margin-right: 0; margin-left: 8px; flex-direction: row-reverse; }
+html.is-mobile .brow.opp .hrz .cw.hand { left: auto !important; right: 0 !important; top: 34px; z-index: 2; }
+html.is-mobile .brow.opp .hrz .cw.hand + .cw.hand { left: auto !important; right: calc(var(--m-tw) * .2) !important; top: 0; z-index: 1; }
+html.is-mobile .brow.opp .base { margin-right: 0 !important; }
+html.is-mobile .brow.opp .rlane { align-items: center; }
+html.is-mobile .table > .ohand { right: auto; left: calc(var(--sal, 0px) + 22px); }
+
+/* Stability: the rune lane (rune cards + ready count + floating pool) has a FIXED width on desktop. It used to be content-sized, so every channel / exhaust / pool change
+   re-flowed the flex row: the base plate (flex:1) shrank or grew by 15-55px and every unit inside slid sideways in one frame while the cards themselves were FLIP-animating. */
+html:not(.is-mobile) .rlane { box-sizing: border-box; width: calc(6 * (var(--rlw) + 3px) + 14px); min-width: calc(6 * (var(--rlw) + 3px) + 14px); max-width: calc(6 * (var(--rlw) + 3px) + 14px); }
+html:not(.is-mobile) .rlane .rl-info { max-width: 100%; }
+html:not(.is-mobile) .rlane .rcnt, html:not(.is-mobile) .rlane .pool { font-variant-numeric: tabular-nums; }
+html:not(.is-mobile) .piles { min-width: min-content; }

@@ -1,0 +1,154 @@
+/* mobile-fix.css - Handy/Tablet-Politur (gehoert dem Mobile-Agenten). Wird nach allen anderen CSS-Dateien angehängt; gilt nur mit html.is-mobile. */
+
+/* ---- Meldungen: Toasts, Phasen-Banner, Captions nutzen EINEN Platz in der Kopfzeile (Mitte), nie über Brett, Hand oder Knopf ---- */
+.is-mobile { --m-slot-t: calc(var(--sat, 0px) + 3px); }
+html.is-mobile:not([style*="--m-slot-l"]) { --m-slot-l: calc(var(--sal, 0px) + 176px); --m-slot-r: calc(var(--sar, 0px) + 176px); }
+.is-mobile .toasts { top: var(--m-slot-t); left: var(--m-slot-l); right: var(--m-slot-r); transform: none; gap: 0; z-index: 84; align-items: stretch; }
+.is-mobile .toast { max-width: none; height: 22px; line-height: 20px; padding: 0 12px; font-size: 12px; border-radius: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); animation: toastin .15s, m-toast-out .25s 1.9s forwards; }
+.is-mobile .toast:not(:last-child) { display: none; }
+@keyframes m-toast-out { to { opacity: 0; } }
+.is-mobile .phbanner { top: var(--m-slot-t) !important; left: var(--m-slot-l) !important; right: var(--m-slot-r); transform: none !important; height: 22px; box-sizing: border-box; padding: 0 12px; border-radius: 11px; justify-content: center; align-items: center; font: 600 12px Georgia, serif; letter-spacing: .03em; overflow: hidden; z-index: 88; background: #0c1a30; }
+.is-mobile .caption:not(.anch) { top: var(--m-slot-t) !important; left: var(--m-slot-l) !important; right: var(--m-slot-r); transform: none !important; height: 22px; box-sizing: border-box; padding: 0 12px; max-width: none; font-size: 12px; line-height: 20px; border-radius: 11px; z-index: 86; background: #0c1a30; }
+.is-mobile .caption.anch { font-size: 11px; padding: 2px 10px; max-width: 46vw; }
+html.is-mobile:has(.phbanner) .toast:not(.err), html.is-mobile:has(.caption:not(.anch)) .toast:not(.err) { visibility: hidden; transition: none; }
+html.is-mobile:has(.phbanner) .caption:not(.anch) { visibility: hidden; }
+.is-mobile .banner { font-size: 20px; padding: .2em 1.2em; }
+.is-mobile .sd-banner { max-width: 60vw; }
+
+/* ---- Dialoge: immer im Bildschirm, Inhalt scrollt, Knopfleiste klebt unten ---- */
+.is-mobile .modal-back { padding: calc(var(--sat, 0px) + 4px) calc(var(--sar, 0px) + 6px) calc(var(--sab, 0px) + 4px) calc(var(--sal, 0px) + 6px); box-sizing: border-box; }
+.is-mobile .modal { min-width: 0 !important; width: auto; max-width: 100%; max-height: calc(var(--m-vh, 100vh) - var(--sat, 0px) - var(--sab, 0px) - 8px); overflow: hidden; }
+.is-mobile .modal.wide { width: min(100%, 980px); }
+.is-mobile .modal.assign { width: min(100%, 560px); }
+.is-mobile .modal-head { flex: none; padding: 2px 6px 2px 12px; min-height: 34px; }
+.is-mobile .modal-head h3 { font-size: 14px; }
+.is-mobile .modal-head .x { min-width: 40px; min-height: 36px; font-size: 26px; }
+.is-mobile .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; padding: 8px 10px 0; }
+.is-mobile .modal-body > :last-child { margin-bottom: 8px; }
+.is-mobile .modal-body .btnrow { position: sticky; bottom: 0; z-index: 5; margin: 8px -10px 0; padding: 6px 10px calc(6px + 2px); background: linear-gradient(180deg, rgba(13, 27, 46, .92), #0d1b2e 40%); border-top: 1px solid var(--line); flex-wrap: wrap; }
+.is-mobile .modal-body > .btnrow:last-child { margin-bottom: 0; }
+.is-mobile .modal-body .btn { min-height: 40px; }
+.is-mobile .as-top { position: sticky; top: -8px; z-index: 4; background: #0d1b2e; padding: 4px 0; margin: -4px 0 4px; }
+.is-mobile .as-rem { font-size: 13px; } .is-mobile .as-rem b { font-size: 22px; }
+.is-mobile .as-hint { font-size: 11px; margin-bottom: 6px; line-height: 1.25; }
+.is-mobile .as-list { gap: 4px; }
+.is-mobile .as-row { padding: 3px 8px; gap: 10px; }
+.is-mobile .as-row .cw { --cw: 34px; flex: none; }
+.is-mobile .as-name { min-width: 0; } .is-mobile .as-name b { font-size: 13px; } .is-mobile .as-name small { font-size: 10.5px; }
+.is-mobile .stepper { gap: 6px; } .is-mobile .stepper .btn { min-width: 44px; min-height: 40px; font-size: 20px; }
+.is-mobile .optlist { max-height: none; }
+.is-mobile .optbtn { min-height: 44px; }
+.is-mobile .cardgrid { gap: 6px; }
+.is-mobile .imp-grid { max-height: none; }
+.is-mobile .modal textarea { max-height: 38vh; }
+/* Spielende / Verbindung: gleiche Regeln */
+.is-mobile .overlay { padding: calc(var(--sat, 0px) + 4px) calc(var(--sar, 0px) + 6px) calc(var(--sab, 0px) + 4px) calc(var(--sal, 0px) + 6px); box-sizing: border-box; overflow: auto; }
+.is-mobile .overlay:not(.min) .ov-card { max-height: calc(var(--m-vh, 100vh) - var(--sat, 0px) - var(--sab, 0px) - 8px); overflow-y: auto; padding: 10px 24px; gap: 6px; max-width: 100%; box-sizing: border-box; touch-action: pan-y; }
+.is-mobile .overlay:not(.min) .ov-card h2 { font-size: 26px; }
+.is-mobile .overlay:not(.min) .ov-card .btnrow { position: sticky; bottom: -10px; margin: 4px 0 0; padding: 6px 0; background: linear-gradient(180deg, transparent, #0d1a30 35%); flex-wrap: wrap; justify-content: center; }
+.is-mobile .overlay.min { padding-top: calc(var(--sat, 0px) + 32px); }
+.is-mobile .settings-pop, .is-mobile .sidebar.drawer { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+
+/* ---- Hochformat: bitte drehen ---- */
+@media (orientation: portrait) {
+  .is-mobile .rotate-hint { gap: 10px; background: radial-gradient(ellipse at 50% 32%, #1a3560 0%, #0a1830 45%, #050b14 80%); }
+  .is-mobile .rotate-hint .rot-ico { width: 96px; height: 96px; filter: drop-shadow(0 0 14px rgba(200, 170, 110, .45)); animation: m-rot 2.6s ease-in-out infinite; transform-origin: 50% 50%; }
+  .is-mobile .rotate-hint b { font-size: 22px; } .is-mobile .rotate-hint span { font-size: 13px; max-width: 28ch; }
+  .is-mobile .rotate-hint .rot-btn { margin-top: 10px; min-height: 44px; padding: 0 22px; border-radius: 22px; border: 1px solid var(--gold); background: rgba(200, 170, 110, .12); color: var(--gold); font: 600 14px inherit; }
+}
+@keyframes m-rot { 0%, 20% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: landscape) { .is-mobile .rotate-hint .rot-btn { display: none; } }
+
+/* ---- Touch: Spielfeld nie scrollen/zoomen lassen (Zieh-Gesten sonst als pointercancel) ---- */
+html.is-mobile .table, html.is-mobile .hand-me { touch-action: none; }
+/* Dialoge liegen über Bühne/Captions/Ketten */
+.is-mobile .modal-back { z-index: 130; }
+html.is-mobile:has(.modal-back) .stage-host, html.is-mobile:has(.modal-back) .caption { visibility: hidden; }
+
+/* ---- Spielzug-Blasen ("Turn ended", "Passed") ebenfalls in den Kopfzeilen-Platz ---- */
+.is-mobile .pbubble { top: var(--m-slot-t) !important; left: var(--m-slot-l) !important; right: var(--m-slot-r); transform: none !important; height: 22px; box-sizing: border-box; padding: 0 12px; border-radius: 11px; border-width: 1.5px; font-size: 12px; line-height: 19px; text-align: center; z-index: 87; background: #0c1a30; animation: none; }
+.is-mobile .pbubble::before { display: none; }
+html.is-mobile:has(.pbubble) .toast:not(.err), html.is-mobile:has(.pbubble) .caption:not(.anch) { visibility: hidden; transition: none; }
+html.is-mobile:has(.phbanner) .pbubble { visibility: hidden; }
+
+/* ---- Battlefield-Lanes: Namensschild im Lane statt auf den Basis-Einheiten; Kartentext der Battlefield-Karte entfällt (Langdruck zeigt ihn) ---- */
+.is-mobile .bf-name { top: 5px !important; transform: translateX(-50%) !important; max-width: none; font-size: 10px; }
+.is-mobile .bf .cw.bfc .card.t-battlefield .ctext, .is-mobile .bf .cw.bfc .card.t-battlefield .ctype { display: none !important; }
+.is-mobile .bf .cw.bfc .card.t-battlefield .cname { top: 50% !important; transform: translateY(-50%); left: 6% !important; right: 6% !important; max-height: none !important; text-align: center; font-size: calc(var(--u, 4px) * 1.5); line-height: 1.15; }
+.is-mobile .ch-result { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Hauptknopf (Zug beenden / Passen) bleibt auch bei offenem Karten-Karussell antippbar: die Ecke unten rechts ist aus dem Hintergrund ausgeschnitten */
+html.is-mobile .hcar { pointer-events: none; }
+html.is-mobile .hcar .hc-bg { pointer-events: auto; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 104px), calc(100% - 118px) calc(100% - 104px), calc(100% - 118px) 100%, 0 100%); }
+html.is-mobile .hcar .hc-track, html.is-mobile .hcar .hc-foot, html.is-mobile .hcar .hc-x, html.is-mobile .hcar .hc-title { pointer-events: auto; }
+html.is-mobile.m-car .hcar .hc-foot { margin-right: calc(var(--m-fab, 80px) + 24px); }
+
+/* ---- Stapel (Deck / Trash / Banished / Runen): klare Mini-Stapel-Kacheln mit Symbol + Beschriftung + Anzahl, antippbar -> Vollbild-Browser (mobile.js) ---- */
+.is-mobile .pile { position: relative; flex: none; box-sizing: border-box; width: 64px; min-width: 64px; height: 48px; margin: 0; padding: 3px 5px 3px 4px; display: grid; grid-template-columns: 24px 1fr; grid-template-rows: 11px 1fr; column-gap: 8px; align-items: center; border-radius: 8px; background: linear-gradient(180deg, #17305a, #0b1730); border: 1px solid rgba(200, 170, 110, .65); box-shadow: 0 2px 6px rgba(0, 0, 0, .55); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.is-mobile .pile .pstack { display: none; }
+.is-mobile .pile .pile-l { display: block; position: static; grid-column: 1 / 3; grid-row: 1; margin: 0; font: 700 9px/11px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #e2c98a; text-align: center; white-space: nowrap; overflow: hidden; }
+.is-mobile .pile .pile-n { position: static; grid-column: 2; grid-row: 2; justify-self: end; min-width: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; font: 800 17px/1 system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+.is-mobile .pile::before { content: ""; grid-column: 1; grid-row: 2; justify-self: start; width: 17px; height: 23px; border-radius: 3px; background: var(--m-ico) center / 11px no-repeat, linear-gradient(160deg, #2c5190, #14284a); border: 1px solid #d9bd7e; box-shadow: 3px -3px 0 0 #1b3560, 3px -3px 0 1px #9c8556, 6px -6px 0 0 #1b3560, 6px -6px 0 1px #7a6a47; margin-top: 4px; }
+.is-mobile .pile[data-pk="deck"] { --m-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8d49a' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 9-8 9-8-9z'/%3E%3C/svg%3E"); }
+.is-mobile .pile[data-pk="runeDeck"] { --m-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237ee8d0' stroke='%237ee8d0' stroke-width='1.5'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3C/svg%3E"); }
+.is-mobile .pile[data-pile="trash"] { --m-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8d49a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6'/%3E%3C/svg%3E"); }
+.is-mobile .pile[data-pile="trash"] .pile-l { color: #f0a0a0; }
+.is-mobile .pile[data-pk="runeDeck"] .pile-l { color: #8fe8d6; }
+.is-mobile .pile:has(.pstack .pk:first-child.empty), .is-mobile .pile:has(.pstack .pk.empty:only-child) { opacity: .6; }
+.is-mobile .pile.cand, .is-mobile .pile.playable-pile { border-color: #ffd35a; box-shadow: 0 0 10px 1px rgba(255, 211, 90, .7); }
+/* Verbannt: schmale Marke oben rechts am Stapelbereich (eigene Kachel hätte keinen Platz); Flow-Marke unten */
+.is-mobile .piles .pile[data-pile="banished"] { position: absolute; right: 0; top: -12px; z-index: 9; width: auto; min-width: 0; height: 20px; padding: 0 8px; display: flex; gap: 5px; align-items: center; border-radius: 10px; background: #261a3a; border-color: #b48cff; }
+.is-mobile .piles .pile[data-pile="banished"]::before { display: none; }
+.is-mobile .piles .pile[data-pile="banished"] .pile-l { font-size: 9px; color: #d8c4ff; }
+.is-mobile .piles .pile[data-pile="banished"] .pile-n { font-size: 13px; }
+.is-mobile .piles .pbadge.flow { position: absolute; right: 0; bottom: -10px; margin: 0; z-index: 9; }
+.is-mobile .rleft .pile { width: 60px; min-width: 60px; }
+/* Stapel-Browser (Deck/Runen verdeckt): Hinweis unter der Karte */
+.is-mobile .hcar .hc-fd { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font: 600 13px system-ui, sans-serif; color: #e2c98a; pointer-events: none; }
+
+/* ---- Hand-Geste: Spiellinie (gold = scharf), Abbruchzone unten, Knoepfe Play / Hide an der angehobenen Karte ---- */
+.m-fanline { border-top: 2px dashed rgba(255, 211, 90, .75); }
+.m-fanline.ready { border-top: 4px solid #ffd35a; box-shadow: 0 0 16px 3px rgba(255, 211, 90, .85), 0 -12px 26px rgba(255, 211, 90, .3); }
+.m-fanpill.ready { color: #2a1c05; background: #ffd35a; border-color: #fff0b8; box-shadow: 0 0 16px rgba(255, 211, 90, .8); }
+.m-fancancel { position: fixed; left: 0; right: 0; bottom: 0; z-index: 139; pointer-events: none; opacity: 0; transition: opacity .12s, background .12s; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(var(--sab, 0px) + 6px); box-sizing: border-box; background: linear-gradient(180deg, rgba(120, 20, 30, 0) 0%, rgba(120, 20, 30, .28) 100%); }
+.m-fancancel b { font: 700 12px system-ui, sans-serif; letter-spacing: .06em; color: #ffc6c6; text-shadow: 0 1px 3px #000; padding: 3px 14px; border-radius: 12px; background: rgba(40, 8, 12, .7); border: 1px solid rgba(255, 140, 140, .5); }
+.m-fancancel.show { opacity: 1; }
+.m-fancancel.hot { background: linear-gradient(180deg, rgba(160, 30, 40, .12) 0%, rgba(160, 30, 40, .55) 100%); }
+.m-fancancel.hot b { background: #a02530; color: #fff; border-color: #ffb0b0; }
+html:not(.is-mobile) .m-fancancel, html:not(.is-mobile) .m-fanact { display: none; }
+.m-fanact { position: fixed; z-index: 142; width: 108px; display: none; flex-direction: column; gap: 8px; align-items: stretch; touch-action: manipulation; }
+.m-fanact.show { display: flex; }
+.m-fanact button { min-height: 46px; border-radius: 12px; border: 2px solid; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 6px; font-family: system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0, 0, 0, .65); }
+.m-fanact button b { font-size: 15px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.1; } .m-fanact button small { font-size: 10.5px; opacity: .9; line-height: 1.1; }
+.m-fanact .fa-play { background: linear-gradient(#f3d98a, #c79c3f); border-color: #fff3c4; color: #2a1c05; }
+.m-fanact .fa-hide { background: linear-gradient(#6a34c0, #43207f); border-color: #cdb2ff; color: #f0e6ff; }
+.m-fanact .fa-hide svg { width: 20px; height: 20px; }
+.m-fanact .fa-x { align-self: flex-end; width: 36px; min-height: 36px; height: 36px; border-radius: 18px; border-color: #5a6a85; background: #14233a; color: #cfd8e8; font-size: 16px; padding: 0; }
+
+/* Play/Hide-Haelften: Beschriftung oben im Lane, damit der Zieh-Schatten sie nicht verdeckt */
+.is-mobile .hs-h { justify-content: flex-start; padding: 16px 4px 4px; gap: 2px; }
+.is-mobile .hs-h b { font-size: 13px; } .is-mobile .hs-h small { font-size: 10.5px; } .is-mobile .hs-h .eye-slash { width: 22px; height: 22px; }
+.is-mobile .reveal-plate { font-size: 14px; max-width: 80vw; }
+
+/* ---- Niedrige Bildschirme (<= 400 px Hoehe): Helden-Kacheln + Stapel schrumpfen, damit Gegner-Stapel nie unter meiner Legende liegen ---- */
+@media (max-height: 400px) {
+  .is-mobile { --m-hw: calc(var(--m-tw) * .72); --m-hh: calc(var(--m-tw) * .72 * 1.397 + 22px); --m-pl: 42px; }
+  .is-mobile .hrz .cw.hand + .cw.hand { top: 22px; }
+  .is-mobile .pile { height: 42px; grid-template-rows: 10px 1fr; }
+  .is-mobile .pile::before { width: 15px; height: 20px; margin-top: 2px; }
+  .is-mobile .pile .pile-n { font-size: 15px; }
+  .is-mobile .pile .pile-l { font-size: 8.5px; line-height: 10px; }
+}
+.m-fanact .fa-mvrow { display: flex; gap: 8px; } .m-fanact .fa-mv { flex: 1; min-height: 40px; background: #14233a; border-color: #8ea6c8; color: #e8f0ff; font-size: 16px; }
+.m-fanact .fa-mv[disabled] { opacity: .35; }
+
+/* v13: Ressourcenzaehler + Hidden kompakt auf dem Handy */
+html.is-mobile .rl-info { gap: 2px 4px; flex-wrap: nowrap; } html.is-mobile .rcnt { padding: 0 5px; font-size: 10.5px; border-radius: 8px; } html.is-mobile .rcnt small { display: none; } html.is-mobile .rcnt::after { content: "rdy"; color: #9fb0cc; font-size: 8px; margin-left: 2px; }
+html.is-mobile .bf-hid .cw.hid { --cw: 40px; } html.is-mobile .hid-slot .hid-ribbon { font-size: 7px; letter-spacing: .06em; } html.is-mobile .hid-slot .hid-play { font-size: 7px; bottom: -7px; } html.is-mobile .hid-slot .hid-peek { width: 46%; }
+
+/* "Chain resolved" result must never cover cards: one-line pill in the header slot (like toasts) */
+html.is-mobile .chainbox.res-only { top: var(--m-slot-t) !important; left: var(--m-slot-l); right: var(--m-slot-r); transform: none !important; bottom: auto; max-height: 24px; flex-direction: row; align-items: center; gap: 6px; padding: 0 10px; height: 24px; box-sizing: border-box; border-radius: 12px; background: rgba(12, 22, 38, .94); border: 1px solid rgba(214, 186, 120, .55); overflow: hidden; z-index: 85; width: auto; }
+html.is-mobile .chainbox.res-only > * { margin: 0; flex: 0 1 auto; min-width: 0; max-height: 22px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; line-height: 22px; }
+html.is-mobile .chainbox.res-only .ch-head { flex: none; }
+html.is-mobile .chainbox.res-only .ch-result, html.is-mobile .chainbox.res-only .ch-result * { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; display: inline !important; font-size: 11px; line-height: 22px; }
+html:has(.chainbox.res-only).is-mobile .toast:not(.err) { display: none; }

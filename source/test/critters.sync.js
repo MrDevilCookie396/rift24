@@ -1,0 +1,65 @@
+// Sync-API v2 (src/toys.js): ein HOST- und ein GAST-Browser, OHNE Netzwerk - der Test selbst transportiert snapshot()/applySnapshot() (~10 Hz virtuell) und
+// Intents (onIntent -> applyIntent). Geprueft: Snapshot <= 1.5 KB, Positionen konvergieren (< 2 % des Tisches), vom Gast abgelegter Snack und vom Gast
+// geschnippte Muenze erscheinen beim Host, Gast-Tap wirkt beim Host, Spiegelung (x -> 1-x, y -> 1-y), Gast-Wuerfel/Muenzwurf-Ergebnis stimmt ueberein.
+//   node test/critters.sync.js
+const lib = require('./shots-lib'); const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  let bad = 0; const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) bad++; };
+  const H = await lib.open({ w: 1100, h: 700 }), G = await lib.open({ w: 1100, h: 700 }); const hp = H.page, gp = G.page;
+  await lib.startAIGame(hp); await lib.startAIGame(gp); await sleep(2500);
+  const SEED = 7; await hp.evaluate(s => { RB.Critters.seed(s); RB.Critters.setRole('host'); }, SEED); await gp.evaluate(s => { RB.Critters.seed(s); RB.Critters.setRole('guest'); window.__vt = 0; window.__out = []; RB.Critters._clock = () => window.__vt; RB.Critters.onIntent(it => window.__out.push(it)); }, SEED); await sleep(2500);
+  for (const p of [hp, gp]) for (let i = 0; i < 60 && (await p.evaluate(() => RB.Critters._c3.cr.some(c => c.st === 'pop' && c.ps < .5))); i++) await sleep(500);
+  const info = await Promise.all([hp, gp].map(p => p.evaluate(() => ({ role: RB.Critters.getRole(), on: RB.Critters._c3.on, ids: RB.Critters._c3.cr.map(c => c.id), bnd: RB.Critters._c3.bnd, err: RB.Critters._c3.cr.map(c => c.err).filter(Boolean) }))));
+  ok(info[0].role === 'host' && info[1].role === 'guest', 'roles set'); ok(info[0].ids.join() === info[1].ids.join(), 'same roster (' + info[0].ids.join(',') + ')'); ok(Math.abs(info[0].bnd.x0 - info[1].bnd.x0) < .05, 'same table bounds');
+  let vt = 0, tt = 1000, lastSnap = null, maxBytes = 0; const log = { intents: [] };
+  // ein Schritt = n Snapshots a 100 ms (virtuell); Intents des Gasts gehen mit dem naechsten Host-Block hinein
+  const step = async (n, pend) => {
+    const snaps = await hp.evaluate(([n, t0, pend]) => { const C = RB.Critters, r = []; pend.forEach(it => C.applyIntent(it, true)); for (let s = 0; s < n; s++) { for (let k = 0; k < 3; k++) C._c3.drv.update(.0333, t0 + (s * 3 + k) * .0333); r.push(C.snapshot()); } return r; }, [n, tt, pend || []]);
+    snaps.forEach(s => { maxBytes = Math.max(maxBytes, JSON.stringify(s).length); }); lastSnap = snaps[snaps.length - 1];
+    const out = await gp.evaluate(([snaps, v0, t0]) => { const C = RB.Critters; snaps.forEach((s, i) => { window.__vt = v0 + i * 100; C.applySnapshot(s, window.__vt); for (let k = 0; k < 3; k++) C._c3.drv.update(.0333, t0 + (i * 3 + k) * .0333); }); return window.__out.splice(0); }, [snaps, vt, tt]);
+    vt += n * 100; tt += n * .1; log.intents.push(...out); return out;
+  };
+  const cmp = async () => { const [a, b] = await Promise.all([hp, gp].map(p => p.evaluate(() => RB.Critters.snapshot()))); let m = 0; a.c.forEach(e => { const f = b.c.find(z => z[0] === e[0]); if (f) m = Math.max(m, Math.abs(e[1] - f[1]) / 10, Math.abs(e[2] - f[2]) / 10); }); return { m, a, b }; };
+  let pend = []; const pump = async (k, n) => { for (let i = 0; i < k; i++) { const out = await step(n || 5, pend); pend = out; } }; // Intents des Gasts gehen mit dem naechsten Host-Block hinein (genau einmal)
+  await pump(20);                       // 10 s virtuell: Wesen laufen herum
+  const mv = await cmp(); console.log('  in motion: max creature deviation host vs guest render = ' + mv.m.toFixed(2) + ' % of the table'); ok(mv.m < 8, 'while moving the guest follows within 8 % (interpolation delay) (' + mv.m.toFixed(2) + ' %)');
+  // zur Ruhe bringen -> muss auf < 2 % konvergieren
+  await hp.evaluate(() => { RB.Critters._c3.cr.forEach(c => { c.st = 'sleep'; c.t = 999; c.partner = null; c.snack = null; }); }); await pump(6);
+  const rest = await cmp(); ok(rest.m < 2, 'at rest all creature positions agree within 2 % of the table (' + rest.m.toFixed(2) + ' %)');
+  // Spiegelung: Gast-Snapshot (kanonisch) == Host-Snapshot, aber lokale Weltposition ist gespiegelt
+  const mir = await Promise.all([hp, gp].map(p => p.evaluate(() => { const c = RB.Critters._c3.cr[0], B = RB.Critters._c3.bnd; return [(c.x - B.x0) / (B.x1 - B.x0), (c.z - B.z0) / (B.z1 - B.z0)]; })));
+  ok(Math.abs(mir[0][0] - (1 - mir[1][0])) < .02 && Math.abs(mir[0][1] - (1 - mir[1][1])) < .02, 'guest view is mirrored (x->1-x, y->1-y): host ' + mir[0].map(v => v.toFixed(2)) + ' guest ' + mir[1].map(v => v.toFixed(2)));
+  const tt1 = await gp.evaluate(() => { const t = RB.Critters.toTable(300, 300), f = RB.Critters.fromTable(t.x, t.y); return [t, f.x, f.y]; }); ok(Math.abs(tt1[1] - 300) < 3 && Math.abs(tt1[2] - 300) < 3, 'toTable/fromTable round trip on the guest (' + JSON.stringify(tt1[0]) + ')');
+  const th = await hp.evaluate(() => { const A = RB.Critters.toTable(300, 300), B = RB.Critters.toTable(800, 500); return [A, B]; }); const tg = await gp.evaluate(() => { const A = RB.Critters.toTable(300, 300); return A; }); ok(Math.abs(th[0].x - (1 - tg.x)) < .01 && Math.abs(th[0].y - (1 - tg.y)) < .01, 'the same screen point maps to mirrored table coordinates on host / guest');
+  // 1) Snack vom Gast
+  log.intents.length = 0; await gp.evaluate(() => { const C = RB.Critters; C._read(true); const p = C._spot(0); C._place(p[0], p[1], 'berry'); }); await pump(1); const had = log.intents.filter(i => i.t === 'snack'); ok(had.length === 1, 'guest drop emits one snack intent'); await pump(2);
+  const hs = await hp.evaluate(() => RB.Critters._c3.snacks.map(s => [s.k, s.bites])); ok(hs.length === 1 && hs[0][0] === 'berry', 'the snack the guest dropped appears on the host exactly once (' + JSON.stringify(hs) + ')');
+  await pump(3); const gs = await gp.evaluate(() => RB.Critters._c3.snacks.filter(s => s.bites > 0).map(s => [s.k, s.id, s.pred ? 1 : 0])); ok(gs.length === hs.length && gs[0][2] === 0, 'guest and host agree on the snack count after reconcile (guest ' + JSON.stringify(gs) + ', host ' + hs.length + ')');
+  // 2) Muenze: auf dem Gast ablegen und mit der Maus schnippen
+  log.intents.length = 0; await gp.evaluate(() => { const C = RB.Critters; C._read(true); const p = C._spot(0), n = C._nrm(p[0], p[1]); C.toys.spawn('coin', n[0], n[1]); }); await pump(1); ok(log.intents.filter(i => i.t === 'tspawn').length === 1, 'guest coin spawn emits tspawn'); await pump(4);
+  const hc = await hp.evaluate(() => RB.Critters.toys.list().filter(t => t.k === 'coin').map(t => [t.id, t.cid, +t.x.toFixed(3), +t.y.toFixed(3), t.h])); ok(hc.length === 1, 'the coin appears on the host exactly once (' + JSON.stringify(hc) + ')');
+  await pump(4); const gc = await gp.evaluate(() => RB.Critters.toys.list().filter(t => t.k === 'coin').map(t => [t.id, t.cid, +t.x.toFixed(3), +t.y.toFixed(3)])); ok(gc.length === 1 && gc[0][0] > 0, 'guest coin adopted the host id (' + JSON.stringify(gc) + ')');
+  // Schnipsen per Zeiger auf dem Gast
+  const cp = await gp.evaluate(() => { const t = RB.Critters.toys._T.list.find(z => z.k === 'coin'); const p = RB.World3D.project(t.x, t.d.th * .5, t.z, {}); return { x: p.x, y: p.y, id: t.id }; });
+  const before = await hp.evaluate(() => { const t = RB.Critters.toys.list().find(z => z.k === 'coin'); return [t.x, t.y]; });
+  const dbg = await gp.evaluate(([x,y]) => { const e = document.elementFromPoint(x,y); return { el: e && (e.tagName + '.' + e.className), vw: innerWidth, vh: innerHeight, x, y, n: RB.Critters.toys._T.list.length }; }, [cp.x, cp.y]); if (0) console.log('  dbg', JSON.stringify(dbg));
+  await gp.mouse.move(cp.x, cp.y); await gp.mouse.down(); if (0) console.log('  dbg2', JSON.stringify(await gp.evaluate(() => { const C = RB.Critters, H = C._hub; return { on: C._c3.on, drag: !!C.toys._T.drag, paused: H.paused && H.paused(), err: C._c3.err, ext: typeof C._c3.ext.down, fg: !!C._c3.fg, blk: H.blockedAt(622, 337, true), closest: (document.elementFromPoint(622,337).closest('.cw, .card, button, .btn, input, select, textarea, a, [role=button], .hand-me, .ohand, .settings-pop, .modal-back, .overlay, .chain, .popover') || {}).className, coarse: H.coarse && H.coarse(), toyAt: (function(){ const t = C.toys._T.list[0], w = RB.World3D, p = w.project(t.x + t.eo[0], t.y + t.d.th * .5, t.z + t.eo[1], {}); return [p.x, p.y, t.y, t.d.th, t.eo]; })() }; }))); for (let i = 1; i <= 6; i++) { await gp.mouse.move(cp.x + i * 22, cp.y + i * 5); } await gp.mouse.up(); await sleep(150);
+  const gi = await gp.evaluate(() => window.__out.splice(0)); log.intents.push(...gi); pend = pend.concat(gi); const drag = gi.filter(i => i.t === 'tdrag'); ok(drag.length >= 1 && drag.some(i => i.end), 'guest flick emits tdrag intents incl. release (' + drag.length + ')');
+  const endI = drag.find(i => i.end); ok(!!endI && Math.hypot(endI.vx, endI.vy) > .05, 'release carries a velocity (canonical ' + (endI ? endI.vx + ',' + endI.vy : '-') + ')'); ok(!endI || endI.vx < 0, 'flick to the right on the guest = velocity to the left in host/table space (mirrored)');
+  await pump(10, 3);
+  const after = await hp.evaluate(() => { const t = RB.Critters.toys.list().find(z => z.k === 'coin'); return t ? [t.x, t.y, t.mode] : null; }); const moved = after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0; ok(moved > .01, 'the guest-flicked coin moved on the host (moved ' + (moved * 100).toFixed(1) + ' % of the table, mode ' + (after && after[2]) + ')');
+  await pump(24); const cc = await Promise.all([hp, gp].map(p => p.evaluate(() => { const t = RB.Critters.snapshot().y.find(e => e.length >= 4 && (e[1] & 7) === 0); return t || null; }))); ok(cc[0] && cc[1] && Math.abs(cc[0][2] - cc[1][2]) < 20 && Math.abs(cc[0][3] - cc[1][3]) < 20, 'coin position converges (host ' + JSON.stringify(cc[0]) + ' guest ' + JSON.stringify(cc[1]) + ')');
+  // 3) Tap des Gasts auf ein Wesen -> Host reagiert
+  const ids = info[0].ids; const t0 = await hp.evaluate(id => { const c = RB.Critters._c3.cr.find(z => z.id === id); c.taps.length = 0; return c.taps.length; }, ids[0]); log.intents.length = 0; await gp.evaluate(id => { RB.Critters._hub.tap3(RB.Critters._c3.cr.find(z => z.id === id)); }, ids[0]); await pump(1, 2); ok(log.intents.filter(i => i.t === 'tap' && i.id === ids[0]).length === 1, 'guest tap emits a tap intent'); await pump(1, 2);
+  const t1 = await hp.evaluate(id => RB.Critters._c3.cr.find(z => z.id === id).taps.length, ids[0]); ok(t1 > t0, 'the guest tap reached the host creature (taps ' + t0 + ' -> ' + t1 + ')');
+  // 4) Wuerfel: Ergebnis wird vom Gast vorgegeben und vom Host uebernommen
+  await gp.evaluate(() => { const C = RB.Critters; C._read(true); const p = C._spot(0), n = C._nrm(p[0], p[1]); C.toys.spawn('die', n[0], n[1]); }); await pump(8);
+  await gp.evaluate(() => { const d = RB.Critters.toys._T.list.find(z => z.k === 'die'); RB.Critters.toys.act(d, 5); d.pred = RB.Critters._clock() + 2000; d.puppet = false; window.__out.push({ t: 'tact', id: d.id || d.cid, r: 5 }); window.__dbgid = [d.id, d.cid]; }); pend = pend.concat(await gp.evaluate(() => window.__out.splice(0))); await pump(1, 1); for (let i = 0; i < 6; i++) { const m = await hp.evaluate(() => RB.Critters.toys._T.list.find(z => z.k === 'die').mode); if (!m) break; await pump(1, 3); } await pump(3, 2);
+  const dv = await Promise.all([hp, gp].map(p => p.evaluate(() => { const d = RB.Critters.toys._T.list.find(z => z.k === 'die'); return d ? [d.val, d.mode] : null; }))); ok(dv[0] && dv[1] && dv[0][0] === 5 && dv[1][0] === 5 && dv[0][1] === '', 'die roll: host and guest show the same result 5 (' + JSON.stringify(dv) + ')');
+  // 5) Snapshot-Groesse im Extremfall (alle Spielzeuge, alle in Bewegung, 3 Wesen, 4 Snacks)
+  const big = await hp.evaluate(() => { const C = RB.Critters, T = C.toys; T.clear(); const caps = T.caps; Object.keys(caps).forEach(k => { for (let i = 0; i < caps[k]; i++) T.spawn(k, .2 + Math.random() * .6, .3 + Math.random() * .5); }); const o = C.toys._T.list.length; for (let i = 0; i < 4; i++) C._place(...C._dnrm(.3 + i * .1, .5), 'cookie'); C.toys._T.list.forEach(t => { t.vx = 1.3; t.vz = .7; t.vy = 2; t.y = .3; t.mode = t.k === 'coin' ? 'flip' : ''; t.fr = 20; t.cid = t.k === 'coin' ? -3 : 0; }); const s = C.snapshot(); return { n: o, len: JSON.stringify(s).length, toys: s.y.length }; });
+  ok(big.n >= 20 && big.len <= 1500, 'worst-case snapshot (' + big.toys + ' toys, all moving, creatures + 4 snacks) is ' + big.len + ' bytes (<= 1500); typical max seen ' + maxBytes);
+  const errs = (await Promise.all([hp, gp].map(p => p.evaluate(() => RB.Critters._c3.cr.map(c => c.err).filter(Boolean).concat(RB.Critters._c3.err || []))))).flat(); ok(!errs.length, 'no simulation errors ' + errs.join('|').slice(0, 300));
+  const pe = [...H.errors, ...G.errors].filter(e => !/NAVIGATION/.test(e)); ok(!pe.length, 'no page errors ' + pe.slice(0, 2).join(' | ').slice(0, 300));
+  await H.browser.close(); await G.browser.close(); console.log(bad ? 'FAILED (' + bad + ')' : 'ALL OK'); process.exit(bad ? 1 : 0);
+})();

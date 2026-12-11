@@ -1,0 +1,33 @@
+/* polish.css - Overlay-/Kopfzeilen-Politur (Endabnahme): ein Textplatz in der Kopfzeile, keine ueberlappenden Texte */
+/* Kopfzeile: Zug / Phasenleiste / Showdown-Tag teilen sich EINE Zeile; der Showdown-Text kuerzt mit Ellipse, nichts ueberlappt */
+.ghead .turn { overflow: hidden; min-width: 0; }
+.ghead .turn > * { flex: none; }
+.ghead .turn .phbar { flex: 0 0 auto; min-width: auto; }
+.ghead .turn .sdtag { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghead .turn .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ghead .turn.in-sd .phbar .phc:not(.cur) { display: none; }       /* im Showdown nur die aktuelle Phase: Platz fuer den Showdown-Text */
+.ghead .turn.in-sd .phbar .phc.cur { border-radius: 10px; }
+/* Letzte-Aktion-Streifen liegt exakt ueber der Zugzeile: die Zugzeile blendet davor aus (kein Durcheinander beim Ein-/Ausblenden) */
+.lastbar { transition: opacity .12s ease, transform .12s ease; }
+.lastbar.on { transition: opacity .2s ease .18s, transform .2s ease .18s; }
+.ghead .turn > * { transition: opacity .1s ease .14s; }
+*:has(> .lastbar.on) > .ghead .turn > * { opacity: 0; transition: opacity .08s ease; }
+/* Mobil: Kopfzeilen-Platz (Toast, Phasen-Banner, Caption, Letzte Aktion) - es ist immer nur EIN Text sichtbar, auch die Zugzeile darunter */
+html.is-mobile:has(.phbanner, .caption:not(.anch), .toast) .lastbar { visibility: hidden; }
+html.is-mobile:has(.phbanner, .caption:not(.anch), .toast) .ghead .turn > * { visibility: hidden; }
+html.is-mobile .lastbar, html.is-mobile .toast, html.is-mobile .caption:not(.anch), html.is-mobile .phbanner { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+/* Showdown-Pille ist nur Anzeige (die eine Hauptaktion ist der grosse Knopf unten rechts) */
+.sd-banner .sd-state { font-weight: 700; opacity: .9; padding-right: 8px; white-space: nowrap; }
+.is-mobile .sd-banner { padding: 1px 10px 1px 10px; }
+/* Mobil: Einheiten der oberen Reihe beruehren die Showdown-Pille / den Rahmen nicht */
+.is-mobile .bf.sd .bf-main { padding-top: 15px; box-sizing: border-box; }
+/* Mobil: Hinweisleiste darf den Runenpool (unten links) und die Hauptaktion (rechts) nicht ueberdecken */
+.is-mobile .hintbar { left: calc(var(--sal, 0px) + 38vw); right: calc(var(--sar, 0px) + 104px); }
+.is-mobile .hint-txt { max-width: 100%; }
+/* Mobil: laeuft die Kette, ersetzt das Ketten-Panel die Showdown-Pille (kein Ueberdecken) */
+html.is-mobile:has(.chainbox.has) .bf .sd-banner { visibility: hidden; }
+html:not(.is-mobile) .lastbar { background: #091424; }
+
+/* Effect canvases (particles/impacts) sit BELOW decision cards (70), modals/overlays (80+) and the action panel (140); never intercept input */
+.pcanvas { z-index: 66 !important; pointer-events: none !important; }
+.efxcanvas { z-index: 67 !important; pointer-events: none !important; }

@@ -1,0 +1,64 @@
+/* =====================================================================================
+   Riftbound Arena - 3D-Welt (world3d.js). Nur aktiv, wenn html.w3d gesetzt ist (WebGL laeuft und Effekte != "Aus").
+   Das Canvas liegt hinter dem gesamten DOM (pointer-events: none); DOM-Flaechen werden gelasst/gläsern, damit die Dioramen durchscheinen.
+   ===================================================================================== */
+.w3d-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; display: none; background: #05080f; touch-action: none; }
+html.w3d .w3d-canvas { display: block; }
+html.w3d, html.w3d body { background: #04060c; }
+html.w3d .rb-root, html.w3d #app, html.w3d .screen.game { background: transparent; }
+html.w3d .table { background: transparent !important; }
+html.w3d .table::before { background-image: none; }
+html.w3d .hall, html.w3d .bd-front, html.w3d .bd-ground, html.w3d .bd-orn { display: none !important; }
+/* the stone rim / gold frame / navy surface are drawn in 3D now: remove the flat DOM versions but keep a faint inner outline */
+html.w3d .bd3d > .tboard::before { background: none !important; box-shadow: none !important; border: 0 !important; }
+html.w3d .bd3d > .tboard::after { background: none !important; box-shadow: inset 0 0 0 1px rgba(255, 236, 190, .16) !important; }
+html.w3d .bd-light { background: radial-gradient(ellipse 120% 90% at 50% 50%, transparent 60%, rgba(0, 0, 0, .22) 100%) !important; box-shadow: none !important; }
+/* battlefield lanes: glass over the diorama */
+html.w3d .bf { background: linear-gradient(180deg, rgba(6, 10, 20, .30) 0%, rgba(6, 10, 20, .05) 22%, rgba(6, 10, 20, .02) 70%, rgba(6, 10, 20, .22) 100%) !important; }
+html.w3d .bf::before { background: none !important; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(214, 186, 120, .30), inset 0 10px 18px -8px rgba(0, 0, 0, .55) !important; }
+html.w3d .bf.ctl-me::before { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(86, 160, 255, .62), inset 0 0 18px rgba(74, 168, 255, .2) !important; }
+html.w3d .bf.ctl-opp::before { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(255, 110, 96, .6), inset 0 0 18px rgba(255, 107, 95, .2) !important; }
+html.w3d .bf .bf-name, html.w3d .bf .flag, html.w3d .bf .bf-r small { text-shadow: 0 1px 2px rgba(0, 0, 0, .9); }
+html.w3d .bf .bf-name { background: rgba(6, 10, 20, .62); padding: 1px 8px; border-radius: 6px; box-shadow: 0 0 0 1px rgba(214, 186, 120, .35); }
+html.w3d .bf .flag { background-color: rgba(6, 10, 20, .7); }
+/* base / rune rows: darker glass so labels and cards stay readable on the table */
+html.w3d .brow .base, html.w3d .brow > div:last-child { backdrop-filter: none; }
+/* transparent when 3D is not active (e.g. "Off"): nothing above applies */
+@media (prefers-reduced-motion: reduce) { .w3d-canvas { transition: none; } }
+
+/* compact battlefield plate: the 3D diorama must stay visible (full card on hover / tap preview) */
+html.w3d .bf .bfwrap { opacity: .8; transition: opacity .18s, scale .18s; scale: 1; transform-origin: 0 50%; }
+html.w3d .bf .bfwrap:hover { opacity: 1; scale: 1.7; z-index: 30; }
+/* battlefield card: follows the Card-size setting (--csz, uncapped; board.css reserves the same width via --bfw) */
+html.w3d { --bsz: var(--csz, 1); }
+html.w3d:not(.is-mobile) .bf .cw.bfc { --cw: min(calc(34cqh * var(--bsz)), calc(17cqw * var(--bsz))); }
+html.w3d .bf .bfc .card:not(.has-img) { background: linear-gradient(170deg, rgba(22, 36, 62, .6), rgba(9, 15, 28, .62)) !important; }
+html.w3d.is-mobile .bf .cw.bfc { --cw: min(calc(27cqh * var(--bsz)), calc(13.5cqw * var(--bsz))); }
+html.w3d.is-mobile .bf .bfwrap { opacity: .7; left: 4px; top: 38%; }
+html.w3d.is-mobile .bf .cw.bfc .card.t-battlefield .cname { font-size: calc(var(--u, 4px) * 1.15) !important; }
+html.w3d .bf .bf-name { background: rgba(6, 10, 20, .5); }
+html.w3d.is-mobile .bf .bf-name { font-size: 9px; padding: 0 6px; background: rgba(6, 10, 20, .48); }
+
+/* foreground layer: tall diorama structures + layer:'fg' actors, drawn by the same WebGL context as the background canvas, placed
+   inside .table between the play field (.bd3d) and the hands (.ohand z12 / .hand-me z30): above the cards, below hand, header, prompts, modals. */
+.table > .w3d-fg { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; display: none; touch-action: none; }
+html:not(.w3d) .table > .w3d-fg { display: none !important; }
+
+/* ======================================================================================
+   Table3D (table3d.js): Brettkarten werden als 3D-Koerper in der GL-Szene gezeichnet. Das DOM bleibt Layout + Hit-Test:
+   die Kartenflaeche wird unsichtbar, Abzeichen (Kosten, Might, Status, Schluesselwoerter), Glows und Klicks bleiben.
+   ====================================================================================== */
+html.t3d .bd3d .cw:not(.empty) > .card { background: none !important; background-color: transparent !important; border-color: transparent !important; filter: none !important; }
+html.t3d .bd3d .cw > .card::before { display: none !important; }
+html.t3d .bd3d .cw::before { display: none !important; }
+html.t3d .bd3d .cw > .card:not(.playable):not(.cand):not(.movable):not(.targeted):not(.picked):not(.selected):not(.react-now) { box-shadow: none !important; }
+html.t3d .bd3d .cw > .card > .face, html.t3d .bd3d .cw > .card > img.cimg, html.t3d .bd3d .cw > .card > .backmark { visibility: hidden !important; }
+html.t3d .bd3d .cw > .card > .face .cost, html.t3d .bd3d .cw > .card > .face .might, html.t3d .bd3d .cw > .card > .face .cstat, html.t3d .bd3d .cw > .card > .face .cstat .might { visibility: visible !important; }
+html.t3d .bd3d .cw > .card > .face .cstat > :not(.might) { visibility: hidden !important; }
+html.t3d .bd3d .cw:hover { transform: none !important; }
+html.t3d .bd3d .cw:hover > .card { translate: none !important; scale: none !important; }
+/* Echtbild nicht CORS-sicher in der Textur: das DOM-Bild bleibt sichtbar (Karte wie bisher, plus GL-Koerper/Schatten darunter) */
+html.t3d.t3d-dom .bd3d .cw > .card.has-img > img.cimg { visibility: visible !important; }
+html.t3d.t3d-dom .bd3d .cw > .card.has-img { background: #0b1226 !important; border-color: #3b4d6a !important; }
+html.t3d .brow > .base, html.t3d .rlane, html.t3d .brow.prio > .base { background: none !important; border-color: transparent !important; box-shadow: none !important; backdrop-filter: none !important; }
+html.t3d .bf .bfc .card:not(.has-img), html.t3d .bf .bfc .card { background: none !important; }

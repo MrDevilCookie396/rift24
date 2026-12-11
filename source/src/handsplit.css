@@ -1,0 +1,51 @@
+/* Hand: Typ-Reiter (immer) + Gruppenmodus (Units | Spells | Gear) */
+:root { --ty-unit: #22c3a6; --ty-spell: #9a82ff; --ty-gear: #f2a33a; --ty-other: #98a3b3; }
+.handrow .cw[data-ty="unit"] { --tyc: var(--ty-unit); } .handrow .cw[data-ty="spell"] { --tyc: var(--ty-spell); }
+.handrow .cw[data-ty="gear"] { --tyc: var(--ty-gear); } .handrow .cw[data-ty="other"] { --tyc: var(--ty-other); }
+.handrow .cw .tytab { position: absolute; left: 2px; top: -1px; z-index: 6; display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px 2px 3px; border-radius: 0 0 7px 0; background: var(--tyc, #98a3b3); color: #07131c; font: 800 9px/1.1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; box-shadow: 0 1px 3px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.35); pointer-events: none; white-space: nowrap; }
+.handrow .cw .tytab u { text-decoration: none; font-size: 11px; line-height: 1; }
+.handrow .cw .tytab span { font-size: 8px; }
+.is-mobile .handrow .cw .tytab { padding: 1px 3px 1px 2px; } .is-mobile .handrow .cw .tytab span { display: none; }
+.handrow .cw.hs-first { margin-left: calc(var(--ov, 6px) + 14px); }
+.hs-on .handrow .cw .card { box-shadow: 0 0 0 1px var(--tyc); }
+.hs-on .handrow .cw .card.playable { box-shadow: 0 0 0 .16em #6ff0a0, 0 0 1em .3em rgba(111, 240, 160, .6); }
+.hand-me .hand-groups { position: absolute; left: 0; right: 0; top: -22px; height: 20px; z-index: 39; pointer-events: none; }
+.hg { position: absolute; top: 0; height: 20px; display: flex; align-items: center; gap: 5px; padding: 0 8px; box-sizing: border-box; border-radius: 8px 8px 0 0; color: #f2f8ff; background: linear-gradient(180deg, color-mix(in srgb, var(--hc) 45%, #08121f), rgba(8, 18, 31, .82)); border: 1px solid color-mix(in srgb, var(--hc) 70%, transparent); border-bottom: 3px solid var(--hc); font: 700 11px/1 system-ui, sans-serif; white-space: nowrap; overflow: hidden; pointer-events: auto; cursor: help; }
+.hg-unit { --hc: var(--ty-unit); } .hg-spell { --hc: var(--ty-spell); } .hg-gear { --hc: var(--ty-gear); } .hg-other { --hc: var(--ty-other); }
+.hg .hg-i { font-style: normal; color: var(--hc); font-size: 13px; text-shadow: 0 0 6px color-mix(in srgb, var(--hc) 60%, transparent); }
+.hg em { font-style: normal; background: var(--hc); color: #07131c; border-radius: 9px; padding: 1px 6px; font-size: 10px; font-weight: 800; }
+.hg small { font-weight: 500; opacity: .75; font-size: 10px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hand-split { position: absolute; left: 84px; top: -30px; z-index: 40; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .05em; padding: 5px 9px; border-radius: 99px; border: 1px solid rgba(214, 226, 255, .45); background: rgba(15, 30, 60, .85); color: #eaf1ff; cursor: pointer; }
+.hand-split.on { background: #22c3a6; color: #04201a; border-color: #8ff3de; }
+.hand-split:hover { border-color: #ffe27a; }
+.hs-on .hand-sort, .hs-on .hand-split { top: -52px; }
+.is-mobile .hand-split { left: auto; right: 74px; top: -34px; }
+.is-mobile .hs-on .hand-sort, .is-mobile .hs-on .hand-split { top: -54px; }
+html.m-fan:not(.m-handup) .hand-me .hand-split { top: -38px; }
+html.m-fan:not(.m-handup) .hand-me.hs-on .hand-split, html.m-fan:not(.m-handup) .hand-me.hs-on .hand-sort { top: -58px; }
+.is-mobile .hand-me .hand-groups { top: -24px; }
+.is-mobile .hg { padding: 0 5px; gap: 3px; font-size: 10px; } .is-mobile .hg small { display: none; }
+@media (max-width: 1100px) { .hg small { display: none; } }
+
+/* v24.2: Typ-Reiter mittig UEBER der Karte (ragt nach oben heraus) + farbige Oberkante -> verdeckt weder Kosten (links) noch Might (rechts) */
+.handrow .cw .tytab { left: 50%; right: auto; top: 0; transform: translate(-50%, -78%); border-radius: 7px 7px 0 0; padding: 1px 6px 1px 5px; box-shadow: 0 -1px 4px rgba(0,0,0,.35); }
+.handrow .cw[data-ty]::before { content: ''; position: absolute; left: 6%; right: 6%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--tyc, #98a3b3); z-index: 6; pointer-events: none; }
+.is-mobile .handrow .cw .tytab { padding: 0 4px; transform: translate(-50%, -85%); }
+
+/* v24.4: aktuelle Kosten in der Hand (Rabatt gruen, Aufschlag rot) */
+.cost.cost-down { background: radial-gradient(circle at 35% 30%, #8dffb8, #149a52 70%) !important; border-color: #c9ffe0 !important; box-shadow: 0 0 8px #3dff9a; }
+.cost.cost-up { background: radial-gradient(circle at 35% 30%, #ffb0a0, #b0302a 70%) !important; border-color: #ffd5cc !important; }
+
+/* v25: Gruppenkoepfe haben ihren eigenen Streifen (--hgh) ueber der Hand; im Gruppenmodus sagt der Kopf den Typ -> keine Typ-Reiter */
+.hs-on .handrow .cw .tytab { display: none; }
+.hand-me .hand-groups { top: -23px; height: 21px; }
+.hg { height: 21px; }
+.hand-me .handrow .cw:hover { z-index: 400 !important; }
+
+/* v25: dichte Hand (--ov gesetzt): Nachbarn der Karte unter der Maus weichen etwas aus, damit sie lesbar bleibt */
+@media (hover: hover) {
+  .hand-me:not(.rd-on) .handrow[style*="--ov"] .cw:hover ~ .cw { translate: calc(var(--cw, 90px) * .32) 0; }
+  .hand-me:not(.rd-on) .handrow[style*="--ov"] .cw:has(~ .cw:hover) { translate: calc(var(--cw, 90px) * -.32) 0; }
+  .handrow[style*="--ov"] .cw { transition-property: transform, translate; }
+}
+.hs-on:not(.m-x) .handrow .cw { --rot: 0deg !important; }

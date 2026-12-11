@@ -1,0 +1,59 @@
+/* motion.css - ein Motion-/Design-System ("Apple-Feel"): Federkurven, Dauern, Radien, Abstaende, Typo-Skala als Custom Properties.
+   Spring-Kurven: linear() (Chrome 113+/Safari 17.2+/FF 112+) mit cubic-bezier-Fallback. Alles respektiert Effects-Einstellung (.fx-aus) und prefers-reduced-motion. */
+:root {
+  /* Kurven */
+  --m-ease: cubic-bezier(.2, .8, .3, 1);                 /* ease-out: Standard fuer Erscheinen */
+  --m-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --m-ease-io: cubic-bezier(.45, 0, .25, 1);
+  --m-spring: cubic-bezier(.34, 1.38, .5, 1);            /* leichter Overshoot (Fallback) */
+  --m-spring-soft: cubic-bezier(.3, 1.15, .5, 1);        /* sanft, kaum Overshoot (Fallback) */
+  /* Dauern */
+  --m-fast: 120ms; --m-base: 220ms; --m-slow: 380ms; --m-exit: 160ms;
+  /* Radien / Abstaende / Typo (HIG-artig) */
+  --r-xs: 6px; --r-sm: 9px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --fs-cap: 11px; --fs-body: 13px; --fs-title: 15px; --fs-head: 18px;
+  /* Material (Vibrancy) */
+  --mat-bg: rgba(10, 21, 38, .94); --mat-edge: rgba(255, 255, 255, .06); --mat-shadow: 0 10px 34px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .05) inset;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --m-spring: linear(0, .0089 .85%, .0318 1.8%, .1307 4.1%, .2832 6.7%, .5206 10.3%, .7364 13.7%, .8786 16.7%, .9762 19.6%, 1.0368 22.6%, 1.0703 26%, 1.0784 28.8%, 1.0702 31.6%, 1.0446 37.3%, 1.0188 43%, 1.0046 49.6%, .9991 57%, 1);
+    --m-spring-soft: linear(0, .0207 1.5%, .0791 3.4%, .2245 6.4%, .4196 9.6%, .6178 13.2%, .7762 16.8%, .8949 21%, .9686 25.6%, 1.0066 30.4%, 1.0207 36%, 1.0153 43%, 1.0049 52%, 1);
+  }
+}
+/* Materialien: Panels mit Unschaerfe nur wo unterstuetzt und nur im vollen Effekt-Modus (Backdrop-Filter ist teuer) */
+.fx-voll .modal, .fx-voll .popover, .fx-voll .toast, .fx-voll .statuspill { background-color: var(--mat-bg); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .fx-voll .modal-back { -webkit-backdrop-filter: blur(6px) saturate(1.1); backdrop-filter: blur(6px) saturate(1.1); background: rgba(3, 8, 16, .58); }
+}
+/* Einheitliche Eintritts-/Austritts-Bewegung: gleiche Kurve, gleiche Dauer */
+@keyframes m-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes m-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+.modal { animation: m-pop var(--m-base) var(--m-spring-soft) backwards; border-radius: var(--r-md); }
+.modal-back { animation: m-fade var(--m-base) var(--m-ease) backwards; }
+.popover { animation: m-pop var(--m-fast) var(--m-ease) backwards; transform-origin: 50% 0; border-radius: var(--r-sm); }
+.toast { animation: m-in var(--m-base) var(--m-spring-soft) backwards; transition: opacity var(--m-slow) var(--m-ease), transform var(--m-slow) var(--m-ease); border-radius: var(--r-sm); }
+.toast.out { opacity: 0; transform: translateY(-6px) scale(.98); }
+.phbanner { transition: opacity var(--m-slow) var(--m-ease); }
+/* Knoepfe: leises Druck-Feedback (Skalierung) + sichtbarer Tastaturfokus */
+.btn { transition: background var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), transform var(--m-fast) var(--m-spring-soft), box-shadow var(--m-base) var(--m-ease), opacity var(--m-base) var(--m-ease); will-change: auto; }
+.btn:active:not(:disabled) { transform: scale(.96); transition-duration: 60ms; }
+.btn.primary { box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 4px 14px rgba(185, 151, 79, .28); }
+.btn.primary:hover:not(:disabled) { box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 6px 20px rgba(185, 151, 79, .4); }
+.btn:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #8fd1ff; outline-offset: 2px; border-radius: var(--r-xs); }
+/* Ruhiger Leerlauf: Hand-Faecher animiert weich (Feder) beim Neuordnen, ohne will-change-Dauerlast */
+@media (hover: hover) { .handrow .cw { will-change: auto; transition: transform var(--m-slow) var(--m-spring-soft), translate var(--m-base) var(--m-ease), margin var(--m-base) var(--m-ease); } .handrow .cw:hover { transition-duration: var(--m-fast), var(--m-fast), var(--m-fast); transition-timing-function: var(--m-spring); } }
+/* Containment: grosse Panels beeinflussen das Layout des Tisches nicht (weniger Reflow-Kosten) */
+.log, .modal-body, .toasts { contain: layout style; }
+/* Leises Status-Pill fuer System-Hinweise (statt Toast mitten im Geschehen) */
+.statuspill { position: fixed; z-index: 49; left: calc(var(--sal, 0px) + 10px); top: calc(var(--hh, 36px) + 6px); max-width: min(46vw, 380px); padding: 3px 12px; border-radius: var(--r-pill); font-size: var(--fs-cap); line-height: 1.5; letter-spacing: .01em; color: #aab8cc; background: rgba(10, 21, 38, .82); border: 1px solid var(--mat-edge); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: m-in var(--m-base) var(--m-ease) backwards; transition: opacity var(--m-slow) var(--m-ease); }
+.statuspill.out { opacity: 0; }
+/* Zahlen-Ticker: gleich breite Ziffern, kein Springen der Breite */
+[data-tick], .pile-n, .pl-e b, .pl-p b, .scol .pts { font-variant-numeric: tabular-nums; }
+/* Effekte aus / reduzierte Bewegung: alles sofort, ohne Federn */
+.fx-aus .modal, .fx-aus .modal-back, .fx-aus .popover, .fx-aus .toast, .fx-aus .statuspill { animation: none; }
+.fx-aus .btn:active:not(:disabled) { transform: none; }
+@media (prefers-reduced-motion: reduce) { .modal, .modal-back, .popover, .toast, .statuspill { animation: none; } .btn:active:not(:disabled) { transform: none; } .handrow .cw { transition-duration: 1ms; } }
+/* Overlay-Orchestrierung: das ruhige Status-Pill liegt UNTER Modals/Banner/Entscheidungs-Karten (z-index) - nie zwei Elemente gleichzeitig in der Bildmitte. (Kein html:has(): zu teuer bei jeder DOM-Aenderung.) */

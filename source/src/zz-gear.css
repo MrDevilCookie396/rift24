@@ -1,0 +1,22 @@
+/* v22: gear on units + granted keywords + Might base->current (board units, all views) */
+.eqlink { position: absolute; left: 50%; bottom: -.15em; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 2px; padding: 0 5px; height: 15px; border-radius: 8px; background: rgba(12, 54, 74, .92); border: 1px solid #7fd6ff; color: #cdf1ff; font-size: 10px; font-weight: 800; line-height: 1; pointer-events: none; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.eqlink i { font-style: normal; font-size: 10px; } .eqlink b { font-size: 9px; color: #fff; }
+/* hover fan: the attached gear slides out from behind the unit and tilts, unit + gear light up together */
+.uw > .eqcard { transition: right .22s cubic-bezier(.2, .8, .25, 1), transform .22s cubic-bezier(.2, .8, .25, 1), filter .2s; }
+.uw:hover > .eqcard { right: calc((var(--n) - 1 - var(--k)) * var(--pk) - var(--pk) * .9 * (var(--k) + 1)); transform: translateY(-50%) rotate(calc((var(--k) + 1) * 5deg)); z-index: 14 !important; filter: drop-shadow(0 0 6px rgba(120, 214, 255, .85)); }
+.uw:hover > .eqcard .eqstrip { opacity: .0; }
+.uw:has(> .eqcard:hover) > .cw:first-child .card { box-shadow: 0 0 0 .14em #7fd6ff, 0 0 1.2em rgba(120, 214, 255, .7); }
+.eqcard .eqstrip b { background: #1b7fa8; }
+/* granted keyword chips: outlined, dashed, with a source glyph (gear = cog, other effect = star) */
+.grantrow { position: absolute; left: .2em; right: .2em; bottom: 23%; display: flex; flex-wrap: wrap; gap: .18em; z-index: 5; pointer-events: none; }
+.kwg { display: inline-flex; align-items: center; gap: .18em; padding: .05em .4em .05em .22em; border-radius: 1em; font-size: .95em; font-weight: 800; letter-spacing: .01em; color: #d9f6ff; background: rgba(8, 24, 40, .72); border: .09em dashed rgba(127, 214, 255, .95); text-shadow: 0 1px 1px #000; white-space: nowrap; line-height: 1.15; }
+.kwg.fromgear { border-color: #ffd76a; color: #fff3cf; } .kwg.more { padding: .05em .35em; }
+.kwg-ic { font-style: normal; font-size: .9em; opacity: .95; }
+.mbadge.bc { min-width: 3.6em; border-radius: 1.2em; gap: .1em; }
+.mbadge .mb-from { opacity: .7; font-size: .8em; text-decoration: line-through; } .mbadge .mb-arrow { font-style: normal; font-size: .8em; margin: 0 .05em; }
+.might.up, .mbadge.up { box-shadow: 0 0 0 .1em #5fe39a; }
+/* cost badges on play destinations (updateCostBadges) */
+.dest-cost { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 40; max-width: 94%; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; background: rgba(12, 22, 40, .92); border: 1px solid #8fa4c8; color: #e8f0ff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.dest-cost.good { border-color: #5fe39a; color: #c9ffe0; background: rgba(8, 48, 30, .94); }
+.dest-cost.bad { border-color: #e0654e; color: #ffd6cf; background: rgba(60, 14, 10, .94); }
+.dest-nopay { filter: saturate(.5) brightness(.8); }

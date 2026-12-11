@@ -1,0 +1,8 @@
+
+## Hidden-Scope (Regel 811.1.d / 355.6) - generische Zielbeschraenkung
+
+Bug: Aus Hidden gespielte Karten durften Ziele an anderen Battlefields waehlen (nur Edge of Night war per `c.ev.hiddenAt` beschraenkt).
+Fix (src/engine.js): `makeCtx` setzt `ctx.hiddenBf` (Play-Event `fromHidden`+`hiddenAt` der eigenen Karte; Zauber: Karte in Zone hidden bzw. auf der Kette mit `card.hiddenFrom`). `filterChoosable(state,p,ids,ctx,spec)` filtert ueber `hiddenScopeFilter` alle Zielkandidaten (Spielzeit, modeAvailable, Legalitaet in minExtraSpecs, Aufloesung per askCards): nur Einheiten/Gear/verdeckte Karten/Battlefield am Hidden-Battlefield; Karten ausserhalb des Bretts (Hand/Trash) bleiben. `H.pickBf` (option+indep+dest) und `ctx.askBf` ("choose a battlefield") werden auf das Hidden-Battlefield reduziert; Bewegungsziele (`pickDest`) bleiben frei. Ein Hidden-Zauber ohne legales Ziel dort ist nicht in legalActions.
+Ausnahme per `spec.anyLoc: true` (oder `def.hiddenAnyLoc`): explizite "another/different location"-Formulierung: Tideturner (ogn-199), Smoke and Mirrors Ziel b (unl-083), Resonating Strike Einheit (ven-034; Battlefield bleibt beschraenkt), Evelynn, Entrancing (unl). Zhonya's Hourglass, Sprite Call, Consult the Past, Bushwhack, Guards!, The Waters' Wage: keine Wahl, nicht betroffen. Stand United: Buff-Ziel beschraenkt, globaler Teil nicht.
+Betroffen (vorher Ziele ausserhalb): praktisch alle zielenden Hidden-Karten (26 Karten im Sweep, u.a. Block, Fight or Flight, Hidden Blade, Switcheroo, Back Off, Emperor's Divide, Bedeviling Stranger, Bone Skewer, Here to Help, Pakaa Cub ...).
+Test: test/rules.hidden.test.js (45 Hidden-Karten, beide Pick-Varianten, plus Normalspiel-Vergleich). Ohne Fix: 26 FAIL; mit Fix: 48/48.

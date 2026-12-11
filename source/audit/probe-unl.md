@@ -1,0 +1,4 @@
+- [dancing_grenade] SEVERITY(low): text says the repeat offer applies to the card's effect, but the timing relative to lethal damage is unclear / observed the repeat was offered and paid after lethal damage had already been dealt (probe step: repeat prompt after damage; timing needs confirmation against the rules)
+- [lillia_fae_fawn] SEVERITY(low): text says a Sprite [Temporary] token is played when Lillia moves from a location / observed the Sprite token play is logged twice for one move; the token count and board state are correct, so this looks log-only (probe step: move from location, Accelerate play)
+
+Cards checked: ~233 (playable unl cards, excluding PROBE_ERRORS.md unplayables). Flagged: 2 (1 low behavioural, 1 low log-only). Not exercised: remaining playable cards whose conditions were not met (Level gates, Shield-as-defender, Temporary triggers, some Hold cases, tokens); exact count not tallied.
