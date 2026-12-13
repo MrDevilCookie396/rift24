@@ -1059,7 +1059,7 @@ function cardEl(card, o) {
     o.noId ? { 'data-def-id': card.defId } : { 'data-card-id': card.id, 'data-zone': o.zone || '' }), face);
   attachImg(el, card.defId, land);
   // dynamische Overlays (liegen ueber dem Bild)
-  if (isUnit && (diff || eqB) && (size === 'board' || size === 'big' || size === 'hand' || size === 'modal')) el.appendChild(h('div', { class: 'mbadge' + mcls + (printed != null && printed !== might ? ' bc' : ''), title: mTip }, printed != null && printed !== might ? h('span', { class: 'mb-from' }, printed) : null, printed != null && printed !== might ? h('i', { class: 'mb-arrow' }, '\u2192') : null, might));   // v22: base -> current
+  if (isUnit && might != null && (diff || eqB || size === 'board') && (size === 'board' || size === 'big' || size === 'hand' || size === 'modal')) el.appendChild(h('div', { class: 'mbadge' + (!diff && !eqB ? ' plain' : '') + mcls + (printed != null && printed !== might ? ' bc' : ''), title: mTip }, printed != null && printed !== might ? h('span', { class: 'mb-from' }, printed) : null, printed != null && printed !== might ? h('i', { class: 'mb-arrow' }, '\u2192') : null, might));   // v22: base -> current
   const sts = [];   // Status-Zeile: jeder Status hat seinen eigenen Platz (kein Ueberlappen)
   const bigS = size === 'big' || size === 'modal';
 
@@ -2474,7 +2474,8 @@ function bfEl(bf) {
   const cardW = cardEl(bf.card, { size: 'bfc', zone: 'bfcard' });
   cardW.classList.add('bfc');
   const comb = sd && sd.combat;
-  return h('div', Object.assign({ class: 'bf ctl-' + ctl + (bf.card.token ? ' tokbf' : '') + (S.ambBf && S.ambBf.has(bf.id) ? ' amb-ok' : '') + (bf.replaced ? ' replaced' : '') + (bf.contested ? ' contested' : '') + (ok ? ' dest-ok' : '') + (cand ? ' cand' + (pks ? ' bfpick' : '') + (S.tsel.indexOf(bf.id) >= 0 ? ' picked' : '') : (pks ? ' bfnopick' : '')) + (sd ? ' sd' : '') + (comb ? ' combat' : ''), 'data-bf': bf.id, 'data-dest': bf.id, 'data-target-id': bf.id }, cand && pks ? { role: 'button', tabindex: '0', 'aria-label': 'Choose ' + inf.name, 'data-bfpick': bf.id } : {}),
+  const barts = imgOf(bf.card.defId);   // Arena 2: official battlefield art as the lane backdrop (CSS var, cover-cropped)
+  return h('div', Object.assign({ class: 'bf ctl-' + ctl + (bf.card.token ? ' tokbf' : '') + (S.ambBf && S.ambBf.has(bf.id) ? ' amb-ok' : '') + (bf.replaced ? ' replaced' : '') + (bf.contested ? ' contested' : '') + (ok ? ' dest-ok' : '') + (cand ? ' cand' + (pks ? ' bfpick' : '') + (S.tsel.indexOf(bf.id) >= 0 ? ' picked' : '') : (pks ? ' bfnopick' : '')) + (sd ? ' sd' : '') + (comb ? ' combat' : '') + (barts ? ' has-art' : ''), 'data-bf': bf.id, 'data-dest': bf.id, 'data-target-id': bf.id }, barts ? { style: { '--bfart': 'url("' + barts + '")' } } : {}, cand && pks ? { role: 'button', tabindex: '0', 'aria-label': 'Choose ' + inf.name, 'data-bfpick': bf.id } : {}),
     cand && pks ? h('div', { class: 'bf-choose', 'aria-hidden': 'true' }, S.tsel.indexOf(bf.id) >= 0 ? 'Chosen' : 'Choose') : null,
     h('div', { class: 'bf-card' },
       h('div', { class: 'bf-name', title: inf.name }, inf.name),
@@ -2822,7 +2823,8 @@ function syncScenes() {
   S.el.table.querySelectorAll('.bf').forEach(b => b.classList.toggle('has-scene', !!b.querySelector(':scope > .bf-scene')));
 }
 function scenePulse(id, kind, delay) {
-  const go = () => { if (root.RB && RB.World3D && RB.World3D.active()) { try { RB.World3D.pulse(id, kind); } catch (x) { /* ignore */ } } const e = S.scenes[id]; if (e && e.handle && e.handle.pulse) { try { e.handle.pulse(kind); } catch (x) { /* ignore */ } } };
+  const go = () => { if (kind === 'conquer' && S.el && S.el.table) { const bfe = S.el.table.querySelector('.bf[data-bf="' + id + '"]'); if (bfe) { bfe.classList.add('a2-sweep'); setTimeout(() => bfe.classList.remove('a2-sweep'), 1700); } }
+    if (root.RB && RB.World3D && RB.World3D.active()) { try { RB.World3D.pulse(id, kind); } catch (x) { /* ignore */ } } const e = S.scenes[id]; if (e && e.handle && e.handle.pulse) { try { e.handle.pulse(kind); } catch (x) { /* ignore */ } } };
   if (delay > 20) setTimeout(go, delay); else go();
 }
 S.sceneFx = (id, kind) => scenePulse(id, kind, 120);

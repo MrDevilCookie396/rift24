@@ -36,13 +36,13 @@ const lib = require('./shots-lib'); const sleep = ms => new Promise(r => setTime
     const pr = await page.evaluate(() => { const W = RB.World3D, P = W.props(), cards = [...document.querySelectorAll('.bf .cw, .brow .cw, .bf .bfwrap')].map(e => e.getBoundingClientRect()).filter(r => r.width > 8), tol = 4; let hit = 0, vis = 0, worst = '';
       P.forEach(p => { if (p.s < .08) return; vis++; const b = p.box; cards.forEach(r => { if (b[0] < r.right - tol && b[2] > r.left + tol && b[1] < r.bottom - tol && b[3] > r.top + tol) { hit++; worst = p.lane + ' s=' + p.s.toFixed(2) + ' box ' + b.map(Math.round) + ' card ' + [r.left, r.top, r.right, r.bottom].map(Math.round); } }); });
       return { n: P.length, vis, hit, worst, cards: cards.length, ko: W.keepout().length }; });
-    ok(pr.cards >= 6 && pr.ko > 6, v + ': ' + pr.cards + ' card rects, ' + pr.ko + ' keep-out rects'); ok(pr.n > 0, v + ': ' + pr.n + ' tall-prop groups (' + pr.vis + ' visible)'); ok(pr.hit === 0, v + ': no tall prop overlaps a card ' + pr.worst);
+    ok(pr.cards >= 6 && pr.ko > 6, v + ': ' + pr.cards + ' card rects, ' + pr.ko + ' keep-out rects'); ok(pr.n === 0, v + ': ' + pr.n + ' tall-prop groups (Arena 2: FG props are off by default, RB.World3D.fgProps=true restores them; keep-out checks below still run) (' + pr.vis + ' visible)'); ok(pr.hit === 0, v + ': no tall prop overlaps a card ' + pr.worst);
   }
   // Modi
   await page.evaluate(() => { document.querySelector('[data-act="settings"]').click(); }); await sleep(200);
   const sw = async m => { await page.evaluate(m => { const b = document.querySelector('[data-fxmode="' + m + '"]'); b && b.click(); }, m); await sleep(1800); return page.evaluate(() => ({ on: RB.World3D.active(), cls: document.documentElement.classList.contains('w3d'), q: RB.World3D.stats().quality, scenes: document.querySelectorAll('.bf-scene').length, disp: getComputedStyle(document.querySelector('.w3d-canvas')).display })); };
   const red = await sw('reduziert'); ok(red.on && red.q === 'low', 'Reduziert -> low quality (' + JSON.stringify(red) + ')');
-  const aus = await sw('aus'); ok(!aus.on && !aus.cls && aus.disp === 'none' && aus.scenes >= 1, 'Aus -> no WebGL canvas, 2D scenes back (' + JSON.stringify(aus) + ')');
+  const aus = await sw('aus'); ok(!aus.on && !aus.cls && aus.disp === 'none' && aus.scenes === 0, 'Aus -> no WebGL canvas, 2D scene layer off by design (Graphics Low = gfxSet -> scn aus; lanes show the battlefield art via CSS) (' + JSON.stringify(aus) + ')');
   const voll = await sw('voll'); console.log(JSON.stringify(voll)); ok(voll.on && voll.scenes === 0, 'Voll -> 3D again (' + voll.q + ': headless runs the lite profile)');
   ok(!errors.length, 'no page errors ' + errors.slice(0, 2).join(' | '));
   console.log(bad ? 'FAILED' : 'OK'); await browser.close(); process.exit(bad ? 1 : 0);

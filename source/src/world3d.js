@@ -38,6 +38,7 @@
   // Vordergrund-Schicht: alles, was fn() zeichnet (feste Flaechen), landet im FG-Mesh (oberhalb der DOM-Karten); on=false => normal (Hintergrund)
   // Jeder aeusserste fgRun(true) = eine "Prop-Gruppe": Vertexbereiche in fsol/ftra + lokale Bounding-Box. Zur Laufzeit (propsStep) wird die Gruppe je Layout skaliert/verschoben, damit sie keine Karten ueberdeckt.
   BP.fgRun = function (on, fn) { const c = this.cur;
+    if (on && !this._g && !(root.RB && RB.World3D && RB.World3D.fgProps)) return this;   // Arena 2: tall props / table posts off by default (RB.World3D.fgProps = true restores them)
     if (on && !this._g) { const g = { s0: this.fsol.length, t0: this.ftra.length, p0: this.pa.length, l0: this.lights.length }; this._g = g; this.cur = this.fsol; try { fn(); } finally { this.cur = c; this._g = null; }
       g.s1 = this.fsol.length; g.t1 = this.ftra.length; g.p1 = this.pa.length; g.l1 = this.lights.length; if (g.s1 > g.s0) { const a = this.fsol; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let i = g.s0; i < g.s1; i += 13) { const x = a[i], y = a[i + 1], z = a[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
         g.bb = [x0, y0, z0, x1, y1, z1]; g.bx = (x0 + x1) / 2; g.bz = (z0 + z1) / 2; g.by = y0; this.groups.push(g); } return this; }

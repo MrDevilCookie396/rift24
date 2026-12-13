@@ -73,6 +73,7 @@
   // Hohe Props: komplett im FG gebaut (ueber den Karten), um HK gestreckt (echte Hoehe), Mittelzone nach hinten (Rueckseite/Label-Streifen) geschoben, mit gerichtetem Schlagschatten (auch auf Karten).
   const fgw = (f, hf, ed) => function (b) { const a = arguments, h = hf.apply(null, a);
     if (h < FGH) { f.apply(null, a); return; }
+    if (!(RB.World3D && RB.World3D.fgProps)) return;   // Arena 2: lanes show the battlefield ART; tall 3D props would clash with it (RB.World3D.fgProps = true restores them)
     const args = Array.prototype.slice.call(a); if (!edge(a[1], a[3])) args[3] = -1 + (a[3] + 1) * .3 - .02;
     const x = args[1], z = args[3], HK = hkOf(h), rad = M.max(.05, M.min(.17, h * .17));
     b.fgRun(true, () => { b.push().translate(x, 0, z).scale(1, HK, 1).translate(-x, 0, -z); f.apply(null, args); b.pop(); b.cast(x, z, h * HK, rad, .5); }); };
