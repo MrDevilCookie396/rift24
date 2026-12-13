@@ -73,7 +73,6 @@
   // Hohe Props: komplett im FG gebaut (ueber den Karten), um HK gestreckt (echte Hoehe), Mittelzone nach hinten (Rueckseite/Label-Streifen) geschoben, mit gerichtetem Schlagschatten (auch auf Karten).
   const fgw = (f, hf, ed) => function (b) { const a = arguments, h = hf.apply(null, a);
     if (h < FGH) { f.apply(null, a); return; }
-    if (!(RB.World3D && RB.World3D.fgProps)) return;   // Arena 2: lanes show the battlefield ART; tall 3D props would clash with it (RB.World3D.fgProps = true restores them)
     const args = Array.prototype.slice.call(a); if (!edge(a[1], a[3])) args[3] = -1 + (a[3] + 1) * .3 - .02;
     const x = args[1], z = args[3], HK = hkOf(h), rad = M.max(.05, M.min(.17, h * .17));
     b.fgRun(true, () => { b.push().translate(x, 0, z).scale(1, HK, 1).translate(-x, 0, -z); f.apply(null, args); b.pop(); b.cast(x, z, h * HK, rad, .5); }); };
@@ -247,9 +246,9 @@
       b.glow(p.x, .05, p.z, p.d * 1.3, c, .12, false); });
     // Fackeln an den vier Ecken (Fernseite zuerst) + Saeulen/Banner an den Seiten
     const cs = [[X0 + .17, top - m + .17], [X1 - .17, top - m + .17], [X0 + .17, m - .17], [X1 - .17, m - .17]];
-    cs.forEach((p, i) => { b.fgRun(true, () => { b.push().translate(p[0], .2, p[1]); b.color(ST2); b.box(.3, .34, .3); b.color(.2, .21, .28); AT(b, 0, .34, 0, () => b.cyl(.15, .1, .1, 8)); b.color(.12, .1, .1); AT(b, 0, .44, 0, () => b.cyl(.13, .08, .06, 8)); b.glow(0, .56, 0, .62, [1, .62, .26], .8); b.glow(0, .52, 0, .3, [1, .85, .5], .9); b.emit(0, low ? 6 : 12, [-.05, .5, -.05, .05, .6, .05], [0, .5, 0], [1, 2.2], [.016, .03], [[1, .6, .2], [1, .8, .35]], .95);
+    if (W.tableProps) cs.forEach((p, i) => { b.fgRun(true, () => { b.push().translate(p[0], .2, p[1]); b.color(ST2); b.box(.3, .34, .3); b.color(.2, .21, .28); AT(b, 0, .34, 0, () => b.cyl(.15, .1, .1, 8)); b.color(.12, .1, .1); AT(b, 0, .44, 0, () => b.cyl(.13, .08, .06, 8)); b.glow(0, .56, 0, .62, [1, .62, .26], .8); b.glow(0, .52, 0, .3, [1, .85, .5], .9); b.emit(0, low ? 6 : 12, [-.05, .5, -.05, .05, .6, .05], [0, .5, 0], [1, 2.2], [.016, .03], [[1, .6, .2], [1, .8, .35]], .95);
       b.light(0, .75, 0, [1, .6, .28], i < 2 ? 1.15 : .9, 3.8, .45); b.pop(); }); });
-    [[-1, [.25, .5, 1]], [1, [1, .3, .25]]].forEach(s => { const x = s[0] * (hw + m + .12), z = top * .55; b.fgRun(true, () => { b.push().translate(x, -.05, z); b.color(ST2); b.cyl(.13, .12, 1.7, 8); b.color(.3, .31, .4); AT(b, 0, 1.7, 0, () => b.cyl(.17, .13, .08, 8)); b.glow(0, 1.86, 0, .5, s[1], .6);
+    if (W.tableProps) [[-1, [.25, .5, 1]], [1, [1, .3, .25]]].forEach(s => { const x = s[0] * (hw + m + .12), z = top * .55; b.fgRun(true, () => { b.push().translate(x, -.05, z); b.color(ST2); b.cyl(.13, .12, 1.7, 8); b.color(.3, .31, .4); AT(b, 0, 1.7, 0, () => b.cyl(.17, .13, .08, 8)); b.glow(0, 1.86, 0, .5, s[1], .6);
       b.color(s[1]); b.setSway(1.2, .6, 1.1); b.center(s[0] * 1, 1, 0); const w = .18; b.tri([-w, 1.58, .13], [w, 1.58, .13], [w, .8, .13]); b.tri([-w, 1.58, .13], [w, .8, .13], [0, .7, .13]); b.tri([-w, 1.58, .13], [0, .7, .13], [-w, .8, .13]); b.setSway(0); b.pop(); }); });
     // Staub / Funken ueber dem Tisch
     b.emit(2, low ? 22 : 50, [X0, .1, Z0, X1, 1.3, Z1], [.08, .04, .03], [6, 10], [.03, .06], [1, .9, .7], .3); b.emit(4, low ? 6 : 22, [X0, .15, Z0, X1, 1.1, Z1], [.03, .05, .02], [7, 12], [.012, .024], [[1, .92, .7], [.7, .85, 1]], .55); b.emit(1, low ? 6 : 14, [X0, .2, Z0, X1, .9, Z1], [.25, 1, 0], [3, 6], [.014, .022], [1, .9, .6], .7);

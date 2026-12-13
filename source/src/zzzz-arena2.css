@@ -13,13 +13,13 @@
   --a2-metal-cool: linear-gradient(150deg, #dfe8f7 0%, #8b9bb8 22%, #3a4660 50%, #707f9c 78%, #d6e0f2 100%);
   --a2-display: "Cinzel", "Trajan Pro", "Optima", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --a2-ui: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --a2-ease: cubic-bezier(.2, .8, .25, 1);
+  --a2-ease: cubic-bezier(.2, .8, .25, 1); --a2-spring: cubic-bezier(.3, 1.45, .5, 1);
   --a2-shadow: 0 .45em .9em rgba(0, 0, 0, .55), 0 .12em .25em rgba(0, 0, 0, .6);
   --a2-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='160' height='160' filter='url(%23n)' opacity='.5'/></svg>");
 }
 
 /* ================================================================ 2. BATTLEFIELD ARENAS ======================================= */
-html .bf, html.w3d .bf {
+html:not(.w3d) .bf {
   border-radius: 14px;
   background:
     linear-gradient(180deg, rgba(150, 34, 40, .30) 0%, rgba(150, 34, 40, 0) 30%, rgba(30, 100, 190, 0) 70%, rgba(30, 100, 190, .32) 100%),
@@ -29,6 +29,7 @@ html .bf, html.w3d .bf {
     #0a0f1e !important;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .85), inset 0 0 0 2px rgba(230, 196, 119, .22), inset 0 0 30px rgba(0, 0, 0, .55), 0 10px 24px rgba(0, 0, 0, .55) !important;
 }
+html.w3d .bf { border-radius: 14px; background: linear-gradient(180deg, rgba(5, 8, 18, .3) 0%, rgba(5, 8, 18, 0) 20%, rgba(5, 8, 18, 0) 78%, rgba(5, 8, 18, .34) 100%) !important; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .8), 0 10px 24px rgba(0, 0, 0, .5) !important; }
 html .bf::before, html.w3d .bf::before, html.w3d .bf.ctl-me::before, html.w3d .bf.ctl-opp::before, html .bf.ctl-me::before, html .bf.ctl-opp::before {
   content: ""; position: absolute; inset: -9px; border-radius: 22px; z-index: -1; pointer-events: none; padding: 7px;
   --stud: radial-gradient(circle, #1c1305 0 1.5px, #fff4cf 2.2px 4px, #8a6522 4.6px 5.6px, transparent 6px);
@@ -88,7 +89,7 @@ html .hid-lab { font-family: var(--a2-display); }
 /* ================================================================ 3. CARDS ==================================================== */
 /* metal rim + domain-coloured inner glow replace the old 2px border; drawn in ::after (inset overlay) */
 html .cw:is(.board, .hand, .zone, .eq, .gear, .rune, .pilec, .chain, .ch1, .mini, .thumb) .card { border-color: transparent; }
-html .cw:is(.board, .hand, .zone, .eq, .gear, .pilec) .card::after, html .card.has-img::after {
+html .cw:is(.board, .hand, .zone, .eq, .gear, .pilec, .rune) .card::after, html .card.has-img::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5; padding: .12em;
   background: var(--a2-metal); opacity: .95;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
@@ -106,7 +107,7 @@ html .cw.exh .card { transform: rotate(13deg); filter: saturate(.62) brightness(
 html .cw.exh .card::before { background: linear-gradient(165deg, rgba(10, 16, 36, .22), rgba(4, 8, 20, .38)); }
 /* hover: lift + subtle 3D tilt (Full graphics only, pointer devices) */
 @media (hover: hover) {
-  html.fx-voll .cw.board .card, html.fx-voll .cw.zone .card { transition: transform .28s var(--a2-ease), box-shadow .28s var(--a2-ease), filter .28s; }
+  html.fx-voll .cw.board .card, html.fx-voll .cw.zone .card { transition: transform .32s var(--a2-spring), box-shadow .28s var(--a2-ease), filter .28s; }
   html.fx-voll .cw.board:hover .card { transform: perspective(520px) translateY(-.35em) rotateX(7deg) rotateY(-7deg) scale(1.05); z-index: 20; box-shadow: 0 1em 1.6em rgba(0, 0, 0, .65), 0 0 1.4em color-mix(in srgb, var(--c1, #6b7486) 70%, transparent); }
   html.fx-voll .cw.board.exh:hover .card { transform: perspective(520px) translateY(-.3em) rotate(13deg) rotateX(7deg) rotateY(-7deg) scale(1.05); }
 }
@@ -151,12 +152,9 @@ html .ntag small { font-family: var(--a2-ui); opacity: .7; }
 /* rune lane: coins & gems */
 html .rlane { border-radius: 14px; border: 0; background: linear-gradient(180deg, rgba(14, 22, 44, .8), rgba(5, 9, 20, .86)); box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--a2-line-soft), inset 0 6px 14px rgba(0, 0, 0, .5); }
 html .rlane.active { box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--a2-line), inset 0 0 22px rgba(230, 196, 119, .12), inset 0 6px 14px rgba(0, 0, 0, .5); }
-html .cw.rune { height: 7.7em; }
-html .cw.rune .card { height: 7.7em; border-radius: 50%; box-shadow: 0 0 0 .1em #000, 0 0 0 .24em var(--c1, var(--a2-gold-mid)), 0 .25em .5em rgba(0, 0, 0, .7), 0 0 .9em color-mix(in srgb, var(--c1, #888) 60%, transparent); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c1) 70%, #fff), color-mix(in srgb, var(--c1) 50%, #05080f) 75%); }
-html .cw.rune .card.has-img .cimg { border-radius: 50%; object-fit: cover; transform: scale(1.7); }
-html .cw.rune .card::after { border-radius: 50%; padding: .14em; background: var(--a2-metal); }
-html .cw.rune.exh .card { transform: none; filter: saturate(.6) brightness(.72); box-shadow: 0 0 0 .1em #000, 0 0 0 .2em #5b6688; }
-html .cw.rune.exh .card::before { background: none; }
+html .cw.rune .card { box-shadow: 0 0 0 .08em #000, 0 .2em .45em rgba(0, 0, 0, .65), 0 0 .8em -.1em color-mix(in srgb, var(--c1, #888) 60%, transparent); border-radius: .4em; }
+html .cw.rune .card::after { padding: .12em; background: var(--a2-metal); }
+html .cw.rune.exh .card { filter: saturate(.55) brightness(.72); }
 html .rcnt { font-family: var(--a2-display); }
 html .pool > span { background: linear-gradient(180deg, rgba(20, 30, 56, .9), rgba(6, 10, 22, .94)); border: 1px solid rgba(230, 196, 119, .35); border-radius: 999px; box-shadow: 0 2px 6px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12); }
 /* deck / trash piles */
@@ -263,13 +261,10 @@ html.fx-voll .btn.primary:not(:disabled)::after { content: ""; position: absolut
 /* =====================================================================================================
    CINEMATIC LAYOUT (desktop): no table, flat camera, edge-to-edge battlefield art, slim HUD bars.
    ===================================================================================================== */
-html:not(.is-mobile):not(.view-tilted):not(.view-seated) { --tilt: 8.5deg !important; --persp: 4200px; }
-html:not(.is-mobile) .table, html.w3d:not(.is-mobile) .table {
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(60, 82, 150, .22), transparent 70%),
-    radial-gradient(ellipse 130% 100% at 50% 50%, transparent 50%, rgba(0, 0, 0, .65) 100%),
-    linear-gradient(180deg, #0d1326 0%, #070a15 45%, #060813 100%) !important;
-}
+html:not(.is-mobile):not(.view-tilted):not(.view-seated) { --tilt: 0deg !important; --persp: 3000px; }
+html:not(.is-mobile):not(.w3d) .table { background: radial-gradient(ellipse 70% 55% at 50% 42%, rgba(60, 82, 150, .22), transparent 70%), radial-gradient(ellipse 130% 100% at 50% 50%, transparent 50%, rgba(0, 0, 0, .65) 100%), linear-gradient(180deg, #0d1326 0%, #070a15 45%, #060813 100%) !important; }
+/* 3D mode: the World3D dioramas are the lane scenery; everything that is not a lane is opaque glass (bars) or a solid floor (hand area) */
+html.w3d:not(.is-mobile) .table::before { content: ""; position: absolute; inset: auto 0 0 0 !important; height: calc(var(--hb) + var(--hint) + var(--hgh, 0px) + 8px); z-index: 0; pointer-events: none; background: radial-gradient(ellipse 60% 100% at 50% 0%, rgba(50, 70, 130, .25), transparent 70%), linear-gradient(180deg, #0b1122, #05070f) !important; box-shadow: 0 -1px 0 rgba(230, 196, 119, .35), 0 -8px 30px rgba(0, 0, 0, .6); }
 html:not(.is-mobile) .hall, html:not(.is-mobile) .bd-front, html:not(.is-mobile) .bd-orn, html:not(.is-mobile) .bd-light,
 html:not(.is-mobile) .bd3d > .tboard::before, html:not(.is-mobile) .bd3d > .tboard::after { display: none !important; }
 html:not(.is-mobile) .bd3d { left: 0 !important; right: 0 !important; top: 0 !important; }
@@ -279,11 +274,9 @@ html:not(.is-mobile) .brow.me, html:not(.is-mobile) .rrow.me { margin-left: 0 !i
 html:not(.is-mobile) .brow.opp, html:not(.is-mobile) .rrow.opp { margin-right: 0 !important; }
 
 /* lanes: full-bleed art panels, slim gilded dividers */
-html:not(.is-mobile) .bf, html.w3d:not(.is-mobile) .bf { border-radius: 0; flex: 1 1 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .8), inset 0 0 90px rgba(0, 0, 0, .55) !important;
-  background:
-    linear-gradient(180deg, rgba(5, 8, 18, .72) 0%, rgba(5, 8, 18, 0) 26%, rgba(5, 8, 18, 0) 66%, rgba(5, 8, 18, .78) 100%),
-    radial-gradient(ellipse 90% 85% at 50% 50%, rgba(3, 6, 14, 0) 50%, rgba(2, 4, 10, .6) 100%),
-    var(--bfart, linear-gradient(155deg, #1c2c52, #0a1122 70%)) center 40% / cover no-repeat, #0a0f1e !important; }
+html:not(.is-mobile) .bf, html.w3d:not(.is-mobile) .bf { border-radius: 0; flex: 1 1 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .8) !important; }
+html.w3d:not(.is-mobile) .bf { background: linear-gradient(180deg, rgba(5, 8, 18, .28) 0%, rgba(5, 8, 18, 0) 16%, rgba(5, 8, 18, 0) 80%, rgba(5, 8, 18, .32) 100%) !important; }
+html:not(.w3d):not(.is-mobile) .bf { background: linear-gradient(180deg, rgba(5, 8, 18, .72) 0%, rgba(5, 8, 18, 0) 26%, rgba(5, 8, 18, 0) 66%, rgba(5, 8, 18, .78) 100%), radial-gradient(ellipse 90% 85% at 50% 50%, rgba(3, 6, 14, 0) 50%, rgba(2, 4, 10, .6) 100%), var(--bfart, linear-gradient(155deg, #1c2c52, #0a1122 70%)) center 40% / cover no-repeat, #0a0f1e !important; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .8), inset 0 0 90px rgba(0, 0, 0, .55) !important; }
 html:not(.is-mobile) .bf::before, html.w3d:not(.is-mobile) .bf::before, html.w3d:not(.is-mobile) .bf.ctl-me::before, html.w3d:not(.is-mobile) .bf.ctl-opp::before,
 html:not(.is-mobile) .bf.ctl-me::before, html:not(.is-mobile) .bf.ctl-opp::before {
   inset: 0 auto 0 -2px; width: 4px; padding: 0; border-radius: 0; filter: none; z-index: 6; -webkit-mask: none; mask: none;
@@ -297,12 +290,12 @@ html:not(.is-mobile) .bf.contested::after, html:not(.is-mobile) .bf.combat::afte
 html:not(.is-mobile) .bf.dest-ok::after { height: 100%; background: rgba(95, 227, 154, .08); box-shadow: inset 0 0 0 3px rgba(95, 227, 154, .85), inset 0 0 40px rgba(95, 227, 154, .35); }
 html:not(.is-mobile) .bf.ctl-me, html.w3d:not(.is-mobile) .bf.ctl-me, html:not(.is-mobile) .bf.ctl-opp, html.w3d:not(.is-mobile) .bf.ctl-opp, html:not(.is-mobile) .bf.contested, html:not(.is-mobile) .bf.combat { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .8), inset 0 0 90px rgba(0, 0, 0, .55) !important; }
 /* name plate top-centre of the panel */
-html:not(.is-mobile) .bf .bf-name { left: 12px; top: 12px; transform: none; max-width: calc(var(--bfw) * 1.42 + 6px); white-space: normal; line-height: 1.15; text-align: center; font-size: clamp(11px, calc(var(--cu) * .17), 14px); padding: .3em .9em .34em; letter-spacing: .08em; background: linear-gradient(180deg, rgba(14, 20, 40, .82), rgba(5, 8, 18, .86)) !important; backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(230, 196, 119, .6), 0 8px 18px rgba(0, 0, 0, .6) !important; border-radius: 14px; z-index: 9; }
+html:not(.is-mobile) .bf .bf-name { left: 12px; top: 12px; transform: none; max-width: calc(var(--bfw) * 1.42 + 6px); white-space: normal; line-height: 1.15; text-align: center; font-size: clamp(11px, calc(var(--cu) * .17), 14px); padding: .3em .9em .34em; letter-spacing: .08em; background: linear-gradient(180deg, rgba(10, 14, 30, .78), rgba(5, 8, 18, .86)), var(--bfart, none) center / cover !important; backdrop-filter: blur(6px); box-shadow: 0 0 0 1px rgba(0, 0, 0, .8), 0 0 0 2px rgba(230, 196, 119, .6), 0 8px 18px rgba(0, 0, 0, .6) !important; border-radius: 14px; z-index: 9; }
 html:not(.is-mobile) .bf .sd-banner { right: auto; left: 12px; top: 46px; transform: none; }
 /* frosted front rows: opponent strip on top, mine at the bottom, full width */
 html:not(.is-mobile) .bf-side { background: none; border-radius: 0; }
-html:not(.is-mobile) .bf-side.opp { background: linear-gradient(180deg, rgba(4, 7, 16, .55), rgba(4, 7, 16, .0)); }
-html:not(.is-mobile) .bf-side.me { background: linear-gradient(0deg, rgba(4, 7, 16, .6), rgba(4, 7, 16, 0)); }
+html:not(.is-mobile) .bf-side.opp { background: linear-gradient(180deg, rgba(4, 7, 16, .28), rgba(4, 7, 16, .0)); }
+html:not(.is-mobile) .bf-side.me { background: linear-gradient(0deg, rgba(4, 7, 16, .3), rgba(4, 7, 16, 0)); }
 html.fx-voll:not(.is-mobile) .bf-side { backdrop-filter: none; }
 /* hidden + gear chips: parked in the left column under / above the battlefield card (never over labels) */
 html:not(.is-mobile) .bf-hid { left: 12px; right: auto; top: calc(50% + var(--bfw) * .5 + 14px); transform: none; display: grid; grid-template-columns: auto auto; gap: 4px 5px; padding: 4px 6px 5px; }
@@ -311,11 +304,11 @@ html:not(.is-mobile) .bf-hid .cw.hid { --cw: calc(var(--bfw) * .34); }
 html:not(.is-mobile) .bf-gear { left: 12px; right: auto; top: auto; bottom: calc(50% + var(--bfw) * .5 + 14px); transform: none; }
 
 /* HUD bars: players' zones are low-profile strips, no big coloured boxes */
-html:not(.is-mobile) { --a2-bar: calc(var(--cu) * .64 * 1.4 + 16px); }
+html:not(.is-mobile) { --a2-bar: calc(var(--cu) * 1.396 + 12px); }
 html:not(.is-mobile) .brow { height: var(--a2-bar); padding: 0 14px; gap: 14px; align-items: center; background: linear-gradient(180deg, rgba(8, 12, 26, .0), rgba(8, 12, 26, .0)); position: relative; }
-html:not(.is-mobile) .brow.me { background: linear-gradient(0deg, rgba(10, 30, 66, .55), rgba(10, 30, 66, .0)); box-shadow: 0 -1px 0 rgba(92, 184, 255, .35); }
-html:not(.is-mobile) .brow.opp { background: linear-gradient(180deg, rgba(66, 14, 20, .55), rgba(66, 14, 20, 0)); box-shadow: 0 1px 0 rgba(255, 125, 102, .35); }
-html:not(.is-mobile) .rrow { height: 26px; padding: 0 14px; background: none !important; box-shadow: none !important; gap: 10px; }
+html:not(.is-mobile) .brow.me { background: linear-gradient(0deg, rgba(10, 30, 66, .96), rgba(8, 14, 30, .98)); box-shadow: 0 -1px 0 rgba(92, 184, 255, .35); }
+html:not(.is-mobile) .brow.opp { background: linear-gradient(180deg, rgba(8, 14, 30, .98), rgba(58, 14, 20, .96)); box-shadow: 0 1px 0 rgba(255, 125, 102, .35); }
+html:not(.is-mobile) .rrow { height: 26px; padding: 0 14px; background: #080d1c !important; box-shadow: none !important; gap: 10px; }
 html:not(.is-mobile) .rrow .pstack { display: none; }
 html:not(.is-mobile) .rrow .pile { display: flex; align-items: center; gap: 6px; min-width: 0; }
 html:not(.is-mobile) .rrow .pile-n { position: static; }
@@ -324,24 +317,18 @@ html:not(.is-mobile) .rrow .rleft { gap: 12px; }
 html:not(.is-mobile) .rrow .ntag { max-width: none; padding: 0 12px; line-height: 1.1; } html:not(.is-mobile) .rrow .ntag small { display: none; }
 /* legend + champion: round portrait medallions inside the bar */
 html:not(.is-mobile) .zones.hrz { position: static !important; transform: none !important; width: auto; height: auto; margin: 0 !important; display: flex; align-items: center; gap: 6px; flex: none; }
-html:not(.is-mobile) .hrz .cw.hand, html:not(.is-mobile) .hrz .cw.hand + .cw.hand { position: relative !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; --cw: calc(var(--cu) * .8); height: 7.7em; }
-html:not(.is-mobile) .hrz .cw.hand + .cw.hand { --cw: calc(var(--cu) * .62); }
-html:not(.is-mobile) .hrz .cw.hand .card { height: 7.7em; border-radius: 50% !important; }
-html:not(.is-mobile) .hrz .cw.hand .card::after { border-radius: 50%; padding: .2em; }
-html:not(.is-mobile) .hrz .cw.hand .card .cimg { border-radius: 50%; object-fit: cover; object-position: 50% 18%; transform: scale(1.5); transform-origin: 50% 24%; }
-html:not(.is-mobile) .hrz .cw.hand .card .face { display: none; }
+html:not(.is-mobile) .hrz .cw.hand, html:not(.is-mobile) .hrz .cw.hand + .cw.hand { position: relative !important; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; --cw: calc(var(--hero-w) * .52); }
+html:not(.is-mobile) .hrz .cw.hand + .cw.hand { --cw: calc(var(--hero-w) * .4); }
+html:not(.is-mobile) .zones.hrz { z-index: 7; }
+html:not(.is-mobile) .brow.opp .zones.hrz { flex-direction: row-reverse; }
 html:not(.is-mobile) .hero-cap { display: none; }
 html:not(.is-mobile) .piles { gap: 10px; }
 html:not(.is-mobile) .brow .pile { --pcw: calc(var(--cu) * .5); }
-html:not(.is-mobile) .rlane { background: none; box-shadow: none; border-radius: 999px; padding: 2px 10px; gap: 8px; flex-direction: row; align-items: center; background: linear-gradient(180deg, rgba(20, 30, 56, .5), rgba(6, 10, 22, .55)); box-shadow: inset 0 0 0 1px var(--a2-line-soft); }
-html:not(.is-mobile) .rlane .runes { flex-wrap: nowrap; }
-html:not(.is-mobile) .rlane .rl-info { display: flex; align-items: center; gap: 8px; }
 /* base: only a surface when it has cards or is a drop target; compact unit cards */
 html:not(.is-mobile) .base { background: none; border: 0; box-shadow: none; border-radius: 12px; min-height: 0; align-self: stretch; }
 html:not(.is-mobile) .base:has(.cw) { background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .0)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
 html:not(.is-mobile) .base.mine:has(.cw) { box-shadow: inset 0 0 0 1px rgba(92, 184, 255, .25); } html:not(.is-mobile) .base.opp:has(.cw) { box-shadow: inset 0 0 0 1px rgba(255, 125, 102, .25); }
 html:not(.is-mobile) .base.dest-ok { background: rgba(95, 227, 154, .10); box-shadow: inset 0 0 0 2px rgba(95, 227, 154, .8), 0 0 24px rgba(95, 227, 154, .35); }
-html:not(.is-mobile) .base .cw.board { --cw: calc(var(--cu) * .64); }
 html:not(.is-mobile) .base .zlabel { opacity: 0; transition: opacity .15s; }
 html:not(.is-mobile) .base.dest-ok .zlabel, html:not(.is-mobile) .base.dest-hover .zlabel { opacity: 1; }
 html:not(.is-mobile) .table.drop-any .base .zlabel { opacity: .8; }
@@ -360,3 +347,8 @@ html.is-mobile .hall, html.is-mobile .bd-front, html.is-mobile .bd-orn, html.is-
 html.is-mobile .bf-hid { left: 4px !important; right: auto !important; top: auto !important; bottom: 5px !important; transform: none !important; flex-direction: row; gap: 3px; padding: 2px 4px; }
 html.is-mobile .bf-hid .hid-lab { display: none; }
 html.is-mobile .bf-hid .cw.hid { --cw: 24px; }
+
+/* clear drop zones while dragging */
+html .bf.dest-ok .bf-main::before { content: "Drop here"; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 8; padding: .25em 1.2em; border-radius: 999px; font: 800 11px/1 var(--a2-ui); letter-spacing: .14em; text-transform: uppercase; color: #06210f; background: linear-gradient(180deg, #b9ffd6, #4fd68a); box-shadow: 0 0 0 1px #000, 0 0 18px rgba(95, 227, 154, .7); }
+html .base.dest-ok { transition: box-shadow .2s var(--a2-ease), background .2s; }
+html .table.drop-any .bf, html .bf.dest-ok { transition: box-shadow .2s var(--a2-ease); }
