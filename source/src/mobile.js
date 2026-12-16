@@ -233,7 +233,7 @@ function fanRender() {
     out.push(base + nth(k) + '){transform:translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) rotate(' + r.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ') !important;z-index:' + z + ' !important;transition:transform ' + tr + ' !important;' + extra + '}');
     if (k === lift) out.push(base + nth(k) + ') .card{box-shadow:0 0 0 2px #ffd35a,0 0 18px 3px rgba(255,211,90,.55) !important}');
   }
-  const txt = out.join('\n'); if (txt !== css.textContent) css.textContent = txt;
+  const txt = out.join('\n'); if (txt !== css.textContent) { css.textContent = txt; if (RB.UI && RB.UI.layoutHandGroups) requestAnimationFrame(() => RB.UI.layoutHandGroups()); }
   fanUi(); const cur = lift >= 0 ? ids[lift] : null; const can = cur ? fanPlayable(cur) : false;
   const armed = !!(g && g.mode === 'drag'), pulling = !!(up && up.can) || armed;
   F.line.style.top = G.thr.toFixed(0) + 'px'; F.line.classList.toggle('show', pulling); F.line.classList.toggle('ready', armed);

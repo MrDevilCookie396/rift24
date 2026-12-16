@@ -4,7 +4,7 @@ const lib = require('./shots-lib'); const sleep = ms => new Promise(r => setTime
 const inter = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1;
 (async () => {
   let fails = 0; const ok = (c, m, x) => { if (!c) fails++; console.log((c ? '  ok   ' : '  FAIL ') + m + (c ? '' : ' ' + JSON.stringify(x))); };
-  for (const cfg of [{ w: 1440, h: 900, m: false }, { w: 915, h: 412, m: true }]) {
+  for (const cfg of [{ w: 1440, h: 900, m: false }, { w: 1920, h: 1080, m: false }, { w: 915, h: 412, m: true }]) {
     const tag = cfg.w + 'x' + cfg.h;
     const { page, browser, errors } = await lib.open({ w: cfg.w, h: cfg.h, mobile: cfg.m });
     await lib.startAIGame(page);
@@ -33,6 +33,12 @@ const inter = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 
       const r = await run(n, split);
       const out = r.cards.filter(c => c.left < -(cfg.m ? 8 : 1) || c.right > r.W + (cfg.m ? 8 : 1));
       ok(r.cards.length >= n - 1 && out.length === 0, tag + ' split=' + split + ' n=' + n + ': all hand cards inside viewport', { n: r.cards.length, out: out.slice(0, 2), W: r.W });
+      if (n === 4 && split) {   // Arena-2: Gruppenkoepfe duerfen NIE Brett-Karten/Piles/Runen/Schlachtfelder ueberdecken (eigener Streifen)
+        const bo = await page.evaluate(() => { const I = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1;
+          const hg = [...document.querySelectorAll('.hg')].filter(e => e.offsetWidth > 0).map(e => e.getBoundingClientRect());
+          return { n: hg.length, hits: [...document.querySelectorAll('.card, .pile, .bf, .rune, .runes')].filter(e => !e.closest('.hand-me') && e.offsetWidth > 0 && hg.some(g => I(g, e.getBoundingClientRect()))).map(e => String(e.className).slice(0, 30)) }; });
+        ok(bo.n > 0 && bo.hits.length === 0, tag + ': group headers overlap no board card/pile/rune/battlefield', bo);
+      }
       if (n === 4) ok(r.hits.length === 0 && !r.hgHint, tag + ' split=' + split + ': no header/tab/hint over card top 22%', { hits: r.hits.slice(0, 3), hgHint: r.hgHint });
     }
     { const on = await page.evaluate(() => document.querySelector('.hand-me').classList.contains('hs-on')); if (on) await page.evaluate(() => document.querySelector('[data-act="hand-split"]').click()); }

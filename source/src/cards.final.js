@@ -75,3 +75,10 @@
       }
     }] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+// v28: alte Karten-IDs (gespeicherte Decks) weiter aufloesbar - nicht aufzaehlbar, damit Schleifen ueber defs keine Duplikate sehen
+(function (root) {
+  const C = root.RB && root.RB.Cards; if (!C || !C.defs) return;
+  const LEGACY = { yordle_heart_of_the_tempest: 'kennen_heart_of_the_tempest', yordle_hexplosives_expert: 'ziggs_hexplosives_expert' };
+  for (const k in LEGACY) if (!C.defs[k] && C.defs[LEGACY[k]]) Object.defineProperty(C.defs, k, { value: C.defs[LEGACY[k]], enumerable: false, configurable: true });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

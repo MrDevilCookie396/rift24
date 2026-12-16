@@ -43,6 +43,41 @@ const L = require('./shots-lib');
     if (c === 'trig' && !r.stage) bad.push('trig: no why line on stage');
     if (process.env.SHOT && ['opt', 'yn', 'trig'].includes(c)) await L.snap(page, 'clarity-' + tag + '-' + c);
   }
+  // v28: Auswahl-Abzeichen, EIN Might-Abzeichen (gruen/rot, oben rechts), gewaehrte Schluesselwoerter sichtbar
+  { const r = await page.evaluate(async () => {
+      const S = RB.UI._S, v = JSON.parse(JSON.stringify(window.__st)), sl = ms => new Promise(x => setTimeout(x, ms));
+      const b = Object.entries(S.loc).filter(([id, l]) => l.card && l.card.defId && (l.zone === 'base' || /^bf\d/.test(l.zone)) && RB.Cards.defs[l.card.defId].might != null).map(([id, l]) => ({ id, defId: l.card.defId }));
+      if (b.length < 1) return { skip: true };
+      v.chain = []; v.decision = { kind: 'targets', player: v.me, prompt: 'Choose a unit to stun.', candidates: b.slice(0, 2).map(x => x.id), min: 1, max: 1, forCard: b[0].id };
+      v.computed = v.computed || {}; b.forEach((x, i) => { const m = RB.Cards.defs[x.defId].might; const c = v.computed[x.id] = Object.assign({}, v.computed[x.id]); c.might = i % 2 ? m - 1 : m + 2;
+        c.explain = [{ kind: 'might', value: c.might - m, source: i % 2 ? 'Chilling Touch' : 'Boots of Swiftness' }].concat(i % 2 ? [] : [{ kind: 'keyword', text: 'Ganking (Equipment)', source: 'Boots of Swiftness', sourceId: null }]); c.keywords = (c.keywords || []).concat(i % 2 ? [] : ['Ganking']); });
+      RB.UI._applyView(v, false); await sl(900);
+      const cand = document.querySelector('.cand'); S.tsel = cand ? [cand.getAttribute('data-card-id')] : []; RB.UI._applyView(JSON.parse(JSON.stringify(v)), false); await sl(700);
+      const up = document.querySelector('.mbadge.up'), dn = document.querySelector('.mbadge.down'), pb = document.querySelector('.pickbadge');
+      const top = e => { if (!e) return null; const q = e.getBoundingClientRect(), c = e.closest('.card').getBoundingClientRect(); return q.top + q.height / 2 < c.top + c.height / 2 && q.left + q.width / 2 > c.left + c.width / 2; };
+      const corner = [...document.querySelectorAll('svg path')].some(p => { const m = /^M[\d.]+,[\d.]+ Q[\d.]+,[\d.]+ ([\d.]+),([\d.]+)/.exec(p.getAttribute('d') || ''); return m && +m[1] < 40 && +m[2] < 40; });
+      return { corner, up: !!up, down: b.length < 2 || !!dn, upTopRight: top(up), dnTopRight: b.length < 2 ? true : top(dn), dup: [...document.querySelectorAll('.card')].some(c => c.querySelectorAll('.mbadge').length > 1 || (c.querySelector('.mbadge') && c.querySelector('.might:not(.eqb)') && getComputedStyle(c.querySelector('.might:not(.eqb)')).display !== 'none')),
+        pick: !!pb, dim: !!document.querySelector('.tsel-on'), kw: !!document.querySelector('.kwg.fromgear'), tip: up ? up.title : null };
+    });
+    console.log('v28', JSON.stringify(r)); if (process.env.SHOT) await L.snap(page, 'clarity-' + tag + '-v28');
+    if (!r.skip) { if (r.corner) bad.push('aim arrow ends in the top-left corner'); if (!r.up || !r.down) bad.push('might badge colours ' + JSON.stringify(r)); if (!r.upTopRight || !r.dnTopRight) bad.push('might badge not top-right'); if (r.dup) bad.push('duplicate might display');
+      if (!r.pick) bad.push('no selection badge on picked card'); if (!r.dim) bad.push('no tsel-on'); if (!r.kw) bad.push('granted keyword chip (fromgear) missing'); if (!/→|→/.test(r.tip || '')) bad.push('might tooltip lacks base→current: ' + r.tip); } }
+  // v28b: Ausloeser-passender Satz (Deathknell != "When you play me") + kein Pfeil/Pille aus der Ecke (0,0)
+  { const r = await page.evaluate(async () => {
+      const S = RB.UI._S, v = JSON.parse(JSON.stringify(window.__st)), sl = ms => new Promise(x => setTimeout(x, ms));
+      const b = Object.entries(S.loc).filter(([id, l]) => l.card && (l.zone === 'base' || /^bf\d/.test(l.zone))).map(([id]) => id).slice(0, 2); if (!b.length) return { skip: true };
+      const out = {};
+      for (const [kind, rx] of [['deathknell', /Choose an opponent|Deathknell/], ['play', /draw 1/i]]) {
+        v.chain = [{ id: 'i9' + kind, defId: 'scuttle_crab', controller: v.me, kind: 'trigger', trigger: kind, cardId: 'cx9', sourceId: 'cx9', targets: [], why: 'Scuttle Crab ' + (kind === 'play' ? 'was played' : 'died') }];
+        v.decision = { kind: 'targets', player: v.me, prompt: 'Scuttle Crab: Choose a unit.', candidates: b, min: 1, max: 1, forCard: 'cx9', cards: [{ id: 'cx9', defId: 'scuttle_crab' }] };
+        RB.UI._applyView(JSON.parse(JSON.stringify(v)), false); await sl(800);
+        const eff = (document.querySelector('.dcard .dc-eff') || {}).textContent || ''; out[kind] = { eff: eff.slice(0, 120), ok: rx.test(eff) && (kind === 'play' ? !/Choose an opponent/.test(eff) : !/draw 1/i.test(eff)) };
+      }
+      v.chain = []; v.decision = { kind: 'main', player: v.me }; RB.UI._applyView(JSON.parse(JSON.stringify(v)), false); await sl(500);
+      out.corner = [...document.querySelectorAll('svg path')].some(p => { const q = p.getBoundingClientRect(); return q.width > 30 && q.left < 3 && q.top < 3; }) || [...document.querySelectorAll('.pbubble')].some(e => e.getBoundingClientRect().left < 3);
+      return out; });
+    console.log('v28b', JSON.stringify(r));
+    if (!r.skip) { if (!r.deathknell.ok) bad.push('deathknell sentence wrong: ' + r.deathknell.eff); if (!r.play.ok) bad.push('play sentence wrong: ' + r.play.eff); if (r.corner) bad.push('arrow/bubble from corner (0,0)'); } }
   // Glossar
   await page.evaluate(() => { const S = RB.UI._S, v = JSON.parse(JSON.stringify(window.__st)); const m = Object.entries(S.loc).find(([id, l]) => l.card && (l.zone === 'base')); v.chain = []; v.decision = { kind: 'option', player: v.me, prompt: 'Use Hidden now?', options: ['Yes', 'No'] }; RB.UI._applyView(v, false); });
   await L.sleep(400);

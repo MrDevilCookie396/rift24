@@ -47,7 +47,7 @@
       source: "Convergence V, 4th NBC Prohell", date: "2026-12-06",
       runes: {"Fury":7,"Mind":5}, battlefields: ["Frozen Fortress","The Candlelit Sanctum","Void Gate"],
       main: [[3, "Plundering Poro"], [3, "Bilgewater Tracker"], [2, "Lecturing Yordle"], [3, "Noxus Hopeful"], [2, "Ferrous Forerunner"], [3, "Thousand-Tailed Watcher"], [3, "The Empyrean"], [2, "Bellows Breath"], [3, "Hextech Ray"], [3, "Stupefy"], [1, "Brittle Steel"], [3, "Falling Star"], [2, "Smoke Screen"], [1, "Temporal Breach"], [1, "Perfect Execution"], [2, "Sky Splitter"], [2, "Time Warp"]] },
-    { key: "kennen", legend: "Yordle, Heart of the Tempest", champion: "Kennen, Storm of Shuriken", archetype: "Midrange (Chaos/Order) - S tier (57.8%), Qingdao Regional Open winner",
+    { key: "kennen", legend: "Kennen, Heart of the Tempest", champion: "Kennen, Storm of Shuriken", archetype: "Midrange (Chaos/Order) - S tier (57.8%), Qingdao Regional Open winner",
       source: "Qingdao Regional Open, 1st", date: "2026-12-05",
       runes: {"Chaos":9,"Order":3}, battlefields: ["Minefield","Trifarian War Camp","Zaun Warrens"],
       main: [[3, "Bedeviling Stranger"], [3, "Traveling Merchant"], [3, "Trifarian Captain"], [3, "Tornado Warrior"], [3, "Tail-Cloaked Matriarch"], [2, "Fizz, Trickster"], [2, "Vex, Apathetic"], [1, "Cemetery Attendant"], [3, "Lightning Rush"], [2, "Gust"], [2, "Ride the Wind"], [2, "Switcheroo"], [2, "Star-Crossed"], [1, "An Offer You Can't Refuse"], [3, "Seal of Discord"], [2, "Boots of Swiftness"], [2, "Edge of Night"]] },

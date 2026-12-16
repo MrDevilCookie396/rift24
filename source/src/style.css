@@ -274,8 +274,8 @@ textarea.code { width: 100%; background: #07111f; border: 1px solid #2d4262; bor
 .cw:not(.exh) .card.selected { transform: translateY(-.5em); }
 .card.cand { box-shadow: 0 0 0 .18em #ffd35a, 0 0 1em .3em rgba(255, 211, 90, .7); cursor: pointer; animation: glowy 1s ease-in-out infinite alternate; }
 .card.picked { box-shadow: 0 0 0 .3em #fff, 0 0 1.2em .4em rgba(111, 240, 160, .9); }
-.card.picked::after { content: "\2713"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 2.2em; height: 2.2em; border-radius: 50%; background: #1d7d46; border: .12em solid #fff; display: grid; place-items: center; font-size: 1.4em; z-index: 5; }
-.cw.exh .card.picked::after { transform: translate(-50%, -50%) rotate(-90deg); }
+/* v28: Haken-Pseudo-Element entfernt (kollidierte mit dem Arena-2-Rahmen ::after) - Auswahl-Abzeichen ist jetzt ein echtes Element (.pickbadge, zzzz-clarity.css) */
+
 .card.targeted { box-shadow: 0 0 0 .18em #ff6b5f, 0 0 1em .3em rgba(255, 107, 95, .7); }
 .cw.dragging { opacity: .2; filter: grayscale(.6); }
 .cw.flying { z-index: 90 !important; }
@@ -1862,7 +1862,7 @@ html.is-mobile .game, html.is-mobile .table { padding-left: var(--sal); padding-
 
 /* ---------- Tisch: linke Leiste (Legende, Champion, Stapel), Arena rechts; kein Kippen/3D (Platz + Tempo) ---------- */
 .is-mobile { --tilt: 0deg; --bd-t: 0px; --ofan-h: 0px; --m-pl: 50px; }
-.is-mobile .bd3d { left: calc(6px + var(--sal)); right: calc(6px + var(--sar)); top: 4px; bottom: calc(var(--m-hs) + var(--sab) + 3px); transform: none !important; }
+.is-mobile .bd3d { left: calc(6px + var(--sal)); right: calc(6px + var(--sar)); top: 4px; bottom: calc(var(--m-hs) + var(--sab) + 3px + var(--hgh, 0px)); transform: none !important; }
 .is-mobile .bd-front, .is-mobile .bd-orn, .is-mobile .bd-light, .is-mobile .bd-ground { display: none !important; }
 .is-mobile .bd3d > .tboard::before { inset: -4px -5px; border-radius: 12px; } .is-mobile .bd3d > .tboard::after { inset: -1px; }
 .is-mobile .tboard { padding: 2px 4px 2px calc(var(--m-rail) + 8px); gap: 2px; }

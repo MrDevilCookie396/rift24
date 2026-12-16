@@ -405,7 +405,11 @@
     const sl = slug(s.replace(/\s*\([^)]*\)\s*$/, ''));
     if (bySlug[sl]) return bySlug[sl];
     if (!theless) { theless = {}; for (const k in bySlug) if (/^the_/.test(k) && !bySlug[k.slice(4)]) theless[k.slice(4)] = bySlug[k]; }
-    return theless[sl] || theless[sl.replace(/^the_/, '')] || null;
+    if (theless[sl] || theless[sl.replace(/^the_/, '')]) return theless[sl] || theless[sl.replace(/^the_/, '')];
+    // Legenden auch ueber ihren Titel allein ("Heart of the Tempest") oder alte Namen ("Yordle, Heart of the Tempest") finden
+    const title = slug(s.replace(/^[^,]*,\s*/, '').replace(/\s*\([^)]*\)\s*$/, ''));
+    const hits = []; for (const k in defs) { const d = defs[k]; if (d.type === 'legend' && d.name && slug(d.name.replace(/^[^,]*,\s*/, '')) === title) hits.push(d); }
+    return hits.length === 1 ? hits[0] : null;
   }
   let theless = null;
   // Text-Deck (z.B. aus Piltover Archive / Riftbound-Decklisten):

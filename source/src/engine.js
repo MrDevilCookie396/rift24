@@ -3020,7 +3020,10 @@
     const item = state.chain.pop(); state.passes = 0;
     if (item.grp) for (const o of state.chain) if (o.grp === item.grp) o.grpLocked = true;   // die Gruppe wird abgearbeitet: keine Umsortierung mehr
     if (state.chain.length) state.priority = state.chain[state.chain.length - 1].controller;
-    else if (state.showdown) { state.showdown.focus = other(item.controller); state.showdown.passes = 0; state.priority = state.showdown.focus; }
+    else if (state.showdown) {   // Regeln 346/347: ist die Kette leer, geht der Fokus an den naechsten Spieler - ausser die Kette wurde von einem Trigger eroeffnet (346.1): dann bleibt Fokus (und Passzaehler) unveraendert
+      const sd = state.showdown;
+      if (item.kind === 'trigger') { sd.passes = sd.passes || 0; state.priority = sd.focus; } else { sd.focus = other(sd.focus); sd.passes = 0; state.priority = sd.focus; }
+    }
     else state.priority = state.active;
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
     EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
@@ -3482,7 +3485,7 @@
     createGame, applyAction, canUndo, legalActions, viewFor, clone, setConfirmAlways: setConfirm, setManualPay, setGoldPay, explainCard, getMight: (s, c) => getMight(s, c), hasKeyword: (s, c, k) => kwValue(s, c, k), cardInfo,
     canAfford: (s, p, cost) => canAffordPublic(s, p, cost), checkInvariants, WIN, winScore,
     // Interna fuer Tests/Werkzeuge
-    _: { run, cleanup, newCard, getCard, unitsOnBoard, draw, fire, L, costOf, canPay, planPay, pay, playOptions, validAssign, hasAssignChoice, suggestAssign, E, rand, shuffle, kwList, getBf, conquer, startShowdown, killUnit, abilityTimingOk, spellDiscount,
+    _: { run, resolveTop, cleanup, newCard, getCard, unitsOnBoard, draw, fire, L, costOf, canPay, planPay, pay, playOptions, validAssign, hasAssignChoice, suggestAssign, E, rand, shuffle, kwList, getBf, conquer, startShowdown, killUnit, abilityTimingOk, spellDiscount,
       kwValue, abilitiesOf, buildZoneMapForTests: buildZoneMap, grantsAccelerate, altCostOf, activateActions, hideActions, playCardEffect, winScore, grantedKws, tierOf, sideInfo, resetPool }
   };
   RB.Engine = Engine;

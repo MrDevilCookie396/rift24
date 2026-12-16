@@ -632,10 +632,23 @@
     if (d.type === 'gear') return 3 + 0.4 * (d.energy || 0);
     return 2;
   }
+  // Zeitweilige Might-Boni (Mods mit 'until') zaehlen nicht als Brettwert.
+  function tempMight(c) { let t = 0; for (const m of (c.mods || [])) if (m.might > 0 && m.until) t += m.might; return t; }
+  // Klassifikation nach Kartentext: reiner zeitweiliger Kampf-Buff (+N Might / Assault / Shield / Tank / Ganking 'this turn') ohne Schaden/Entfernung/Bewegung.
+  const BUFF_RE = /(\+\d+\s*\[S\]|\[(Assault|Shield|Tank|Ganking|Deflect)[^\]]*\]|Double [^.]*Might)[^.]*this turn/i;
+  const NOT_PURE_RE = /deal |damage|kill|stun|-\d+\s*\[S\]|move |banish|ready |recycle|counter|channel|play (two|a |an )/i;
+  const tempBuffCache = {};
+  function isTempBuff(defId) {
+    if (defId in tempBuffCache) return tempBuffCache[defId];
+    const d = D()[defId]; let r = false;
+    if (d && d.type === 'spell') { const t = (d.text || '').replace(/\([^)]*\)/g, ''); r = BUFF_RE.test(t) && !NOT_PURE_RE.test(t); }
+    return (tempBuffCache[defId] = r);
+  }
+  AI.isTempBuff = isTempBuff;
   function unitVal(s, c) {
     const E_ = E(), t = typeOf(c.defId);
     if (t === 'gear') return 3.5 + 0.5 * (D()[c.defId].energy || 0);        // Ausruestung: Wert ~ Kosten (+Faehigkeit)
-    let m = Math.max(0, E_.getMight(s, c));
+    let m = Math.max(0, E_.getMight(s, c) - tempMight(c));      // zeitweilige Boni zaehlen nicht als Brettwert
     if (c.stunned) m *= 0.6;
     let v = m * W.might + W.unit;
     if (E_.hasKeyword(s, c, 'Tank')) v += 2;
@@ -813,11 +826,12 @@
   function isMana(s, a) {
     try { const c = findCard(s, a.cardId); if (!c) return false; const x = E()._.abilitiesOf(s, c)[a.ability]; return !!(x && x.ab && x.ab.mana); } catch (e) { return false; }
   }
-  function playCandidates(s, p, legal, cancelled) {
+  function playCandidates(s, p, legal, cancelled, noBuffs) {
     const seen = {}, out = [];
     for (const a of legal) {
       if (a.type !== 'play') continue;
       if (cancelled && cancelled.has(a.cardId)) continue;
+      if (noBuffs) { const bc = findCard(s, a.cardId); if (bc && bc.zone !== 'hidden' && isTempBuff(bc.defId)) continue; }
       const c = findCard(s, a.cardId);
       const k = (c ? c.defId : a.cardId) + '|' + (a.to || '') + '|' + (a.accelerate ? 1 : 0) + '|' + (a.extra ? 1 : 0) + '|' + (c && c.zone === 'hidden' ? 'h' + c.id : '');
       if (seen[k]) continue; seen[k] = 1; out.push(a);
@@ -885,7 +899,7 @@
     const acts = used ? { has: k => m.acts.has(k) || used.has(k) } : m.acts;
     const mm = { acts, cancelled: m.cancelled };
     // Abwechselnd aus den Kategorien (Zuege, Spielen, Faehigkeiten, Hide) - bei knappem Zeit-/Knotenbudget (langsame Geraete) werden so alle Arten probiert, nicht nur die ersten Zuege
-    const lists = [moveCandidates(s, p, legal), playCandidates(s, p, legal, mm.cancelled), activateCandidates(s, p, legal, mm), hideCandidates(legal)], out = [];
+    const lists = [moveCandidates(s, p, legal), playCandidates(s, p, legal, mm.cancelled, true), activateCandidates(s, p, legal, mm), hideCandidates(legal)], out = [];
     for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i]);
     return out;
   }
@@ -954,7 +968,7 @@
   AI.tactical = tactical; AI.boardIds = boardIds;
   function reactionChoice(s, p, d, legal, minNet) {
     const m = mem(p, memKey(s, p));
-    const plays = playCandidates(s, p, legal, m.cancelled).concat(activateCandidates(s, p, legal, m));
+    const plays = playCandidates(s, p, legal, m.cancelled, !(s.showdown || (s.chain && s.chain.some(x => x.controller !== p)))).concat(activateCandidates(s, p, legal, m));
     if (!plays.length) return { type: 'pass' };
     if (++m.n > 60) return { type: 'pass' };
     const ids = boardIds(s), b = sim(s, p, { type: 'pass' }, 0);

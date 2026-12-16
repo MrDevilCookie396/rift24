@@ -1,0 +1,17 @@
+/* v28: Klarheit auf den Karten - EIN Might-Abzeichen (oben rechts, aktueller Wert, gruen/rot), klare Auswahl-Zustaende beim Zielwaehlen. */
+html .card .mbadge, html .card.has-img .mbadge { display: grid !important; place-items: center; top: .22em; right: .22em; bottom: auto; left: auto; min-width: 2.3em; height: 2.3em; padding: 0 .25em; border-radius: 50%; font-size: 1.1em; z-index: 7; pointer-events: auto; transition: background .2s, box-shadow .2s, transform .2s; }
+html .card .mbadge.up, html .card .mbadge.eq.up { background: radial-gradient(circle at 35% 28%, #5fe39a, #0f6a39 72%); box-shadow: 0 0 0 .1em #000, 0 0 0 .22em #9af0be, 0 0 .8em rgba(90, 230, 150, .65), 0 .2em .45em rgba(0, 0, 0, .7); }
+html .card .mbadge.down { background: radial-gradient(circle at 35% 28%, #ff7a6a, #8a1f16 72%); box-shadow: 0 0 0 .1em #000, 0 0 0 .22em #ffb3a8, 0 0 .8em rgba(255, 110, 96, .55), 0 .2em .45em rgba(0, 0, 0, .7); }
+html .card .mbadge.eq:not(.up):not(.down) { background: radial-gradient(circle at 35% 28%, #4fc8f0, #0e5f86 72%); }
+.card:has(> .mbadge) .might:not(.eqb) { display: none !important; }   /* kein zweites (flackerndes) Might-Zeichen */
+/* Zielwahl: geeignete Karten pulsieren, gewaehlte bekommen grosse Nummer + Lift, alles andere tritt zurueck */
+.tsel-on .cw .card.cand { animation: tselPulse 1.3s ease-in-out infinite !important; cursor: pointer; }
+@keyframes tselPulse { 50% { box-shadow: 0 0 0 .24em #ffe27a, 0 0 1.5em .5em rgba(255, 226, 122, .75); } }
+.tsel-on .cw .card.cand::before { content: none !important; }
+.tsel-on .cw:not(.g-cand) > .card:not(.cand):not(.picked) { filter: saturate(.5) brightness(.62); transition: filter .25s; }
+.tsel-on .cw.hand:not(.g-cand) > .card { filter: none; }
+.tsel-on .card.picked { animation: none !important; transform: translateY(-.25em); box-shadow: 0 0 0 .22em #fff, 0 0 0 .5em #3fcf7e, 0 0 1.6em .6em rgba(63, 207, 126, .75) !important; }
+.pickbadge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 2.4em; height: 2.4em; border-radius: 50%; display: grid; place-items: center; font: 800 1.5em/1 var(--a2-display, serif); color: #06210f; background: radial-gradient(circle at 35% 28%, #b8ffd4, #3fcf7e 70%); border: .1em solid #fff; box-shadow: 0 0 0 .1em #000, 0 .2em .5em rgba(0, 0, 0, .6); z-index: 9; pointer-events: none; animation: pickPop .22s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes pickPop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.cw.exh .pickbadge { transform: translate(-50%, -50%) rotate(-13deg); }
+@media (prefers-reduced-motion: reduce) { .tsel-on .cw .card.cand, .pickbadge { animation: none !important; } }
