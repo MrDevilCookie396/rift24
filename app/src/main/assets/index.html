@@ -25458,7 +25458,16 @@ function applyScale() {
   const root_ = S.root; if (root_) { root_.classList.toggle('compact', compact); root_.classList.toggle('tiny', H < 420); }
 }
 const CUSTOM_KEY = 'rb.customDecks';
-function loadCustom() { try { const a = JSON.parse(lsGet(CUSTOM_KEY, '[]')); return Array.isArray(a) ? a.filter(d => d && d.id && d.legend) : []; } catch (e) { return []; } }
+// v28.1: gespeicherte Decks mit alten/umbenannten Karten-IDs oder -Namen beim Laden auf die aktuellen IDs umstellen
+function migrateDeck(d) {
+  const C = root.RB && RB.Cards; if (!C) return d;
+  const fix = id => { if (!id) return id; const own = Object.prototype.hasOwnProperty.call(C.defs, id) && Object.keys(C.defs).indexOf(id) >= 0; if (own) return id; const f = C.defs[id] || (C.find && C.find(id)); return f && f.id ? f.id : id; };
+  d.legend = fix(d.legend); d.champion = fix(d.champion);
+  if (Array.isArray(d.main)) d.main.forEach(m => { if (m) m.defId = fix(m.defId); });
+  if (Array.isArray(d.battlefields)) d.battlefields = d.battlefields.map(fix);
+  return d;
+}
+function loadCustom() { try { const a = JSON.parse(lsGet(CUSTOM_KEY, '[]')); return Array.isArray(a) ? a.filter(d => d && d.id && d.legend).map(migrateDeck) : []; } catch (e) { return []; } }
 function saveCustom() { lsSet(CUSTOM_KEY, JSON.stringify(S.custom || [])); }
 const PG_IDS = ['annie', 'garen', 'lux', 'masteryi'];
 function deckList() {
