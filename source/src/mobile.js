@@ -282,6 +282,7 @@ function fanDown(e) {
   if (!M.on || e.pointerType !== 'touch' || F.g || e.isPrimary === false) return; const s = S(), x = X(); if (!s || !x || !fanActive() || s.drag) return;
   const t = e.target; if (t && t.closest && t.closest('.popover, .modal-host, .modal, .preview, .sidebar, .over-host, .apanel, .actionbox, .decide, .dcard, .tour, .prompt, .m-fanact')) return;
   const G = fanGeo(); if (!G) { return; }
+  if (!F.sticky && t && t.closest && t.closest('[data-card-id]') && !t.closest('.hand-me')) return;   // v13: Einheit der Basisreihe, die in den Faecherstreifen ragt: Tipp gehoert dem Brett (Aktionsblase), nicht der Hand
   const ids = fanIds(), px = e.clientX, py = e.clientY;
   const inStrip = py >= G.fanTop - 14 && px >= G.hr.left - 8 && px <= G.hr.right + 8;
   let lr = null; if (F.sticky) lr = fanLiftRect(G, F.sticky); const inLift = !!lr && px >= lr.left && px <= lr.right && py >= lr.top && py <= lr.bottom;

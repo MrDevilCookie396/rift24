@@ -868,7 +868,7 @@
     Object.assign(item, chainMeta(state, item, entry));
     Object.assign(item, choiceMeta(state, item));
     { const sc = item.cardId ? getCard(state, item.cardId) : null, dn = item.defId ? defs[item.defId].name : null, hidden = !!(sc && sc.zone === 'hidden');
-      EV(state, { type: 'chainAdd', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), amount: state.chain.length + 1, from: item.kind, cardName: dn, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
+      EV(state, { type: 'chainAdd', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), amount: state.chain.length + 1, from: item.kind, cardName: dn, defId: item.defId || null, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
       if (item.kind === 'trigger') EV(state, { type: 'trigger', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), cardName: dn, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind }); }
     state.chain.push(item); state.passes = 0; state.priority = other(item.controller);
     if (state.showdown) state.showdown.passes = 0;
@@ -3026,7 +3026,7 @@
     }
     else state.priority = state.active;
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
-    EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
+    EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, defId: item.defId || null, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
     L(state, item.controller, (item.kind === 'spell' ? defs[item.defId].name + ' resolves.' : 'Ability of ' + defs[item.defId].name + ' resolves.'), { kind: 'resolve' });
     pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, cardId: item.cardId, controller: item.controller, choices: item.choices, ev: item.ev, card: item.card || null,
       legion: item.legion, extra: item.paidExtra, bonus: item.bonus || 0, repeat: !!item.repeat, toZone: item.toZone || null, from: item.from || null });

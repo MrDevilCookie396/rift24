@@ -51,6 +51,13 @@ const inter = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 
       ok(Object.values(sz).every(s => s.inLane && !s.ov), tag + ': battlefield card inside lane, no unit overlap', sz);
       await page.evaluate(() => RB.UI.setCsz('M')); await sleep(300);
     }
+    { const rot = await page.evaluate(() => {   // shared (neutral) elements must be upright for the viewer: accumulated rotation ~ 0 (images: minus their own fit rotation)
+        const ang = e => { const chain = []; for (let n = e; n && n.nodeType === 1; n = n.parentElement) chain.unshift(n); let M = new DOMMatrix(); for (const n of chain) { const t = getComputedStyle(n).transform; if (t && t !== 'none') M = M.multiply(new DOMMatrix(t)); } return Math.atan2(M.b, M.a) * 180 / Math.PI; };
+        const own = e => e.classList.contains('rot') ? -90 : e.classList.contains('rotl') ? 90 : 0, norm = a => { a = ((a % 360) + 540) % 360 - 180; return Math.abs(a) > 180 ? 0 : a; };
+        const out = []; document.querySelectorAll('.bf .bfc, .bf .bfc .card, .bf .bfc .cimg, .bf .bfc .cname, .bf .bf-name').forEach(e => { if (e.getBoundingClientRect().width < 4) return; out.push({ c: (e.className + '').slice(0, 30), a: Math.round(norm(ang(e) - own(e))) }); });
+        const t = document.querySelector('.bf .bfc [data-card-id]'); if (t) { RB.UI._X.showPreview(t); document.querySelectorAll('.preview .card, .preview .cimg, .preview .cname').forEach(e => { if (e.getBoundingClientRect().width < 4) return; out.push({ c: 'preview ' + (e.className + '').slice(0, 24), a: Math.round(norm(ang(e) - own(e))) }); }); RB.UI._X.hidePreview(); }
+        return out; });
+      ok(rot.length > 0 && rot.every(x => Math.abs(x.a) < 5), tag + ': battlefield card, name plate and its preview are upright (rotation ~ 0)', rot.filter(x => Math.abs(x.a) >= 5).slice(0, 4)); }
     ok(errors.length === 0, tag + ': no errors', errors.slice(0, 2));
     await browser.close();
   }

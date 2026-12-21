@@ -3914,6 +3914,66 @@ html .card .mbadge.eq:not(.up):not(.down) { background: radial-gradient(circle a
 @keyframes pickPop { from { transform: translate(-50%, -50%) scale(.4); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 .cw.exh .pickbadge { transform: translate(-50%, -50%) rotate(-13deg); }
 @media (prefers-reduced-motion: reduce) { .tsel-on .cw .card.cand, .pickbadge { animation: none !important; } }
+
+/* ===== zzzzz-inplace.css ===== */
+/* v13 in-place: Aktionsblase direkt an der Karte (.apanel), schwebende Bestaetigung (.pickchip), Entscheidungskarte an der Quellkarte */
+html .apanel { width: max-content; min-width: 150px; max-width: min(260px, 62vw); max-height: min(70vh, 360px); padding: 5px; border-radius: 12px; overflow: visible; --tx: 50%; --ty: 50%; }
+html .apanel .ap-main { overflow: visible; gap: 4px; }
+html .apanel .ap-list { gap: 4px; overflow: visible; padding: 0; }
+html .apanel .ap-head { min-height: 24px; gap: 4px; padding: 0 2px; }
+html .apanel .ap-name { font-size: 12px; }
+html .apanel .ap-cancel { min-width: 26px; width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; line-height: 1; font-size: 12px; flex: none; }
+html .apanel .ap-btn { min-height: 38px; padding: 4px 9px 4px 5px; gap: 7px; border-radius: 999px; }
+html .apanel .ap-btn .ap-txt { font-size: 12.5px; font-weight: 700; -webkit-line-clamp: 1; line-clamp: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; max-width: 170px; }
+html .apanel .ap-btn .ap-body { min-width: 0; gap: 1px; }
+html .apanel .ap-btn.dst { border-color: #6fb6ff; background: linear-gradient(180deg, #14304f, #0d1e33); box-shadow: 0 0 10px rgba(111, 182, 255, .3); }
+html .apanel .ap-btn.dst .ap-ico { background: #2f7fd0; color: #fff; }
+html .apanel .ap-btn.dst.atk { border-color: #ff8a70; background: linear-gradient(180deg, #4f2216, #2e130c); box-shadow: 0 0 10px rgba(255, 130, 100, .35); }
+html .apanel .ap-btn.dst.atk .ap-ico { background: #d0452f; }
+html .apanel .ap-btn.mv { border-style: dashed; box-shadow: none; background: #101c30; min-height: 34px; }
+html .apanel .ap-btn.mv .ap-ico { background: #26344c; color: #cdd9ee; }
+html .apanel .ap-state { font-size: 10px; }
+html .apanel::after { content: ""; position: absolute; width: 14px; height: 14px; background: #0a1525; border: 1.5px solid #ffd35a; transform: rotate(45deg); pointer-events: none; z-index: -1; }
+html .apanel[data-side="up"]::after { left: calc(var(--tx) - 7px); bottom: -8px; border-top: 0; border-left: 0; }
+html .apanel[data-side="down"]::after { left: calc(var(--tx) - 7px); top: -8px; border-bottom: 0; border-right: 0; }
+html .apanel[data-side="right"]::after { top: calc(var(--ty) - 7px); left: -8px; border-top: 0; border-right: 0; }
+html .apanel[data-side="left"]::after { top: calc(var(--ty) - 7px); right: -8px; border-bottom: 0; border-left: 0; }
+html .apanel { isolation: isolate; }
+.apanel .ap-tip { display: none; position: absolute; width: 210px; transform: translateY(-50%); padding: 7px 9px; border-radius: 9px; background: rgba(6, 12, 24, .96); border: 1px solid #ffd35a; color: #eee6cf; font-size: 12px; line-height: 1.3; pointer-events: none; left: calc(100% + 8px); z-index: 3; box-shadow: 0 6px 18px rgba(0, 0, 0, .6); }
+.apanel .ap-tip[data-flip="l"], .apanel[data-side] .ap-tip[data-flip="l"] { left: auto; right: calc(100% + 8px); }
+.apanel .ap-tip.on { display: block; }
+.card.ap-src { outline: 2px solid #ffd35a; outline-offset: 2px; box-shadow: 0 0 18px rgba(255, 211, 90, .6); }
+html.is-mobile .apanel { max-width: min(250px, 52vw); }
+html.is-mobile .apanel .ap-btn { min-height: 44px; }
+html.is-mobile .apanel .ap-btn.mv { min-height: 44px; }
+html.is-mobile .apanel .ap-btn .ap-txt { font-size: 13px; }
+html.is-mobile .apanel .ap-cancel { min-width: 44px; width: 44px; height: 44px; min-height: 44px; margin: -9px -9px -9px 0; font-size: 15px; background: transparent; border-color: transparent; }
+/* schwebender Bestaetigungs-Chip an der zuletzt gewaehlten Karte */
+.pickchip { position: fixed; z-index: 72; display: flex; gap: 6px; align-items: center; padding: 5px; border-radius: 999px; background: linear-gradient(180deg, #11223a, #0a1525); border: 1.5px solid #ffd35a; box-shadow: 0 8px 22px rgba(0, 0, 0, .7), 0 0 14px rgba(255, 211, 90, .3); animation: apin .14s ease-out; }
+.pickchip button { font: inherit; font-weight: 800; font-size: 13px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid #3b4d6b; background: #14233b; color: #e7e2d4; cursor: pointer; touch-action: manipulation; }
+.pickchip button.go { border-color: #ffd35a; background: linear-gradient(180deg, #ffe27a, #f0a81a); color: #2a1a00; }
+.pickchip button[disabled] { opacity: .5; cursor: not-allowed; }
+.pickchip .pc-n { font-size: 11px; color: #bcc8de; padding: 0 4px 0 8px; font-weight: 700; }
+html.is-mobile .pickchip button { min-height: 44px; }
+/* Handy: Sort / Groups lagen ueber der Basisreihe und verdeckten Einheiten (Tippen/Ziehen/Blase) - im Faecher-Modus ausgeblendet; sichtbar, sobald die Hand hochgeklappt ist (m-handup) */
+html.is-mobile.m-fan:not(.m-handup) .hand-me .hand-sort, html.is-mobile.m-fan:not(.m-handup) .hand-me .hand-split { display: none !important; }
+html.is-mobile .apanel .ap-btn.mv .ap-sub { display: none; }
+html.is-mobile .apanel .ap-btn { padding-top: 2px; padding-bottom: 2px; }
+/* Gemeinsame (neutrale) Elemente nie gedreht: Battlefield-Karte + Vorschau immer aufrecht, egal auf welcher Seite des punktsymmetrischen Tisches */
+.bf .bfc, .bf .bfc .card, .bf .bf-name, .preview .card.t-battlefield { rotate: none; }
+
+/* Ergebnis-Marken + Pfeil-Symbole */
+.oc-layer { position: fixed; inset: 0; pointer-events: none; z-index: 69; }
+.oc-tag { position: fixed; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 999px; font: 800 11px/1.2 system-ui, sans-serif; letter-spacing: .02em; white-space: nowrap; color: #fff; background: rgba(8, 12, 24, .92); border: 1.5px solid var(--oc, #9aa6ba); box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.oc-dmg { --oc: #ff5a48; color: #ffd9d2; } .oc-buff { --oc: #4ee08a; color: #d5ffe6; } .oc-zone { --oc: #b07bff; color: #eadcff; } .oc-move { --oc: #4aa8ff; color: #d6eaff; } .oc-debuff { --oc: #ffd23a; color: #fff3b8; }
+.fx-voll .oc-tag { animation: ocpop .22s ease-out; } @keyframes ocpop { from { transform: translate(-50%, -30%) scale(.7); opacity: 0; } }
+.oc-sum { display: block; margin-top: 3px; font-size: 12px; font-weight: 700; color: #ffe9a8; line-height: 1.25; }
+html.is-mobile .oc-sum { font-size: 11px; }
+.aim-ico-bg { fill: rgba(8, 12, 24, .92); stroke: var(--ac, #fff); stroke-width: 1.6; }
+.aim-ico-t { fill: #fff; font: 800 12px/1 system-ui, sans-serif; }
+.aim-choose .aim-body, .aim-choose .aim-glow, .aim-choose .aim-core { stroke-dasharray: 7 7; }
+.aim-zone .aim-body { stroke-dasharray: 2 6; stroke-linecap: round; } .aim-debuff .aim-body { stroke-dasharray: 10 4; }
+.aim-zone { --ac: #b07bff; } .aim-debuff { --ac: #ffd23a; } .aim-res { --ac: #e6c477; } .aim-choose { --ac: #9aa6ba; } .aim-move { --ac: #4aa8ff; } .aim-buff { --ac: #4ee08a; }
 </style>
 </head>
 <body>
@@ -13635,7 +13695,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     Object.assign(item, chainMeta(state, item, entry));
     Object.assign(item, choiceMeta(state, item));
     { const sc = item.cardId ? getCard(state, item.cardId) : null, dn = item.defId ? defs[item.defId].name : null, hidden = !!(sc && sc.zone === 'hidden');
-      EV(state, { type: 'chainAdd', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), amount: state.chain.length + 1, from: item.kind, cardName: dn, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
+      EV(state, { type: 'chainAdd', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), amount: state.chain.length + 1, from: item.kind, cardName: dn, defId: item.defId || null, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
       if (item.kind === 'trigger') EV(state, { type: 'trigger', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), cardName: dn, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind }); }
     state.chain.push(item); state.passes = 0; state.priority = other(item.controller);
     if (state.showdown) state.showdown.passes = 0;
@@ -15793,7 +15853,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     }
     else state.priority = state.active;
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
-    EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
+    EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, defId: item.defId || null, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
     L(state, item.controller, (item.kind === 'spell' ? defs[item.defId].name + ' resolves.' : 'Ability of ' + defs[item.defId].name + ' resolves.'), { kind: 'resolve' });
     pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, cardId: item.cardId, controller: item.controller, choices: item.choices, ev: item.ev, card: item.card || null,
       legion: item.legion, extra: item.paidExtra, bonus: item.bonus || 0, repeat: !!item.repeat, toZone: item.toZone || null, from: item.from || null });
@@ -25431,7 +25491,7 @@ function init(rootEl) {
   rootEl.addEventListener('mouseover', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view) { const id = it.getAttribute('data-chain-id'); S.chHover = id; drawArrows(id); chHl(chItemById(id), true); } });
   rootEl.addEventListener('mouseout', e => { const it = e.target.closest && e.target.closest('.ch-item'); if (it && S.inGame && S.view && !(e.relatedTarget && it.contains(e.relatedTarget))) { S.chHover = null; drawArrows(S.chPinned || undefined); const p = chItemById(S.chPinned); chHl(p, !!p); } });
   RB.UI._S = S;
-  RB.UI._X = { moveHandCard, apEligible, openAP, closeAP, handleCard, send, playLabel, playSub, openPile, playFromPile, showPreview, hidePreview, pinPreview, cardEl, ci, toast, myDecision, closePopover, showPopover, toggleDrawer, openSettings, clearPeek, startHandDrag, aimCancel, applyScale, refresh, closeModal };   // Hooks fuer RB.Mobile (src/mobile.js)
+  RB.UI._X = { moveHandCard, apEligible, bubbleEligible, movableOwn, openAP, closeAP, handleCard, send, playLabel, playSub, openPile, playFromPile, showPreview, hidePreview, pinPreview, cardEl, ci, toast, myDecision, closePopover, showPopover, toggleDrawer, openSettings, clearPeek, startHandDrag, aimCancel, applyScale, refresh, closeModal };   // Hooks fuer RB.Mobile (src/mobile.js)
 }
 function applyScale() {
   const W = window.innerWidth, H = window.innerHeight, st = document.documentElement.style;
@@ -25649,7 +25709,7 @@ function cardEl(card, o) {
     o.noId ? { 'data-def-id': card.defId } : { 'data-card-id': card.id, 'data-zone': o.zone || '' }), face);
   attachImg(el, card.defId, land);
   // dynamische Overlays (liegen ueber dem Bild)
-  if (isUnit && might != null && (diff || eqB || size === 'board') && (size === 'board' || size === 'big' || size === 'hand' || size === 'modal')) el.appendChild(h('div', { class: 'mbadge' + (!diff && !eqB ? ' plain' : '') + mcls, 'data-printed': printed != null ? printed : null, title: mTip }, might));   // v28: EIN Might-Abzeichen (oben rechts): aktueller Wert, gruen = hoeher / rot = niedriger als aufgedruckt, Tooltip base -> aktuell   // v22: base -> current
+  if (isUnit && might != null && (diff) && (size === 'board' || size === 'big' || size === 'hand' || size === 'modal')) el.appendChild(h('div', { class: 'mbadge' + mcls, 'data-printed': printed != null ? printed : null, title: mTip }, might));   // v28: EIN Might-Abzeichen (oben rechts): aktueller Wert, gruen = hoeher / rot = niedriger als aufgedruckt, Tooltip base -> aktuell   // v22: base -> current
   const sts = [];   // Status-Zeile: jeder Status hat seinen eigenen Platz (kein Ueberlappen)
   const bigS = size === 'big' || size === 'modal';
 
@@ -25828,6 +25888,12 @@ function apEligible(id) {
   const ctl = l.card.controller != null ? l.card.controller : l.pi; if (ctl !== S.view.me) return false;
   const df = defOf(l.card.defId), cp = S.view.computed && S.view.computed[id]; return !!((df && df.activated && df.activated.length) || (cp && cp.abilityExtra && cp.abilityExtra.length && S.acts[id]));
 }
+function movableOwn(id) {   // v13 in-place: eigene Einheit auf dem Brett, die jetzt ziehen darf -> Aktionsblase (Move/Attack direkt am Ziel)
+  const d = myDecision(); const l = S.loc[id]; if (!d || d.kind !== 'main' || !S.view || !l || !l.card || !l.card.defId) return false;
+  if (!isBoardZone(l.zone) || (l.card.controller != null ? l.card.controller : l.pi) !== S.view.me) return false;
+  const m = S.moveTo[id]; return !!(m && m.size && [...m].some(t => t !== l.zone));
+}
+function bubbleEligible(id) { return apEligible(id) || movableOwn(id); }
 const AP_EXTRA = { disempower: 'Disempower', discard: 'Discard a card', spendBuff: 'Spend a Buff', recycleTrash: 'Recycle trash', xp: 'XP', sacUnit: 'Sacrifice a unit', killSelf: 'Kill this card', killGear: 'Sacrifice gear', banishTrash: 'Banish trash' };
 function apCostEl(c, i) {   // aktuelle Kosten als Symbole: [T] [1] [A] ...
   const df = defOf(c.defId), comp = S.view.computed && S.view.computed[c.id], ac = comp && Array.isArray(comp.abilityCost) ? comp.abilityCost.find(x => x && x.idx === i) : null;
@@ -25866,30 +25932,57 @@ function apRows(c) {
   return rows;
 }
 function apSig(id) { const comp = S.view.computed && S.view.computed[id]; return JSON.stringify([pvSig(id), comp && comp.abilityCost, comp && comp.abilityExtra, S.sel.indexOf(id) >= 0, !!(S.moveTo[id]), (S.view.decision && S.view.decision.kind)]); }
+function apShort(t, n) {   // v13: Knopfbeschriftung = erste Teilwirkung, kurz; der volle Text steht im Tooltip
+  t = String(t || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim(); const m = /^(.*?[.;!])\s/.exec(t + ' '); if (m && m[1].length >= 6) t = m[1].replace(/[.;]$/, '');
+  return snip(t, n || 30);
+}
+function apDests(id) {   // Zielorte fuer den Direktzug: [{to, label, attack}]
+  const l = S.loc[id], m = S.moveTo[id]; if (!l || !m || !movableOwn(id)) return [];
+  const me = S.view.me, out = [];
+  [...m].filter(t => t !== l.zone).sort((x, y) => (x === 'base') - (y === 'base') || String(x).localeCompare(String(y))).forEach(t => {
+    if (t === 'base') { out.push({ to: t, label: 'Back to base', attack: false }); return; }
+    const bf = S.view.battlefields.find(b => b.id === t); const foe = !!(bf && (bf.units || []).some(u => u.controller !== me));
+    const nm = bfName(t), same = S.view.battlefields.filter(b => bfName(b.id) === nm); const ix = same.findIndex(b => b.id === t);
+    out.push({ to: t, label: nm + (same.length > 1 ? (same.length === 2 ? (ix ? ' (right)' : ' (left)') : ' #' + (ix + 1)) : ''), attack: foe });
+  });
+  return out;
+}
 function apBuild(id) {
   const l = S.loc[id], c = l.card, inf = ci(c.defId), d = myDecision(), live = d && (d.kind === 'main' || d.kind === 'priority');
-  const rows = apRows(c), list = h('div', { class: 'ap-list' });
+  const rows = apEligible(id) ? apRows(c) : [], list = h('div', { class: 'ap-list' });
+  const tip = h('div', { class: 'ap-tip', role: 'tooltip' }); const showTip = (b, txt) => { if (!txt) return; tip.textContent = txt; tip.classList.add('on'); const bb = b.getBoundingClientRect(), pr = b.closest('.apanel').getBoundingClientRect(); tip.style.top = Math.round(bb.top - pr.top + bb.height / 2) + 'px'; };
+  const hook = (b, txt) => { b.setAttribute('title', txt || ''); b.setAttribute('data-full', txt || ''); b.addEventListener('mouseenter', () => showTip(b, txt)); b.addEventListener('focus', () => showTip(b, txt)); b.addEventListener('mouseleave', () => tip.classList.remove('on')); b.addEventListener('blur', () => tip.classList.remove('on')); };
   rows.forEach(r => {
     const b = h('button', { class: 'ap-btn ' + (r.on ? 'on' : 'off'), type: 'button', 'data-ap-i': r.i, 'aria-disabled': r.on ? null : 'true' },
       h('span', { class: 'ap-ico' }, r.eq ? '⚔' : boltIcon()),
       h('span', { class: 'ap-body' },
-        h('span', { class: 'ap-txt' }, r.tag ? h('i', { class: 'ap-tag' }, r.tag) : null, r.text),
-        h('span', { class: 'ap-sub' }, apCostEl(c, r.i), h('span', { class: 'ap-state ' + (r.on ? 'ok' : 'no') }, r.on ? '✔ Ready' : '✖ ' + r.reason))));
+        h('span', { class: 'ap-txt' }, r.tag ? h('i', { class: 'ap-tag' }, r.tag) : null, r.eq ? 'Equip' : apShort(r.text)),
+        h('span', { class: 'ap-sub' }, apCostEl(c, r.i), r.on ? null : h('span', { class: 'ap-state no' }, '✖ ' + snip(r.reason, 34)))));
+    hook(b, (r.tag ? r.tag + ': ' : '') + r.text + (r.on ? '' : ' (' + r.reason + ')'));
     b.addEventListener('click', ev => { ev.stopPropagation(); apPress(id, r.i, b); });
     list.appendChild(b);
   });
   if (live && d.kind === 'main' && S.moveTo[id]) {
     const sel = S.sel.indexOf(id) >= 0;
-    const b = h('button', { class: 'ap-btn on mv', type: 'button', 'data-ap-move': '1' }, h('span', { class: 'ap-ico' }, '➜'),
-      h('span', { class: 'ap-body' }, h('span', { class: 'ap-txt' }, sel ? 'Deselect' : 'Move / Attack'), h('span', { class: 'ap-sub' }, h('span', { class: 'ap-state ok' }, sel ? 'Unit selected to move' : 'Then tap the destination battlefield'))));
+    apDests(id).forEach(x => {
+      const b = h('button', { class: 'ap-btn on dst' + (x.attack ? ' atk' : ''), type: 'button', 'data-ap-dest': x.to },
+        h('span', { class: 'ap-ico' }, x.attack ? '⚔' : '➜'),
+        h('span', { class: 'ap-body' }, h('span', { class: 'ap-txt' }, (x.attack ? 'Attack ' : x.to === 'base' ? '' : 'Move ') + x.label)));
+      hook(b, (x.attack ? 'Attack at ' : 'Move to ') + x.label + (x.to === 'base' ? '' : ' (this unit moves there now)'));
+      b.addEventListener('click', ev => { ev.stopPropagation(); if (apStale()) return; S.apSent = { view: S.view, t: performance.now() }; S.apPressT = performance.now(); S.apCtx = null; closeAP(); S.sel = []; send({ type: 'move', unitIds: [id], to: x.to }); });
+      list.appendChild(b);
+    });
+    const b = h('button', { class: 'ap-btn on mv', type: 'button', 'data-ap-move': '1' }, h('span', { class: 'ap-ico' }, sel ? '✕' : '☑'),
+      h('span', { class: 'ap-body' }, h('span', { class: 'ap-txt' }, sel ? 'Deselect' : 'Select to move'), h('span', { class: 'ap-sub' }, h('span', { class: 'ap-state ok' }, sel ? 'selected' : 'group, then tap a battlefield'))));
+    hook(b, sel ? 'Unselect this unit' : 'Select this unit (tap more units for a group move), then tap or drop on a highlighted battlefield');
     b.addEventListener('click', ev => { ev.stopPropagation(); if (apStale()) return; closeAP(); toggleSel(id); });
     list.appendChild(b);
   }
-  const chips = []; if (c.exhausted) chips.push(h('span', { class: 'ap-chip exh' }, 'exhausted')); if (c.empowered > 0) chips.push(h('span', { class: 'ap-chip emp' }, 'Empowered')); if (c.damage > 0) chips.push(h('span', { class: 'ap-chip dmg' }, 'Damage ' + c.damage));
+  const chips = []; if (c.exhausted) chips.push(h('span', { class: 'ap-chip exh' }, 'exhausted')); if (c.empowered > 0) chips.push(h('span', { class: 'ap-chip emp' }, 'Empowered')); if (c.damage > 0) chips.push(h('span', { class: 'ap-chip dmg' }, 'Dmg ' + c.damage));
   const head = h('div', { class: 'ap-head' }, h('b', { class: 'ap-name', title: inf.name }, inf.name), chips.length ? h('span', { class: 'ap-chips' }, chips) : null,
-    h('button', { class: 'ap-cancel', type: 'button', 'data-ap-cancel': '1', onclick: ev => { ev.stopPropagation(); closeAP(); } }, 'Cancel'));
+    h('button', { class: 'ap-cancel', type: 'button', 'data-ap-cancel': '1', 'aria-label': 'Close', onclick: ev => { ev.stopPropagation(); closeAP(); } }, '✕'));
   const noacts = !rows.some(r => r.on) && !(list.querySelector('.mv'));
-  return [h('div', { class: 'ap-main' + (noacts ? ' none' : '') }, head, list)];
+  return [h('div', { class: 'ap-main' + (noacts ? ' none' : '') }, head, list), tip];
 }
 function apStale() { return !S.ap || performance.now() - S.ap.t0 < 320 || S.ap.busy; }   // Entprellen: Geister-/Doppelklick direkt nach dem Öffnen zählt nicht
 function apPress(id, i, btn) {
@@ -25901,19 +25994,23 @@ function apPress(id, i, btn) {
   S.apCtx = { id, name: ci(S.loc[id].card.defId).name, text: r.eq ? 'Equip' : apEffectText(df, i, S.loc[id].card).text, view: S.view };
   closeAP(); send(a);
 }
-function placeAP() {
+function placeAP() {   // v13: Blase sitzt direkt an der Karte (oben, sonst unten, sonst seitlich), bleibt im Bild und nie ueber Hand / Aktionsfeld / Kopfzeile
   const P = S.ap && S.ap.el; if (!P) return; const src = S.ap.src && S.ap.src.isConnected ? S.ap.src : null;
-  const W = innerWidth, H = innerHeight, M = 8, r = src ? src.getBoundingClientRect() : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2, width: 0, height: 0 };
-  if (document.documentElement.classList.contains('is-mobile')) {   // schmales Panel am Rand, auf der Seite gegenueber der Karte, oben unter der Kopfzeile; hoechstens ~35 % der Hoehe
-    const left = r.left + r.width / 2 > W / 2; P.style.left = P.style.right = P.style.top = P.style.bottom = '';
-    if (left) P.style.left = 'calc(8px + var(--sal, 0px))'; else P.style.right = 'calc(8px + var(--sar, 0px))';
-    const hdr = S.el.header ? S.el.header.getBoundingClientRect().bottom : 44; P.style.top = Math.round(hdr + 6) + 'px'; return;
-  }
-  const pw = P.offsetWidth, ph = P.offsetHeight;
-  let x = r.right + 12; if (x + pw > W - M) x = r.left - pw - 12; if (x < M) x = clamp(r.left + r.width / 2 - pw / 2, M, W - pw - M);
-  let y = r.top + r.height / 2 - ph / 2; y = clamp(y, M, Math.max(M, H - ph - M));
-  if (src && x < r.right && x + pw > r.left && y < r.bottom && y + ph > r.top) { y = r.top - ph - 10 >= M ? r.top - ph - 10 : clamp(r.bottom + 10, M, H - ph - M); }   // nie ueber der eigenen Karte
-  P.style.left = Math.round(x) + 'px'; P.style.top = Math.round(y) + 'px';
+  const W = innerWidth, H = innerHeight, M = 6, mob = document.documentElement.classList.contains('is-mobile');
+  const r = src ? src.getBoundingClientRect() : { left: W / 2, right: W / 2, top: H / 2, bottom: H / 2, width: 0, height: 0 };
+  const hdr = S.el.header ? S.el.header.getBoundingClientRect().bottom : 0;
+  const bad = []; const hr = S.el.table && S.el.table.querySelector('.handrow'); if (hr) { const kids = [...hr.children]; if (kids.length) { const rr = hr.getBoundingClientRect(); bad.push({ left: rr.left, right: rr.right, top: Math.min.apply(null, kids.map(k => k.getBoundingClientRect().top)) - 2, bottom: H }); } }
+  const ar = S.el.action && S.el.action.getBoundingClientRect(); if (ar && ar.width) bad.push({ left: ar.left - 4, right: ar.right + 4, top: ar.top - 4, bottom: ar.bottom + 4 });
+  P.style.left = P.style.top = '0px'; const pw = P.offsetWidth, ph = P.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const clampX = x => clamp(x, M + (mob ? 4 : 0), Math.max(M, W - pw - M - (mob ? 4 : 0)));
+  const C = [{ k: 'up', x: clampX(cx - pw / 2), y: r.top - ph - 10 }, { k: 'down', x: clampX(cx - pw / 2), y: r.bottom + 10 }, { k: 'right', x: r.right + 10, y: cy - ph / 2 }, { k: 'left', x: r.left - pw - 10, y: cy - ph / 2 }];
+  const hit = (o, b) => o.x < b.right && o.x + pw > b.left && o.y < b.bottom && o.y + ph > b.top;
+  const ok = o => o.x >= M && o.x + pw <= W - M && o.y >= hdr + 2 && o.y + ph <= H - M && !bad.some(b => hit(o, b)) && !(o.x < r.right && o.x + pw > r.left && o.y < r.bottom && o.y + ph > r.top);
+  let best = C.find(ok);
+  if (!best) { best = C.map(o => { const y = clamp(o.y, hdr + 2, Math.max(hdr + 2, H - ph - M)), x = clamp(o.x, M, Math.max(M, W - pw - M)); const oc = !(x < r.right && x + pw > r.left && y < r.bottom && y + ph > r.top) ? 0 : 1; const ov = bad.some(b => hit({ x, y }, b)) ? 1 : 0; return { k: o.k, x, y, s: oc * 2 + ov }; }).sort((a, b) => a.s - b.s)[0]; }
+  P.style.left = Math.round(best.x) + 'px'; P.style.top = Math.round(best.y) + 'px'; P.setAttribute('data-side', best.k);
+  const tx = clamp(cx - best.x, 16, pw - 16), ty = clamp(cy - best.y, 16, ph - 16); P.style.setProperty('--tx', Math.round(tx) + 'px'); P.style.setProperty('--ty', Math.round(ty) + 'px');
+  const t = P.querySelector('.ap-tip'); if (t) t.setAttribute('data-flip', best.x + pw + 230 > W ? 'l' : 'r');
 }
 // Das Abzeichen selbst ist nur Anzeige (pointer-events: none, sonst stiehlt es Ziehen/Touch-Gesten der Karte); sein Trefferbereich (>= 44 px auf dem Handy) wird hier per Koordinate geprueft
 function abadgeAt(e) {
@@ -25923,7 +26020,7 @@ function abadgeAt(e) {
   return best;
 }
 function openAP(id, srcEl) {
-  if (!apEligible(id)) return;
+  if (!bubbleEligible(id)) return;
   { const dd = myDecision(); if (dd && dd.kind !== 'main' && dd.kind !== 'priority') return; }   // bei Zielwahl/Bezahlen zaehlt der Tipp nur als Auswahl
   if (S.apSent && S.apSent.view === S.view && performance.now() - S.apSent.t < 2500) return;   // gerade ausgeloest, Zustand noch nicht da: kein zweites Panel / keine Doppelaktion
   closePopover(); hidePreview(); clearPeek(); closeAP(true);
@@ -25940,11 +26037,36 @@ function closeAP(quiet) {
 }
 function syncAP() {   // nach jedem Neuzeichnen: Panel schliessen (Karte weg / Zielwahl) oder bei geaenderten Kosten/Zustand neu aufbauen
   const A = S.ap; if (!A) return;
-  const d = myDecision(); const bad = !apEligible(A.id) || (d && d.kind !== 'main' && d.kind !== 'priority') || !S.inGame || !S.view || S.view.phase === 'gameover';
+  const d = myDecision(); const bad = !bubbleEligible(A.id) || (d && d.kind !== 'main' && d.kind !== 'priority') || !S.inGame || !S.view || S.view.phase === 'gameover';
   if (bad) { closeAP(true); return; }
   const sg = apSig(A.id); if (sg === A.sig) return; A.sig = sg;
   clear(A.el); apBuild(A.id).forEach(n => A.el.appendChild(n));
   A.src = S.el.table && S.el.table.querySelector('.card[data-card-id="' + A.id + '"]') ? S.el.table.querySelector('.card[data-card-id="' + A.id + '"]').closest('.cw') : A.src; placeAP();
+}
+function placeNear(P, r, bad, pad) {   // v13: Schwebendes Element an Rechteck r: unten, oben, rechts, links - bleibt im Bild, nie ueber 'bad'-Flaechen
+  const W = innerWidth, H = innerHeight, M = 6, pw = P.offsetWidth, ph = P.offsetHeight, hdr = S.el.header ? S.el.header.getBoundingClientRect().bottom : 0, g = pad == null ? 8 : pad;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, cl = x => clamp(x, M, Math.max(M, W - pw - M));
+  const C = [{ x: cl(cx - pw / 2), y: r.bottom + g }, { x: cl(cx - pw / 2), y: r.top - ph - g }, { x: r.right + g, y: cy - ph / 2 }, { x: r.left - pw - g, y: cy - ph / 2 }];
+  const hit = (o, b) => o.x < b.right && o.x + pw > b.left && o.y < b.bottom && o.y + ph > b.top;
+  const ok = o => o.x >= M && o.x + pw <= W - M && o.y >= hdr + 2 && o.y + ph <= H - M && !(bad || []).some(b => hit(o, b));
+  const best = C.find(ok) || (() => { const o = C[1]; return { x: cl(o.x), y: clamp(o.y, hdr + 2, Math.max(hdr + 2, H - ph - M)) }; })();
+  P.style.left = Math.round(best.x) + 'px'; P.style.top = Math.round(best.y) + 'px';
+}
+function dockBad() {   // Flaechen, die schwebende Bedienelemente nie verdecken: Hand (inkl. Daumenzone) + Aktionsfeld
+  const H = innerHeight, bad = []; const hr = S.el.table && S.el.table.querySelector('.hand-me .handrow'); if (hr) { const kids = [...hr.children]; if (kids.length) { const rr = hr.getBoundingClientRect(); bad.push({ left: rr.left, right: rr.right, top: Math.min.apply(null, kids.map(k => k.getBoundingClientRect().top)) - 2, bottom: H }); } }
+  const ar = S.el.action && S.el.action.getBoundingClientRect(); if (ar && ar.width) bad.push({ left: ar.left - 4, right: ar.right + 4, top: ar.top - 4, bottom: ar.bottom + 4 });
+  return bad;
+}
+function syncPickChip() {   // v13: Zielwahl direkt auf dem Brett - kleine Bestaetigung an der zuletzt gewaehlten Karte (der Seitenknopf bleibt als Rueckfall)
+  if (S.pickChip) { S.pickChip.remove(); S.pickChip = null; }
+  const d = myDecision(); if (!d || d.kind !== 'targets' || !S.inGame || !S.tsel.length || !S.el.table || S.modal) return;
+  const last = S.tsel[S.tsel.length - 1]; const el = [...S.el.table.querySelectorAll('.card[data-card-id="' + last + '"], [data-target-id="' + last + '"]')].find(e => e.getBoundingClientRect().width > 4); if (!el) return;
+  const n = S.tsel.length, max = d.max == null ? (d.candidates || []).length : d.max, min = d.min == null ? 1 : d.min, okN = n >= min && n <= max && sizeOk(d, n);
+  const chip = h('div', { class: 'pickchip', 'data-pickchip': '1' }, h('span', { class: 'pc-n' }, n + '/' + max),
+    h('button', { class: 'go', type: 'button', 'data-pc': 'confirm', disabled: okN ? null : 'true', onclick: ev => { ev.stopPropagation(); if (okN) confirmTargets(); } }, 'Confirm'),
+    h('button', { type: 'button', 'data-pc': 'clear', 'aria-label': 'Clear selection', onclick: ev => { ev.stopPropagation(); S.tsel = []; refresh(); } }, '✕'));
+  S.el.popHost.appendChild(chip); S.pickChip = chip; const cb = [...S.el.table.querySelectorAll('.cand')].filter(e => e !== el && !e.contains(el) && !el.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width > 4).map(r => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom }));
+  placeNear(chip, el.getBoundingClientRect(), dockBad().concat(cb), 6);
 }
 function pvSig(id) { const v = S.view, l = S.loc[id]; if (!v || !l) return null; return JSON.stringify([S.acts[id] || [], v.players[v.me].pool, v.decision && v.decision.kind, v.active, l.card && l.card.exhausted, v.turn]); }
 function showPreview(t) {
@@ -26682,13 +26804,13 @@ function renderAll() {
   if (S.plDirty) { S.plDirty = 0; placeLast(); }
   try { rehideFlying(); } catch (e) { /* ignore */ }
   try { applyEvHl(); } catch (e) { /* ignore */ }
-  syncAP();
+  syncAP(); syncPickChip();
   if (S.hoverEl && !document.body.contains(S.hoverEl)) hidePreview();
   else if (S.hoverEl && S.el.preview.style.display !== 'none' && !S.pd) { const id = S.hoverEl.getAttribute('data-card-id'), sg = id ? pvSig(id) : null; if (sg !== null && sg !== S.pvSig) { const pin = S.pinned; try { showPreview(S.hoverEl); } catch (e) { hidePreview(); } S.pinned = pin; } }   // v10: Vorschau (Faehigkeitszeilen an/aus) nach jeder Zustandsaenderung neu aufbauen
 }
 function refresh() { // lokale Aenderung (Auswahl): ohne Animationen neu zeichnen
   if (!S.view) return; S.prevPts = null; indexView(S.view); closePopover();
-  renderHeader(); renderTable(); renderSide(); drawArrows(); syncModals(); syncOverlays(); syncStart(); if (S.plDirty) { S.plDirty = 0; placeLast(); } try { rehideFlying(); } catch (e) { /* ignore */ } syncAP();
+  renderHeader(); renderTable(); renderSide(); drawArrows(); syncModals(); syncOverlays(); syncStart(); if (S.plDirty) { S.plDirty = 0; placeLast(); } try { rehideFlying(); } catch (e) { /* ignore */ } syncAP(); syncPickChip();
   if (S.hoverEl && !document.body.contains(S.hoverEl)) hidePreview();
 }
 function pn(i) { const v = S.view; return v.players[i] ? v.players[i].name : 'Player'; }
@@ -28048,7 +28170,12 @@ function dcDock(p) {   // dockt seitlich / unten an und weicht den markierten Ka
   const opts = [{ k: 'r', x: W - w - sar, y: Math.max(8, (ab && ab.height ? ab.top : H - 60) - hh - 8) }, { k: 'l', x: sar, y: Math.max(8, handTop - hh - 8) }, { k: 't', x: Math.max(8, (W - w) / 2), y: 52 }];
   const rs = Array.from(document.querySelectorAll('.cand, .dest-ok, .bf.hl, [data-bf-opt].hl')).filter(e => !p.contains(e)).map(e => e.getBoundingClientRect()).filter(r => r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < H);
   const ov = o => rs.reduce((s, r) => s + Math.max(0, Math.min(o.x + w, r.right) - Math.max(o.x, r.left)) * Math.max(0, Math.min(o.y + hh, r.bottom) - Math.max(o.y, r.top)), 0);
-  let best = opts[0], bs = ov(best); if (bs > 0) opts.slice(1).forEach(o => { const s = ov(o); if (s < bs * .6) { best = o; bs = s; } });
+  // v13: moeglichst direkt an der Quellkarte (auf dem Brett), nie ueber Kandidaten / Hand / Aktionsfeld
+  const srcEl = d0 => d0 && d0.forCard && S.el.table ? [...S.el.table.querySelectorAll('.card[data-card-id="' + d0.forCard + '"]')].find(e => !e.closest('.hand-me, .preview') && e.getBoundingClientRect().width > 4) : null;
+  { const se = srcEl(myDecision()); if (se) { const r = se.getBoundingClientRect(), hdr = S.el.header ? S.el.header.getBoundingClientRect().bottom : 0, bad = dockBad().concat(rs.map(q => ({ left: q.left, right: q.right, top: q.top, bottom: q.bottom }))), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const near = [{ k: 's', x: r.right + 10, y: cy - hh / 2 }, { k: 's', x: r.left - w - 10, y: cy - hh / 2 }, { k: 's', x: cx - w / 2, y: r.top - hh - 10 }, { k: 's', x: cx - w / 2, y: r.bottom + 10 }].map(o => ({ k: o.k, x: Math.min(Math.max(8, o.x), W - w - 8), y: Math.min(Math.max(hdr + 4, o.y), H - hh - 8) }));
+    const good = near.find(o => !(o.x < r.right && o.x + w > r.left && o.y < r.bottom && o.y + hh > r.top) && !bad.some(b => o.x < b.right && o.x + w > b.left && o.y < b.bottom && o.y + hh > b.top)); if (good) opts.unshift(good); } }
+  let best = opts[0], bs = opts[0].k === 's' ? 0 : ov(best); if (bs > 0) opts.slice(1).forEach(o => { const s = ov(o); if (s < bs * .6) { best = o; bs = s; } });
   p.style.left = Math.round(Math.min(Math.max(4, best.x), W - w - 4)) + 'px'; p.style.top = Math.round(Math.min(Math.max(4, best.y), H - hh - 4)) + 'px'; p.setAttribute('data-dock', best.k); p.style.visibility = '';
 }
 /* Glossar: jedes Schluesselwort mit [data-kw] zeigt beim Ueberfahren / Antippen seine Kurzregel */
@@ -28071,6 +28198,7 @@ function kwInit() {
 const TOUR = [
   { t: 'Priority', a: '.actionbox', x: 'Only the player with priority can act. When you cannot or do not want to, press Pass (or End turn on your own turn). The game moves on when both players pass in a row.' },
   { t: 'The chain', a: '.chainbox, .ghead', x: 'Spells, abilities and triggers wait on the chain – newest on top. It resolves top to bottom, and each side may respond first. Hover an entry to see why it happened and what it targets.' },
+  { t: 'Arrow colours', a: '.chainbox, .ghead', x: 'Red \u2694 damage / kill · green \u25B2 buff, heal, ready · purple \u27F2 banish / return · blue \u279C movement · yellow \u270B stun / weaken · gold \u25C6 resources / draw · grey dashed ? choose. Every arrow carries its symbol, so colour is never the only cue. Tags on cards (\u2620 dies, \u22123 HP, +2 Might) show what happens if you pass.' },
   { t: 'Showdowns', a: '.bf', x: 'Moving units to an empty or contested battlefield starts a showdown: players alternate Action and Reaction plays, then combat is resolved. Win it and you conquer the battlefield.' },
   { t: 'Hidden cards', a: '.hand-me', x: 'Cards with Hidden can be placed face-down at a battlefield you control for 1 Power and played later as a free Reaction. Drag one onto a battlefield to hide it.' }
 ];
@@ -28130,9 +28258,11 @@ function promptEl() {
     if (d.confirmOnly) { // nichts spielbar: klares "Weiter" mit kurzer Zeile, was gerade passiert
       box.classList.add('confirm-only'); txt.textContent = ''; if (!S.stageOn) txt.appendChild(h('span', { class: 'wt' }, wt || d.prompt || 'Continue'));
       sub.textContent = 'You cannot respond.'; txt.appendChild(sub);
+      { const oc = chainOutcome(1); if (oc && oc.summary) txt.appendChild(h('span', { class: 'oc-sum', 'data-oc-sum': '1' }, 'On Continue: ' + oc.summary)); }
       B('Continue', '', () => send({ type: 'pass' }), { primary: true, disabled: !legalHas('pass'), act: 'pass', sub: 'Space / Enter' });
     } else {
       if (wt) { box.classList.add('has-wt'); txt.textContent = ''; if (!S.stageOn) txt.appendChild(h('span', { class: 'wt' }, wt)); sub.textContent = 'You can respond or pass.'; txt.appendChild(sub); }
+      { const oc = chainOutcome(1); if (oc && oc.summary) txt.appendChild(h('span', { class: 'oc-sum', 'data-oc-sum': '1' }, 'If you pass: ' + oc.summary)); }
       B('Pass', '', () => send({ type: 'pass' }), { primary: true, disabled: !legalHas('pass'), act: 'pass', sub: psub }).setAttribute('title', 'Pass priority without responding. When both players pass in a row, the top chain item resolves (or the showdown moves on).');
     }
     (v.legal || []).filter(a => !KNOWN[a.type]).forEach(a => B(genericLabel(a), '', () => send(a), { act: 'generic' }));
@@ -28220,8 +28350,63 @@ function arrowSig() {   // Pfeile folgen der Kamera / Groessenaenderung: Signatu
 function arrowWatch() {
   if (S.arrowT) return; S.arrowT = setInterval(() => { try { if (!S.inGame || !S.view || !(S.view.chain || []).length) { if (S.arrowSig && S.el.arrows) clear(S.el.arrows); S.arrowSig = ''; return; } const sg = arrowSig(); if (sg !== S.arrowSig) { S.arrowSig = sg; drawArrows(S.chHover || S.chPinned || undefined); } } catch (e) { /* ignore */ } }, 250);
 }
+/* ---- v13: Ergebnis-Vorschau "wenn du passt": die oberste Kettenaufloesung auf einem Klon simulieren, nur fuer dich sichtbare Karten vergleichen ---- */
+const OC_RANDOM = /\brandom|shuffle|reveal|look at|top \d* ?cards?|from the top|at random|coin|dice|roll/i;
+function flatLoc(v, any) {
+  const L = {}; (v.players || []).forEach((p, i) => { DECK_ZONES.forEach(z => (p[z] || []).forEach(c => { if (c && (c.defId || any)) L[c.id] = { card: c, zone: z, pi: i }; })); });
+  (v.battlefields || []).forEach(bf => { (bf.units || []).forEach(c => { if (c && c.defId) L[c.id] = { card: c, zone: bf.id, pi: c.controller }; }); });
+  return L;
+}
+function chainOutcome(upto) {
+  const v = S.view; if (!v || !v.chain || !v.chain.length) return null; upto = Math.max(1, Math.min(upto || 1, v.chain.length));
+  const key = JSON.stringify([v.chain.map(i => [i.id, i.defId, i.targets, i.choices && i.choices.length]), upto, v.eventSeq, v.turn, v.phase, (v.log || []).length, v.players.map(p => p.base.length + ':' + p.trash.length)]); if (S.ocCache && S.ocCache.key === key) return S.ocCache.val;
+  let val = null;
+  try {
+    const st = S.session && S.session._state && S.session._state();   // nur lokale Partien (Online: kein Zugriff auf den Spielzustand)
+    if (st && RB.Engine && RB.Engine.clone && RB.Engine.viewFor) {
+      const c = RB.Engine.clone(st, { noLog: true }), me = v.me, target = c.chain.length - upto; let unsure = false; const ev0 = Math.max(0, ...(c.events || []).map(e => e.n || 0));
+      const resolving = c.chain.slice(target).map(i => (i.text || '') + ' ' + (i.defId && RB.Cards.defs[i.defId] ? RB.Cards.defs[i.defId].text || '' : ''));
+      for (let i = 0; i < 14 && c.chain.length > target; i++) { const d = c.decision; if (!d || d.kind !== 'priority') { unsure = true; break; } const r = RB.Engine.applyAction(c, d.player, { type: 'pass' }); if (!r || r.ok === false) { unsure = true; break; } }
+      if (c.chain.length > target || (c.decision && c.decision.kind !== 'priority' && c.decision.kind !== 'main')) unsure = true;
+      const evs = (c.events || []).filter(e => e.n > ev0);
+      if (resolving.some(t => OC_RANDOM.test(t)) || evs.some(e => /^(reveal|look|looked|shuffle)$/.test(e.type))) unsure = true;
+      const v2 = RB.Engine.viewFor(c, me), pre = flatLoc(v), post = flatLoc(v2, true), dead = new Set(evs.filter(e => e.type === 'death').map(e => e.cardId)), tags = [], kinds = {};
+      const dmgN = (/deals? (\d+)(?: damage| to )/i.exec(resolving.join(' ')) || [])[1];
+      const add = (id, text, kind) => { if (tags.length < 8) { tags.push({ id, text, kind, name: ci(pre[id].card.defId).name }); kinds[id] = kind; } };
+      if (!unsure) Object.keys(pre).forEach(id => {
+        const a = pre[id], b = post[id]; if (!isBoardZone(a.zone) && !/^bf\d/.test(a.zone)) return;
+        const bz = b ? b.zone : 'gone';
+        if (bz === 'trash' || bz === 'gone') { add(id, (ci(a.card.defId).might != null || typeKey(ci(a.card.defId).type) === 'unit' || typeKey(ci(a.card.defId).type) === 'token' || dead.has(id) || bz === 'gone') ? '\u2620 dies' : '\u2192 trash', 'dmg'); return; }
+        if (bz === 'banished') { add(id, '\u2192 banished', 'zone'); return; }
+        if (bz === 'hand') { add(id, 'returns to hand', 'zone'); return; }
+        if (bz === 'deck') { add(id, 'recycled', 'zone'); return; }
+        if (bz !== a.zone) { add(id, '\u2192 ' + (bz === 'base' ? 'base' : bfName(bz)), 'move'); return; }
+        const dd = (b.card.damage || 0) - (a.card.damage || 0); if (dd > 0) { add(id, '\u2212' + dd + ' HP', 'dmg'); return; }
+        const m1 = v.computed && v.computed[id] && v.computed[id].might, m2 = v2.computed && v2.computed[id] && v2.computed[id].might;
+        if (m1 != null && m2 != null && m2 !== m1) { add(id, (m2 > m1 ? '+' : '\u2212') + Math.abs(m2 - m1) + ' Might', m2 > m1 ? 'buff' : 'debuff'); return; }
+        if (!a.card.stunned && b.card.stunned) { add(id, '\u270B stunned', 'debuff'); return; }
+        if (!a.card.exhausted && b.card.exhausted) { add(id, 'exhausted', 'debuff'); return; }
+        if (a.card.exhausted && !b.card.exhausted) { add(id, 'ready', 'buff'); }
+      });
+      const part = t => t.name + ' ' + (/dies/.test(t.text) ? 'dies' + (dmgN ? ' (' + dmgN + ' damage)' : '') : /banished/.test(t.text) ? 'is banished' : /hand/.test(t.text) ? 'returns to hand' : /^\u2192/.test(t.text) ? 'moves ' + t.text.replace('\u2192 ', 'to ') : /HP/.test(t.text) ? 'takes ' + t.text.replace(/\D/g, '') + ' damage' : /Might/.test(t.text) ? 'gets ' + t.text : t.text.replace(/^\S+ /, ''));
+      val = { tags, kinds, unsure, summary: unsure ? 'Outcome depends on hidden information or your choices (?)' : tags.length ? tags.slice(0, 3).map(part).join('; ') + (tags.length > 3 ? ' +' + (tags.length - 3) + ' more' : '') : null };
+    }
+  } catch (e) { val = null; }
+  S.ocCache = { key, val }; return val;
+}
+function syncOutcome(hoverId) {   // kleine Ergebnis-Marken an den betroffenen Karten (nur wenn ich Prioritaet habe oder ein Kettenelement ueberfahren wird)
+  if (S.el.oc) { S.el.oc.remove(); S.el.oc = null; }
+  const v = S.view; if (!v || !v.chain || !v.chain.length || !S.el.table || !S.el.game) return;
+  const d = myDecision(), mineP = !!(d && d.kind === 'priority'); if (!mineP && !hoverId) return;
+  const ix = hoverId ? v.chain.findIndex(i => i.id === hoverId) : v.chain.length - 1; if (ix < 0) return;
+  const oc = chainOutcome(v.chain.length - ix); if (!oc || !oc.tags.length) return;
+  const layer = S.el.oc = h('div', { class: 'oc-layer', 'data-oc': '1' }); S.el.game.appendChild(layer);
+  oc.tags.forEach(t => { const e = S.el.table.querySelector('.card[data-card-id="' + t.id + '"]'); if (!e) return; const r = e.getBoundingClientRect(); if (r.width < 4) return;
+    const n = h('div', { class: 'oc-tag oc-' + t.kind, 'data-oc-id': t.id, 'data-oc-kind': t.kind, title: 'If this resolves: ' + t.name + ' ' + t.text }, t.text); layer.appendChild(n); n.style.left = Math.round(r.left + r.width / 2) + 'px'; n.style.top = Math.round(r.top + 2) + 'px'; });
+}
 function drawArrows(hoverId) {
   const svg = clear(S.el.arrows); const v = S.view;
+  try { syncOutcome(hoverId); } catch (e) { /* ignore */ }
   if (!v || !v.chain || !v.chain.length) return;
   svg.appendChild(aimDefs());
   const gr = S.el.game.getBoundingClientRect();
@@ -28234,6 +28419,7 @@ function drawArrows(hoverId) {
     const fr = from.getBoundingClientRect(); if (fr.width < 2 || fr.height < 2 || (fr.left < 2 && fr.top < 2)) return;   // Quelle weg / nicht gelayoutet: nie von (0,0) zeichnen
     const k = it.controller === v.me ? 'me' : 'opp';
     const kind = chainIntent(it);
+    const oc = (it === top || it.id === hoverId) ? chainOutcome(v.chain.length - v.chain.indexOf(it)) : null, kinds = (oc && oc.kinds) || {};
     if (it.id === hoverId && it.kind !== 'spell') { const sid = chSourceId(it), se = sid && (S.el.table.querySelector('.card[data-card-id="' + sid + '"]') || S.el.table.querySelector('[data-target-id="' + sid + '"] .bfc')); if (se) { const sr = se.getBoundingClientRect(); if (sr.width) arcArrow(svg, sr.left + sr.width / 2 - gr.left, sr.top + sr.height / 2 - gr.top, fr.left + fr.width / 2 - gr.left, fr.top + fr.height / 2 - gr.top, 'gold', { still: true, head: 12 }); } }
     (it.targets || []).forEach(t => {
       let to = S.el.table.querySelector('.card[data-card-id="' + t + '"]');
@@ -28245,7 +28431,12 @@ function drawArrows(hoverId) {
       let x2 = tr.left + tr.width / 2 - gr.left, y2 = tr.top + tr.height / 2 - gr.top;
       const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
       x2 -= dx / len * Math.min(10, tr.width / 3); y2 -= dy / len * Math.min(10, tr.height / 3);
-      aimArrow(svg, x1, y1, x2, y2, kind, { still: false });
+      aimArrow(svg, x1, y1, x2, y2, kinds[t] || kind, { still: false });
+    });
+    if (oc) oc.tags.filter(t => (it.targets || []).indexOf(t.id) < 0).slice(0, 3).forEach(t => {   // betroffen, aber nicht gewaehlt (Flaechenwirkung): Pfeil von der Quelle
+      const to = S.el.table.querySelector('.card[data-card-id="' + t.id + '"]'); if (!to) return; const tr = to.getBoundingClientRect(); if (tr.width < 4) return;
+      const x1 = fr.left + fr.width / 2 - gr.left, y1 = fr.top + fr.height / 2 - gr.top; let x2 = tr.left + tr.width / 2 - gr.left, y2 = tr.top + tr.height / 2 - gr.top; const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1; x2 -= dx / len * 10; y2 -= dy / len * 10;
+      aimArrow(svg, x1, y1, x2, y2, t.kind, { still: true });
     });
     const dst = chDest(it), pd = myDecision();
     if (dst && ((it === top && pd && pd.kind === 'priority') || it.id === hoverId)) {   // Pfeil Zieleinheit -> Zielort ("wohin wird bewegt")
@@ -28305,9 +28496,9 @@ function onClick(e) {
     const tp = e.target; if (tp.closest && tp.closest('.apanel')) return;
     const ab2 = abadgeAt(e); const cc = tp.closest && tp.closest('[data-card-id]');
     const nid = ab2 ? ab2.getAttribute('data-ab') : cc && !cc.closest('.preview') ? cc.getAttribute('data-card-id') : null;
-    closeAP(); if (!(nid && apEligible(nid))) { e.stopPropagation(); e.preventDefault(); return; }
+    closeAP(); if (!(nid && bubbleEligible(nid))) { e.stopPropagation(); e.preventDefault(); return; }
   }
-  { const ab = abadgeAt(e); if (ab) { e.stopPropagation(); e.preventDefault(); openAP(ab.getAttribute('data-ab'), ab.closest('.cw') || ab); return; } }   // v12: Abzeichen = Panel
+  { const ab = abadgeAt(e); if (ab && bubbleEligible(ab.getAttribute('data-ab'))) { e.stopPropagation(); e.preventDefault(); openAP(ab.getAttribute('data-ab'), ab.closest('.cw') || ab); return; } }   // v13: Abzeichen einer Karte ohne jetzt nutzbare Aktion verschluckt den Klick nicht mehr (Nachbarkarte im Stapel)   // v12: Abzeichen = Panel
   { const pvTp = e.target && e.target.closest && e.target.closest('.preview .tp.abl'); if (pvTp) { const pc = pvTp.closest('.preview').getAttribute('data-pv-card'); if (pc && apEligible(pc)) { openAP(pc, S.hoverEl || null); return; } } }   // Klick auf die umrandete Textzeile der Vorschau oeffnet ebenfalls das Panel
   if (e.target && e.target.isConnected === false) return;   // Ziel wurde vom eigenen Handler schon neu gerendert (sonst doppelter Umschalter)
   if (performance.now() - (S.dragEnd || 0) < 350) { e.stopPropagation(); return; }
@@ -28319,6 +28510,8 @@ function onClick(e) {
   const pile = t.closest('[data-pile]');
   if (pile) { openPile(+pile.getAttribute('data-owner'), pile.getAttribute('data-pile')); return; }
   let ce = t.closest('[data-card-id]');
+  { const pc = S.pdCard; if (pc && e.clientX != null && performance.now() - pc.t < 1200 && Math.hypot(e.clientX - pc.x, e.clientY - pc.y) < 8 && (!ce || ce.getAttribute('data-card-id') !== pc.id) && !t.closest('.preview, .popover, .modal-host, .apanel')) { const n = [...document.querySelectorAll('.table .card[data-card-id="' + pc.id + '"]')].find(q => q.isConnected && q.getBoundingClientRect().width > 4 && !q.closest('.preview')); if (n) ce = n; } }
+  if (!ce && e.clientX != null && (e.clientX || e.clientY)) { const pt = document.elementFromPoint(e.clientX, e.clientY); if (pt && pt !== t && t.contains(pt)) ce = pt.closest('[data-card-id]'); }   // v13: Ziel wurde zwischen Tippen-Beginn und -Ende neu gezeichnet: Klick landet auf dem Container -> Karte am Berührungspunkt nehmen
   if (!ce) { const w = t.closest('.cw.g-cand, .cw.g-play, .cw.board'); if (w && !w.closest('.preview, .popover, .modal-host')) ce = w.querySelector('[data-card-id]'); }   // Klick auf den Rahmen (gedrehte / erschoepfte Karte): zaehlt als Klick auf die Karte
   { const dsel = myDecision(); const selecting = dsel && (dsel.kind === 'targets' || dsel.kind === 'mulligan' || dsel.kind === 'pay') && ce && (dsel.kind === 'pay' || candSet(dsel).has(ce.getAttribute('data-card-id')));
     if (ce && S.touch && !selecting && ce.closest('.hand-me')) { const hid = ce.getAttribute('data-card-id'); if (S.peek !== hid) { if (!S.peek) S.peekAx = null; S.peek = hid; applyPeek(hid); return; } } }
@@ -28413,7 +28606,7 @@ function genericLabel(a) {
 }
 function hideBlockedWhy(id) { const c = S.view && S.view.computed && S.view.computed[id]; return c && typeof c.hideBlocked === 'string' && c.hideBlocked ? c.hideBlocked : null; }
 function handleCard(id, el, ev) {
-  { const d0 = myDecision(); if (apEligible(id) && (!d0 || d0.kind === 'main' || d0.kind === 'priority')) { openAP(id, el); return true; } }   // v12: eigene Karte mit Faehigkeit -> immer dasselbe Panel
+  { const d0 = myDecision(); const multi = !!S.sel.length || !!(ev && (ev.ctrlKey || ev.shiftKey || ev.metaKey)); if ((apEligible(id) || (movableOwn(id) && !multi)) && (!d0 || d0.kind === 'main' || d0.kind === 'priority')) { openAP(id, el); return true; } }   // v12: eigene Karte mit Faehigkeit -> immer dasselbe Panel
   const d = myDecision(); const loc = S.loc[id];
   if (!d) { if (loc && loc.pi === S.view.me && (loc.zone === 'hand' || loc.zone === 'championZone') && S.inGame) { toast(S.view.active === S.view.me ? 'Wait – another decision is pending right now.' : 'Not your turn – you can play cards when it is your turn or you have priority.', 'info'); return true; } return false; }
   if (d.kind === 'pay') return payToggleRune(id);
@@ -28527,6 +28720,7 @@ function moveHandCard(id, dir) {   // Handy: angehobene Karte um eine Stelle ver
   ids.splice(i, 1); ids.splice(j, 0, id); S.handOrder = ids; refresh(); return true;
 }
 function onPDown(e) {
+  { const c0 = e.target && e.target.closest ? e.target.closest('.card[data-card-id]') : null; S.pdCard = c0 && !c0.closest('.preview, .popover, .modal-host, .apanel') ? { id: c0.getAttribute('data-card-id'), x: e.clientX, y: e.clientY, t: performance.now() } : null; }   // v13: Karte unter dem Zeiger bei Beginn (Hover-Hub / Neuzeichnen darf den Klick nicht auf eine Nachbarkarte lenken)
   rdDown(e);
   if (e.pointerType === 'touch' && e.isPrimary !== false) { const t0 = e.target.closest ? e.target.closest('[data-card-id],[data-def-id]') : null; if (t0 && !t0.closest('.preview') && !t0.closest('.apanel') && !S.ap) lpStart(e, t0); }
   if (e.pointerType === 'touch' && !S.drag) { const th = e.target.closest ? e.target.closest('.hand-me .card[data-card-id]') : null; if (th && S.inGame) hbDown(e, th); }
@@ -28574,11 +28768,14 @@ function dragCleanupListeners() {
    Ziehen (oder Klick -> Pfeil haengt am Cursor -> Ziel klicken): die Karte bleibt angehoben in der Hand, eine kleine Geisterkarte
    haengt am Zeiger, ein Pfeil zeigt die Absicht (Stil nach Art), rechts eine Info-Kachel. Loslassen ueber gueltigem Ziel fuehrt aus, sonst Abbruch. */
 const AIM = {
-  place: { col: ['#4aa8ff', '#e2f1ff'], name: 'Place' }, move: { col: ['#4ee08a', '#e6fff0'], name: 'Move' },
-  dmg: { col: ['#ff4a3a', '#ffd9a8'], name: 'Damage' }, buff: { col: ['#ffc933', '#fff6d6'], name: 'Buff' },
+  place: { col: ['#4aa8ff', '#e2f1ff'], name: 'Place' }, move: { col: ['#4aa8ff', '#e2f1ff'], name: 'Move' },
+  dmg: { col: ['#ff4a3a', '#ffd9a8'], name: 'Damage' }, buff: { col: ['#4ee08a', '#e6fff0'], name: 'Buff' },
   heal: { col: ['#4ee08a', '#e6fff0'], name: 'Heal' }, ctrl: { col: ['#b07bff', '#eadcff'], name: 'Control' },
+  zone: { col: ['#b07bff', '#eadcff'], name: 'Banish / return' }, debuff: { col: ['#ffd23a', '#fff6c8'], name: 'Stun / weaken' },
+  res: { col: ['#e6c477', '#fff2c9'], name: 'Resources / draw' }, choose: { col: ['#9aa6ba', '#e6ebf4'], name: 'Choose' },
   equip: { col: ['#aab8cc', '#ffffff'], name: 'Equip' }, spell: { col: ['#5fd0ff', '#e0f6ff'], name: 'Spell' }
 };
+const AIM_ICO = { dmg: '\u2694', buff: '\u25B2', heal: '\u25B2', zone: '\u27F2', ctrl: '\u27F2', move: '\u279C', place: '\u279C', debuff: '\u270B', res: '\u25C6', choose: '?' };   // Symbol an der Pfeilspitze: Form + Farbe (auch ohne Farbsehen lesbar)
 function candSide(ids) {
   if (!ids || !ids.size) return null; let m = 0, o = 0;
   ids.forEach(id => { const l = S.loc[id]; const c = l && l.card; if (!c) return; const ctl = c.controller != null ? c.controller : l.pi; if (ctl === S.view.me) m++; else o++; });
@@ -28662,6 +28859,7 @@ function aimArrow(svg, x1, y1, x2, y2, kind, o) {
     T.appendChild(sv('rect', { x: -10, y: -5, width: 12, height: 10, rx: 5, class: 'eq-link', fill: 'none' })); T.appendChild(sv('rect', { x: -2, y: -5, width: 12, height: 10, rx: 5, class: 'eq-link', fill: 'none' }));
   } else T.appendChild(sv('circle', { r: 11, class: 'pt-ring', fill: 'none' }));
   g.appendChild(T);
+  { const ico = AIM_ICO[kind]; if (ico) { const ix = x2 - hx * 30, iy = y2 - hy * 30, ig = sv('g', { class: 'aim-ico', transform: 'translate(' + ix.toFixed(1) + ',' + iy.toFixed(1) + ')' }); ig.appendChild(sv('circle', { r: 10, class: 'aim-ico-bg' })); const tx_ = sv('text', { class: 'aim-ico-t', 'text-anchor': 'middle', y: 4 }); tx_.textContent = ico; ig.appendChild(tx_); g.appendChild(ig); } g.setAttribute('data-kind', kind); }
   if (fxFull() && !o.still && (kind === 'buff' || kind === 'heal' || kind === 'spell')) for (let i = 0; i < 4; i++) { const c = sv('circle', { r: i % 2 ? 2 : 3, fill: C[1], class: 'aim-sp' }); c.appendChild(sv('animateMotion', { dur: (1.1 + i * .13) + 's', begin: (i * .27) + 's', repeatCount: 'indefinite', path: d })); g.appendChild(c); }
   svg.appendChild(g); return g;
 }
@@ -28694,9 +28892,19 @@ function liveArrow(D) {
   if (Math.hypot(x2 - x1, y2 - y1) < 46) return;
   aimArrow(svg, x1, y1, x2, y2, D.intent, { ok, still: true });
 }
+function semKind(text, hasTarget) {   // Wirkungsart aus dem Satz (Rueckfall, wenn keine Vorschau vorliegt)
+  const t = String(text || '');
+  if (/\bdeals? (\d+|X) to\b|\bdeals?\b[^.\n]*\bdamage|\bkills?\b|\bdestroy|\bSchaden|\btöte/i.test(t)) return 'dmg';
+  if (/\bbanish|\brecycle|\breturn\b[^.\n]*(hand|deck|trash)|\bto (its|their|your) owner'?s? hand|\bdiscard|verbann|auf die Hand/i.test(t)) return 'zone';
+  if (/\bmove\b[^.\n]*(base|battlefield|unit)|\bswap\b|Basis bewege/i.test(t)) return 'move';
+  if (/\bstun|\bexhaust|\bdisarm|\breduce|-\d|\bweaken|betäub|erschöpf/i.test(t)) return 'debuff';
+  if (/\bbuff|\bheal|\bready\b|\+\d|\bgive\b[^.\n]*(might|keyword)|\bshield|\btank|stärk|bereit/i.test(t)) return 'buff';
+  if (/\bdraw|\bchannel|\bgain\b[^.\n]*(energy|power|XP)|\badd\b[^.\n]*(energy|power)|\bXP\b/i.test(t)) return 'res';
+  return hasTarget ? 'choose' : 'spell';
+}
 function chainIntent(it) {
   const inf = it.defId ? ci(it.defId) : { text: '', textDe: '' };
-  return spellKind({ text: (it.text || '') + ' ' + (inf.text || ''), textDe: inf.textDe || '' }, candSide(new Set(it.targets || [])));
+  return semKind((it.text || '') + ' ' + (inf.text || '') + ' ' + (inf.textDe || ''), !!(it.targets || []).length);
 }
 // Laufende Zielwahl (Entscheidung "targets"): Pfeil von der Quelle zum Zeiger, rastet auf gueltigem Ziel ein
 function tgActive() {
@@ -28874,7 +29082,7 @@ function endDrag() {
   if (S.aimTile) { S.aimTile.remove(); S.aimTile = null; }
   S.root.classList.remove('is-dragging'); if (D) S.root.classList.remove('aim-' + D.intent); S.root.removeAttribute('data-aim');
   if (D) D.ids.forEach(id => { const n = S.root.querySelector('[data-fx="' + id + '"]'); if (n) n.classList.remove('dragging'); });
-  updateDestClasses();
+  updateDestClasses(); sweepGhosts();
   if (S.pendingView) applyView(S.pendingView);
 }
 function snapBack(D) {
@@ -28882,9 +29090,10 @@ function snapBack(D) {
   if (!S.fxOn || !g.animate) { g.remove(); return; }
   const o = aimOrigin(D);
   const a = g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: 'translate(' + (o.x - 40) + 'px,' + (o.y - 30) + 'px) scale(.6)', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.2,.85,.3,1)', fill: 'forwards' });
-  a.onfinish = () => g.remove(); a.oncancel = () => g.remove();
+  a.onfinish = () => g.remove(); a.oncancel = () => g.remove(); setTimeout(() => g.remove(), 450);   // Rueckfall: Animation kann ausbleiben (Tab im Hintergrund, skipFx)
   S.anims.push(a);
 }
+function sweepGhosts() { setTimeout(() => { if (S.drag || !S.el.fx) return; S.el.fx.querySelectorAll('.drag-ghost').forEach(n => { if (n !== S.dropGhost) n.remove(); }); }, 700); }   // v13: nie ein verwaister Zieh-Geist (fx-Reinigung laesst .drag-ghost bewusst stehen)
 function onPCancel() { if (S.drag) { const D = S.drag; snapBack(D); endDrag(); } else { S.pd = null; dragCleanupListeners(); } }
 function onPUp(e) {
   const pd = S.pd; if (!pd) { dragCleanupListeners(); return; }
@@ -28926,7 +29135,7 @@ function aimFinish(x, y) {
       showPopover(null, variants.some(a => a.type === 'hide') ? 'Play or hide face down' : 'How to play?', variants.map(a => ({ label: actLabel(a, (S.loc[D.id] && S.loc[D.id].card.defId) || null), sub: a.type === 'play' ? playSub(a, (S.loc[D.id] && S.loc[D.id].card.defId) || null) : 'Face down, only you see it · ' + splitCostText(a, null, 'hide'), ico: a.type === 'hide' ? eyeSlashIcon(18) : null, cls: a.type === 'hide' ? 'hide' : 'play', run: () => { if (target) S.autoT = { forCard: D.id, target }; send(a); } })), { x, y });
       return;
     }
-    if (D.ghost) { S.dropGhost = D.ghost; D.ghost.classList.add('landed'); }
+    if (D.ghost) { if (S.dropGhost && S.dropGhost !== D.ghost) S.dropGhost.remove(); S.dropGhost = D.ghost; D.ghost.classList.add('landed'); }
     clearTimeout(S.dropT); S.dropT = setTimeout(() => { if (S.dropGhost) { dropFail(); } }, 900);
     if (target) S.autoT = { forCard: D.id, target };
     endDrag(); send(act);
@@ -28935,6 +29144,7 @@ function aimFinish(x, y) {
     else if (D.kind === 'play' && D.spell && D.tprobe === 'set') toast('No valid target – drag the spell onto a glowing target.', 'info');
     else if (r.zoneEl && D.kind === 'play') toast(hideBlockedWhy(D.id) && r.zoneEl.classList.contains('bf') ? 'Cannot hide: ' + hideBlockedWhy(D.id) : 'This card cannot be played there.', 'info');
     else if (r.zoneEl && D.kind === 'move') toast('This unit cannot move there.', 'info');
+    else if (D.kind === 'move' && D.dests && D.dests.size) toast('Drop the unit on a glowing battlefield or your base.', 'info');
     snapBack(D); endDrag();
   }
 }
@@ -29510,11 +29720,9 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   }
   // Kette: neue Elemente gross zeigen, dann ins Panel; aufgeloeste Elemente gross aufleuchten
   const pids = {}, nids = {}; (pv.chain || []).forEach(i => { pids[i.id] = i; }); (v.chain || []).forEach(i => { nids[i.id] = i; });
-  (v.chain || []).forEach(it => {
-    if (pids[it.id]) return;
-    const el = cur['chain:' + it.id]; if (!el) return;
+  const showNewItem = (it, el) => {
     const org = originOf(it), opp2 = it.controller !== v.me, col = hexRgb(org.col);
-    const hold = opp2 ? SH.hold : 0;
+    const hold = opp2 ? (it.virtual ? Math.max(SH.hold, 1800) : SH.hold) : 0;   // gleich im selben Lauf aufgeloest: trotzdem mind. 1,8 s lesbar
     const srcEl = org.type === 'hand' ? null : cur[it.originId || it.sourceId || it.cardId];
     let from = ff[it.cardId] || snap.rect[it.cardId] || (srcEl && srcEl.getBoundingClientRect()) || null;
     if (org.type === 'hand' && !from && opp2) from = oppHandRect(it.controller);
@@ -29535,6 +29743,15 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     }, 1, { stage: SH.fly + hold + 400 });
     flips['chain:' + it.id] = { skip: true };
     if (opp2) pushLast(it.defId, cap);
+  };
+  (v.chain || []).forEach(it => { if (pids[it.id]) return; const el = cur['chain:' + it.id]; if (!el) return; showNewItem(it, el); });
+  // v13: Gegner-Zauber/-Faehigkeit, die im selben Engine-Lauf auf die Kette kam UND aufgeloest wurde (z. B. weil ich nichts erwidern kann und automatisch passe):
+  // steht in keiner Kette, nur in den Ereignissen (chainAdd) -> trotzdem als Showcase "X plays Y" zeigen, danach "Y resolves" (eigener Schritt)
+  if (opp) evNew.filter(e => e.type === 'chainAdd' && e.itemId && !pids[e.itemId] && !nids[e.itemId] && e.player !== v.me && e.defId && (S.fxOn !== false)).slice(0, 3).forEach(e => {
+    const vit = { id: e.itemId, defId: e.defId, cardId: e.sourceId, controller: e.player, kind: e.from === 'trigger' || e.from === 'ability' ? e.from : 'spell', targets: (e.targetIds || []).slice(), origin: e.origin, originId: e.originId, text: e.text, virtual: true };
+    showNewItem(vit, null);
+    step(OW(900), d => { caption(ci(e.defId).name + ' resolves', d, 'effect', null, S.stageRect); sfx('chain_resolve', d + 200, { domain: domOf(e.defId) }); }, 1, { stage: 600 + 600 * kt });
+    S.chRes = { outcome: 'resolved', name: ci(e.defId).name, text: 'Resolved with no response from you', until: Date.now() + 3600 };
   });
   (pv.chain || []).forEach(it => {
     if (nids[it.id]) return;
@@ -30375,6 +30592,7 @@ function fanDown(e) {
   if (!M.on || e.pointerType !== 'touch' || F.g || e.isPrimary === false) return; const s = S(), x = X(); if (!s || !x || !fanActive() || s.drag) return;
   const t = e.target; if (t && t.closest && t.closest('.popover, .modal-host, .modal, .preview, .sidebar, .over-host, .apanel, .actionbox, .decide, .dcard, .tour, .prompt, .m-fanact')) return;
   const G = fanGeo(); if (!G) { return; }
+  if (!F.sticky && t && t.closest && t.closest('[data-card-id]') && !t.closest('.hand-me')) return;   // v13: Einheit der Basisreihe, die in den Faecherstreifen ragt: Tipp gehoert dem Brett (Aktionsblase), nicht der Hand
   const ids = fanIds(), px = e.clientX, py = e.clientY;
   const inStrip = py >= G.fanTop - 14 && px >= G.hr.left - 8 && px <= G.hr.right + 8;
   let lr = null; if (F.sticky) lr = fanLiftRect(G, F.sticky); const inLift = !!lr && px >= lr.left && px <= lr.right && py >= lr.top && py <= lr.bottom;
