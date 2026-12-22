@@ -60,6 +60,7 @@ cards.zdecks.rad.js
 cards.zdecks.sfd.js
 cards.zdecks.unl.js
 cards.zdecks.ven.js
+cards.zteam.js
 engine.js
 ai.js
 net.js

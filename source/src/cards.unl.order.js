@@ -22,9 +22,9 @@
   // Heroic Charge: Eine eigene Einheit +1 Macht (Zug) und betaeube eine gegnerische Einheit an ihrem Ort.
   define('unl-155', { textDe: 'Aktion. Eine eigene Einheit erhält +1 Macht in diesem Zug und eine gegnerische Einheit an ihrem Ort wird betäubt.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit (+1 Might) at a location with an enemy unit.', min: 1, max: 1,
-        cand: c => ids(atBf(friendly(c)).filter(u => c.E.unitsAtZone(c.state, u.zone).some(x => x.controller !== c.controller))) },
+        cand: c => ids(atBf(friendly(c)).filter(u => c.E.unitsAtZone(c.state, u.zone).some(x => RB.foe(x.controller, c.controller)))) },
       { key: 'foe', prompt: 'Choose an enemy unit at the same location (Stun).', min: 1, max: 1,
-        cand: c => { const u = c.E.getCard(c.state, (c.choices.unit || [])[0]); return u ? ids(c.E.unitsAtZone(c.state, u.zone).filter(x => x.controller !== c.controller))
+        cand: c => { const u = c.E.getCard(c.state, (c.choices.unit || [])[0]); return u ? ids(c.E.unitsAtZone(c.state, u.zone).filter(x => RB.foe(x.controller, c.controller)))
           : ids(atBf(enemy(c)).filter(x => friendly(c).some(f => f.zone === x.zone))); } }],   // ohne Wahl (Legalitaetspruefung): Obermenge
     resolve(c) { const u = c.tc('unit')[0], f = c.tc('foe')[0];
       if (u) { c.E.addMod(u, { might: 1, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(u) + ' +1 Might (this turn).'); }
@@ -42,7 +42,7 @@
   // Ultrasoft Poro: [T]: Spiele zwei Bird-Tokens (nur an einem Battlefield).
   define('unl-160', { textDe: 'Erschöpfen: Spiele zwei Bird-Tokens (1 Macht, Deflect). Nur an einem Battlefield nutzbar.',
     activated: [{ text: 'Exhaust: play two Bird tokens.', cost: { exhaust: true }, condition: c => !!c.card && c.card.zone !== 'base',
-      resolve(c) { for (let i = 0; i < 2; i++) c.E.createToken(c.state, c.controller, 'bird', 'base', { played: true }); c.log('plays two Bird tokens to base.'); } }] });
+      resolve(c) { c.playTokens('bird', 2); } }] });
   // Divining Shells: Vision. Aktion: Kill this, [T]: Eine Einheit +2 Macht (Zug).
   define('unl-161', { textDe: 'Vision. Aktion: Töte dies, erschöpfe: Eine Einheit erhält +2 Macht in diesem Zug.',
     triggers: [{ on: 'play', vision: true, text: 'Vision: look at the top card; you may recycle it.',
@@ -58,9 +58,8 @@
   define('unl-164', { textDe: 'Du darfst 3 XP als Zusatzkosten zahlen. Wenn du mich spielst, tötet jeder Spieler eine eigene Einheit. Hast du die Zusatzkosten bezahlt, tötest du keine.',
     extraCost: { xp: 3 },
     triggers: [{ on: 'play', text: 'I am played: each player kills one of their own units.',
-      steps: [c => { if (c.paid || c.ev.extra) return; const own = ids(friendly(c)); if (own.length) c.askCards({ key: 'me', prompt: 'Safety Inspector: choose a friendly unit that dies.', candidates: own, min: 1, max: 1 }); },
-        c => { const own = ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === c.oppIdx)); if (own.length) c.askCards({ key: 'foe', player: c.oppIdx, prompt: 'Safety Inspector: choose a friendly unit that dies.', candidates: own, min: 1, max: 1 }); },
-        c => { for (const id of (c.mem.me || []).concat(c.mem.foe || [])) { const u = c.E.getCard(c.state, id); if (u && c.E.isUnit(u) && u.zone !== 'trash') { c.E.kill(c.state, u); c.log('kills ' + c.E.cardName(u) + '.'); } } }] }] });
+      steps: [...H.eachSeat((c, p, k) => { if (k === 0 && (c.paid || c.ev.extra)) return; const own = ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === p)); if (own.length) c.askCards({ key: ['me', 'foe', 'k2', 'k3'][k], player: p, prompt: 'Safety Inspector: choose a friendly unit that dies.', candidates: own, min: 1, max: 1 }); }),
+        c => { for (const id of [].concat(c.mem.me || [], c.mem.foe || [], c.mem.k2 || [], c.mem.k3 || [])) { const u = c.E.getCard(c.state, id); if (u && c.E.isUnit(u) && u.zone !== 'trash') { c.E.kill(c.state, u); c.log('kills ' + c.E.cardName(u) + '.'); } } }] }] });
   // Shadow's Call: Eigene Einheit ohne Temporary erhaelt Temporary. Ziehe 2.
   define('unl-165', { textDe: 'Wähle eine eigene Einheit ohne Temporary. Sie erhält Temporary. Ziehe 2.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit without Temporary.', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !c.E.hasKeyword(c.state, u, 'Temporary'))) }],
@@ -82,7 +81,7 @@
   // Vi, Peacekeeper: Ambush. Wenn ich angreife, betaeube eine gegnerische Einheit hier.
   define('unl-176', { textDe: 'Ambush. Wenn ich angreife, betäube eine gegnerische Einheit hier.',
     triggers: [{ on: 'attack', text: 'I attack: Stun an enemy unit here.',
-      targets: [{ key: 'foe', prompt: 'Vi: choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : []) }],
+      targets: [{ key: 'foe', prompt: 'Vi: choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : []) }],
       resolve(c) { const f = c.tc('foe')[0]; if (f) { c.E.stunCard(c.state, f, c.controller); c.log('stuns ' + c.E.cardName(f) + '.'); } } }] });
   // Poppy, Defender of the Meek: Optional 3 XP; dann kostet sie 3 weniger. Ambush, Tank.
   define('unl-178', { textDe: 'Du darfst 3 XP als Zusatzkosten zahlen; dann koste ich [3] weniger. Ambush. Tank.', extraCost: { xp: 3 }, costMod: c => (c.paid ? { energy: -3 } : null) });

@@ -13,7 +13,7 @@
   // Hexplosive Minefield (Ziggs): Kille beliebig viele eigene Bomb-Token. Am Zugende spiele ebenso viele Bomb-Token an ein einzelnes Battlefield.
   // Die Anzahl steht im Zug-Flag 'minefield:<id>'; der Trigger liegt am Zauber im Trash und feuert beim Zugende (vor dem Aufraeumen).
   define('rad-142', { textDe: 'Aktion. Töte beliebig viele eigene Bomb-Token. Am Zugende spiele ebenso viele Bomb-Token an ein einzelnes Battlefield.',
-    targets: [{ key: 'bomb', prompt: 'Hexplosive Minefield: choose any number of friendly Bomb tokens (kill).', min: 0, max: 99, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller && isBomb(g))) }],
+    targets: [{ key: 'bomb', prompt: 'Hexplosive Minefield: choose any number of friendly Bomb tokens (kill).', min: 0, max: 99, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller) && isBomb(g))) }],
     resolve(c) {
       let n = 0;
       for (const g of c.tc('bomb')) if (c.E.gearOnBoard(c.state).indexOf(g) >= 0) { c.E.kill(c.state, g); n++; }
@@ -45,7 +45,7 @@
     c => {
       if (c.mem.m === 0) { c.draw(1); c.log('draws 1 card (The Ball).'); return; }
       const g = c.E.getCard(c.state, c.src.id), zone = g && g.zone; if (!zone || zone === 'base') return;
-      for (const u of c.E.unitsAtZone(c.state, zone).filter(x => x.controller !== c.controller)) c.damage(u, 2);
+      for (const u of c.E.unitsAtZone(c.state, zone).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, 2);
       c.log('deals damage to enemy units at ' + c.E.bfName(c.state, zone) + ' 2 damage each.');
     }];
   define('rad-146', { textDe: 'Deploy. Ganking, solange dies eine Einheit ist. Wenn du dies spielst oder bewegst, wähle eines: Ziehe 1 Karte; oder füge gegnerischen Einheiten hier 2 Schaden zu.',
@@ -71,15 +71,15 @@
   define('rad-150', { textDe: 'Equip: [A] oder erschöpfe eine eigene Einheit. +3 Macht und Ganking für die Einheit.', gives: ['Ganking'], equip: { any: 1 },
     activated: [
       { text: 'Equip: exhaust a friendly unit', equip: true, cost: {},
-        targets: [ownUnitSpec, { key: 'tired', cost: true, costAction: 'exhaust', prompt: 'Equip cost: exhaust a friendly unit.', min: 1, max: 1, cand: c => ids(myUnits(c).filter(u => !u.exhausted)) }],
-        condition: c => !!c.card && !c.card.attachedTo && myUnits(c).some(u => !u.exhausted), resolve: attachRes }] });
+        targets: [ownUnitSpec, { key: 'tired', cost: true, costAction: 'exhaust', prompt: 'Equip cost: exhaust a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !u.exhausted)) }],
+        condition: c => !!c.card && !c.card.attachedTo && friendly(c).some(u => !u.exhausted), resolve: attachRes }] });
 
   // Demacian Standard (Jarvan IV): [Deploy]. Greifen eigene Einheiten hier an, gib einer von ihnen +2 Macht (Zug). Haeltst du hier, darfst du dies auf die Hand zurueckgeben.
   define('rad-156', { textDe: 'Deploy. Wenn eigene Einheiten hier angreifen, erhält eine von ihnen +2 Macht in diesem Zug. Wenn du hier hältst, darfst du dies auf deine Hand zurückgeben.',
     triggers: [
       { on: 'attackAt', who: 'you', here: true, text: 'Demacian Standard: an attacking unit gets +2 Might.',
-        condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => u.controller === c.controller && u.attacking),
-        steps: [c => { const z = c.card && c.card.zone; if (!z) return; c.askCards({ key: 'u', prompt: 'Demacian Standard: which attacking unit gets +2 Might?', candidates: ids(c.E.unitsAtZone(c.state, z).filter(u => u.controller === c.controller && u.attacking)), min: 1, max: 1 }); },
+        condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => RB.ally(u.controller, c.controller) && u.attacking),
+        steps: [c => { const z = c.card && c.card.zone; if (!z) return; c.askCards({ key: 'u', prompt: 'Demacian Standard: which attacking unit gets +2 Might?', candidates: ids(c.E.unitsAtZone(c.state, z).filter(u => RB.ally(u.controller, c.controller) && u.attacking)), min: 1, max: 1 }); },
           c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u) { c.E.addMod(u, { might: 2, until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' +2 Might (this turn).'); } }] },
       { on: 'hold', who: 'you', here: true, text: 'You hold here: return Demacian Standard to hand?',
         steps: [c => { if (c.card) c.askMay({ key: 'back', prompt: 'Return Demacian Standard to hand?' }); },

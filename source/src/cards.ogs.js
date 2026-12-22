@@ -18,17 +18,17 @@
   add({ id: 'legend_garen', name: 'Garen, Might of Demacia', type: 'legend', supertypes: ['Champion'], domains: ['Body', 'Order'], tags: ['Garen'],
     textDe: 'Wenn du eroberst und dort 4+ eigene Einheiten hast: ziehe 2 Karten.',
     triggers: [{ on: 'conquer', text: 'Conquer with 4+ units: Draw 2.',
-      condition: c => c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller === c.controller).length >= 4,
-      resolve(c) { if (c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller === c.controller).length >= 4) c.draw(2); } }] });
+      condition: c => c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.ally(u.controller, c.controller)).length >= 4,
+      resolve(c) { if (c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.ally(u.controller, c.controller)).length >= 4) c.draw(2); } }] });
   add({ id: 'legend_lux', name: 'Lux, Lady of Luminosity', type: 'legend', supertypes: ['Champion'], domains: ['Mind', 'Order'], tags: ['Lux'],
     textDe: 'Wenn du einen Zauber spielst, der 5+ kostet: ziehe 1 Karte.',
     triggers: [{ on: 'spellPlayed', text: 'Spell with cost 5+: Draw 1.', condition: c => c.ev.cost >= 5, resolve(c) { c.draw(1); } }] });
   add({ id: 'legend_yi', name: 'Master Yi, Wuju Bladesman', type: 'legend', supertypes: ['Champion'], domains: ['Calm', 'Body'], tags: ['Master Yi'],
     textDe: 'Verteidigt eine eigene Einheit allein, erhält sie +2 Macht.',
     mightMod(state, src, t) {
-      if (!t.defending || t.controller !== src.owner) return 0;
+      if (!t.defending || RB.foe(t.controller, src.owner)) return 0;
       const b = state.battlefields.find(x => x.id === t.zone); if (!b) return 0;
-      return b.units.filter(u => u.controller === t.controller && u.defending).length === 1 ? 2 : 0;
+      return b.units.filter(u => RB.ally(u.controller, t.controller) && u.defending).length === 1 ? 2 : 0;
     } });
 
   // ================= Annie (Fury/Chaos) =================
@@ -87,13 +87,13 @@
     textDe: 'Vision. Darf auf ein offenes Battlefield gespielt werden.',  });
   spell('firestorm', 'Firestorm', ['Fury'], 6, 1, {
     textDe: 'Wähle ein Battlefield: 3 Schaden an alle gegnerischen Einheiten dort.',
-    targets: [{ key: 'bf', prompt: 'Choose a battlefield with enemy units.', min: 1, max: 1, cand: c => c.state.battlefields.filter(b => b.units.some(u => u.controller !== c.controller)).map(b => b.id) }],
-    resolve(c) { const id = c.t('bf')[0]; if (!id) return; for (const u of c.E.unitsAtZone(c.state, id).filter(x => x.controller !== c.controller)) c.damage(u, 3); } });
+    targets: [{ key: 'bf', prompt: 'Choose a battlefield with enemy units.', min: 1, max: 1, cand: c => c.state.battlefields.filter(b => b.units.some(u => RB.foe(u.controller, c.controller))).map(b => b.id) }],
+    resolve(c) { const id = c.t('bf')[0]; if (!id) return; for (const u of c.E.unitsAtZone(c.state, id).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, 3); } });
 
   // ================= Garen (Body/Order) =================
   unit('garen_commander', 'Garen, Commander', ['Order'], 6, 1, 5, { supertypes: ['Champion'], tags: ['Elite', 'Garen', 'Demacia'],
     textDe: 'Andere eigene Einheiten am selben Ort haben +1 Macht.',
-    mightMod(state, src, t) { return (t !== src && t.controller === src.controller && src.zone !== 'hand' && t.zone === src.zone && defs[t.defId].type === 'unit') ? 1 : 0; } });
+    mightMod(state, src, t) { return (t !== src && RB.ally(t.controller, src.controller) && src.zone !== 'hand' && t.zone === src.zone && defs[t.defId].type === 'unit') ? 1 : 0; } });
   unit('garen_rugged', 'Garen, Rugged', ['Body'], 6, 1, 5, { supertypes: ['Champion'], keywords: { Assault: 2, Shield: 2 }, tags: ['Elite', 'Garen', 'Demacia'],
     textDe: 'Assault 2, Shield 2: +2 Macht als Angreifer bzw. Verteidiger.' });
   spell('confront', 'Confront', ['Body'], 2, 0, { keywords: { Action: true },
@@ -107,7 +107,7 @@
   unit('crackshot_corsair', 'Crackshot Corsair', ['Body'], 3, 0, 3, { tags: ['Pirate', 'Bilgewater'],
     textDe: 'Wenn sie angreift: 1 Schaden an eine gegnerische Einheit dort.',
     triggers: [{ on: 'attack', text: '1 damage to an enemy unit here.',
-      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here.', min: 1, max: 1, cand: c => c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : [] }],
+      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here.', min: 1, max: 1, cand: c => c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : [] }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, 1); } }] });
   unit('faithful_manufactor', 'Faithful Manufactor', ['Order'], 3, 0, 2, { tags: ['Piltover'],
     textDe: 'Wenn du sie spielst: spiele einen Recruit-Token (1 Macht) an ihren Ort.',
@@ -125,8 +125,8 @@
   unit('dune_drake', 'Dune Drake', ['Body'], 5, 0, 5, { tags: ['Dragon', 'Shurima'],
     textDe: 'Wenn sie angreift: +2 Macht in diesem Zug, falls dort eine bereite gegnerische Einheit steht.',
     triggers: [{ on: 'attack', text: '+2 Might (ready enemy unit here).',
-      condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => u.controller !== c.controller && !u.exhausted),
-      resolve(c) { if (c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => u.controller !== c.controller && !u.exhausted)) c.E.addMod(c.card, { might: 2, until: 'endOfTurn' }); } }] });
+      condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => RB.foe(u.controller, c.controller) && !u.exhausted),
+      resolve(c) { if (c.card && c.E.unitsAtZone(c.state, c.card.zone).some(u => RB.foe(u.controller, c.controller) && !u.exhausted)) c.E.addMod(c.card, { might: 2, until: 'endOfTurn' }); } }] });
   unit('petty_officer', 'Petty Officer', ['Order'], 5, 0, 5, { keywords: { Assault: 1 }, tags: ['Pirate', 'Bilgewater'], textDe: 'Assault: +1 Macht als Angreifer.' });
   spell('decisive_strike', 'Decisive Strike, Garen', ['Body', 'Order'], 5, 1, { supertypes: ['Signature'], keywords: { Action: true }, tags: ['Garen'],
     textDe: 'Action: Alle eigenen Einheiten erhalten +2 Macht in diesem Zug.',
@@ -203,7 +203,7 @@
     textDe: 'Reaction: 2 Schaden an alle gegnerischen Einheiten im Kampf.',
     resolve(c) {
       const sd = c.state.showdown; if (!sd || !sd.combat) return;
-      for (const u of c.E.unitsAtZone(c.state, sd.bf).filter(x => x.controller !== c.controller)) c.damage(u, 2);
+      for (const u of c.E.unitsAtZone(c.state, sd.bf).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, 2);
     } });
   unit('wielder_of_water', 'Wielder of Water', ['Calm'], 3, 0, 2, { tags: ['Ionia'],
     textDe: 'Greift sie allein an oder verteidigt sie allein: +2 Macht.',

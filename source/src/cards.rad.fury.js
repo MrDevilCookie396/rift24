@@ -11,7 +11,7 @@
 
   // rad-007 Rally for War: Rohdaten sagen "gear", der Text ist ein einmaliger Effekt: Zauber.
   define('rad-007', { type: 'spell', textDe: 'Wähle ein von Gegnern besetztes Battlefield. Spiele dort drei 1-Macht-Recruit-Token.',
-    targets: [H.pickBf({ prompt: 'Rally for War: choose a battlefield occupied by enemies (three Recruits).', verb: 'Three Recruits at', cands: c => c.state.battlefields.filter(b => b.units.some(u => u.controller === c.oppIdx)).map(b => b.id) })],
+    targets: [H.pickBf({ prompt: 'Rally for War: choose a battlefield occupied by enemies (three Recruits).', verb: 'Three Recruits at', cands: c => c.state.battlefields.filter(b => b.units.some(u => RB.foe(u.controller, c.controller))).map(b => b.id) })],
     steps: [
       c => { const bf = c.bfPick('bf'); if (!bf) return; for (let i = 0; i < 3; i++) c.E.createToken(c.state, c.controller, 'recruit', bf, { played: true }); c.log('plays three Recruit tokens to ' + c.E.bfName(c.state, bf) + '.'); }] });
 
@@ -33,7 +33,7 @@
   // rad-014 Shimmering Swimmer: Als Zusatzkosten darfst du eine eigene Einheit oder ein eigenes Gear toeten. Wenn du mich spielst und bezahlt hast: 2 Schaden an eine Einheit.
   define('rad-014', { textDe: 'Du darfst als Zusatzkosten eine eigene Einheit oder ein eigenes Gear töten. Wenn du mich spielst und die Zusatzkosten bezahlt hast, füge einer Einheit 2 Schaden zu.',
     targets: [{ key: 'sac', cost: true, costAction: 'kill', min: 0, max: 1, prompt: 'Shimmering Swimmer: optionally kill a friendly unit or gear (additional cost).',
-      cand: c => ids(c.E.unitsOnBoard(c.state).concat(c.E.gearOnBoard(c.state)).filter(x => x.controller === c.controller)) }],
+      cand: c => ids(c.E.unitsOnBoard(c.state).concat(c.E.gearOnBoard(c.state)).filter(x => RB.ally(x.controller, c.controller))) }],
     triggers: [{ on: 'play', text: 'Played with additional cost: 2 damage to a unit.', condition: c => c.paidCost('sac').length > 0,
       targets: [H.unitAny(1, 'Shimmering Swimmer: choose a unit (2 damage).')],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, 2); } }] });
@@ -46,8 +46,8 @@
   // rad-018 Drakehound Packmaster: Decke die oberste Karte des gegnerischen Decks auf; verbanne sie und spiele sie ohne Kosten (der Rest wird recycelt).
   define('rad-018', { textDe: 'Wenn du mich spielst, decke die oberste Karte des gegnerischen Hauptdecks auf, verbanne sie und spiele sie ohne Kosten. Den Rest recycle.',
     triggers: [{ on: 'play', text: 'Played: banish the top card of the opponent\'s deck and play it for free.',
-      steps: [c => { const r = c.E.revealTop(c.state, c.oppIdx, 1); if (!r || !r.length) return; const k = r[0]; c.mem.k = k.id; },
-        c => { const k = c.E.getCard(c.state, c.mem.k); if (!k || k.zone !== 'deck') return; c.E.banish(c.state, k); c.log('banishes ' + nm(c, k) + ' from the enemy deck.'); if (c.canPlay(k, { ignoreEnergy: true, ignorePower: true })) c.playFree(k, { ignoreEnergy: true, ignorePower: true }); }] }] });
+      steps: [c => c.E.revealFoeTops(c),
+        c => { const k = c.E.foeTopPick(c); if (!k || k.zone !== 'deck') return; c.E.banish(c.state, k); c.log('banishes ' + nm(c, k) + ' from the enemy deck.'); if (c.canPlay(k, { ignoreEnergy: true, ignorePower: true })) c.playFree(k, { ignoreEnergy: true, ignorePower: true }); }] }] });
 
   // rad-021 Ekko, Revolutionary: Ich komme bereit ins Spiel. Assault. [Action][>] Wirf 1 ab, [1][C]: Verbanne mich, dann spiele mich ohne Kosten in deine Basis.
   define('rad-021', { textDe: 'Ich komme bereit ins Spiel. Assault. Aktion, wirf 1 Karte ab, zahle [1][C]: Verbanne mich, dann spiele mich ohne Kosten in deine Basis.', enterReady: true,
@@ -65,7 +65,7 @@
   // rad-081 Elnuk Herd: Hidden (Rohtext). Wenn du mich spielst, gib einer anderen eigenen Einheit +3 Macht; recycle mich, wenn ich verdeckt gespielt wurde.
   define('rad-081', { textDe: 'Hidden. Wenn du mich spielst, gib einer anderen eigenen Einheit +3 Macht in diesem Zug, dann recycle mich, wenn ich verdeckt gespielt wurde.',
     triggers: [{ on: 'play', text: 'Played: another friendly unit gets +3 Might; you may recycle me.',
-      steps: [c => c.askCards({ key: 'u', prompt: 'Elnuk Herd: choose another friendly unit (+3 Might this turn).', candidates: ids(mineUnits(c).filter(u => u.id !== c.cardId)), min: 1, max: 1 }),
+      steps: [c => c.askCards({ key: 'u', prompt: 'Elnuk Herd: choose another friendly unit (+3 Might this turn).', candidates: ids(friendly(c).filter(u => u.id !== c.cardId)), min: 1, max: 1 }),
         c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u) { c.E.addMod(u, { might: 3, until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' +3 Might (this turn).'); }
           if (c.ev.fromHidden && c.card) { c.E.recycleCard(c.state, c.card); c.log('recycles ' + nm(c, c.card) + '.'); } }] }] });
 
@@ -75,7 +75,7 @@
 
   // rad-102 Demon Shade: Hidden. Wahl einer eigenen Einheit, dann eines: auf ein offenes Battlefield bewegen / Ganking, wenn es kein offenes gibt.
   define('rad-102', { textDe: 'Hidden. Wähle eine eigene Einheit, dann eines: Bewege sie zu einem offenen Battlefield; oder sie erhält in diesem Zug Ganking, wenn es keine offenen Battlefields gibt.',
-    targets: [{ key: 'unit', prompt: 'Demon Shade: choose a friendly unit.', min: 1, max: 1, cand: c => ids(mineUnits(c)) }],
+    targets: [{ key: 'unit', prompt: 'Demon Shade: choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) }],
     modes: [{ text: 'Move it to an open battlefield', condition: c => openBfs(c.state).length > 0,
         targets: [H.pickBf({ prompt: 'Demon Shade: choose an open battlefield.', verb: 'Move to', cands: c => openBfs(c.state) })],
         steps: [
@@ -90,10 +90,12 @@
   // rad-111 Mechanical Bandit: Zu Beginn deiner Beginning Phase decken beide Spieler die oberste Karte auf. Hast du eine Karte mit den niedrigsten Energiekosten aufgedeckt, ziehe sie. Recycle den Rest.
   define('rad-111', { textDe: 'Zu Beginn deiner Beginning Phase deckt jeder Spieler die oberste Karte seines Hauptdecks auf. Hast du eine Karte mit den niedrigsten Energiekosten aufgedeckt, ziehe sie. Recycle den Rest.',
     triggers: [{ on: 'beginning', text: 'Beginning Phase: both reveal; the lowest cost draws.',
-      resolve(c) { const en = k => defs[k.defId].energy || 0, a = c.E.revealTop(c.state, c.controller, 1)[0], b = c.E.revealTop(c.state, c.oppIdx, 1)[0]; if (!a && !b) return;
-        const mine = a && (!b || en(a) <= en(b));
+      resolve(c) { const en = k => defs[k.defId].energy || 0, n = c.state.players.length, tops = [];
+        for (let i = 0; i < n; i++) { const k = c.E.revealTop(c.state, (c.controller + i) % n, 1)[0]; tops.push(k || null); }
+        const a = tops[0]; if (!tops.some(Boolean)) return;
+        const mine = a && tops.every(b => !b || en(a) <= en(b));
         if (mine) { c.draw(1); c.log('draws ' + nm(c, a) + ' (lowest Energy cost).'); } else if (a) c.log('does not have the lowest cost.');
-        for (const k of [a, b]) if (k && k !== (mine ? a : null) && k.zone === 'deck') c.E.recycleCard(c.state, k); }
+        for (const k of tops) if (k && k !== (mine ? a : null) && k.zone === 'deck') c.E.recycleCard(c.state, k); }
     }] });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

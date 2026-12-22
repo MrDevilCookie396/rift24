@@ -43,7 +43,7 @@
 
   // ---- Einheiten mit statischen Effekten ----
   define('sfd-159', { textDe: 'Solange du eine andere Einheit hier hast, habe ich +1 Macht.',    // Trusty Ramhound
-    mightMod: (state, src, target) => (target.id === src.id && (src.zone === 'base' || src.zone === 'bf0' || src.zone === 'bf1')
+    mightMod: (state, src, target) => (target.id === src.id && (src.zone === 'base' || /^bf\d$/.test(src.zone))
       && EE().unitsAtZone(state, src.zone).some(u => u.controller === src.controller && u.id !== src.id)) ? 1 : 0 });
   define('sfd-176', { textDe: 'Tank. Ich komme bereit ins Spiel, wenn du zwei oder mehr andere Einheiten in deiner Basis hast.',   // Xin Zhao, Vigilant
     entersReady: (state, p, card) => EE().unitsAtZone(state, 'base').filter(u => u.controller === p && u.id !== card.id).length >= 2 });
@@ -77,14 +77,14 @@
   define('sfd-175', { textDe: 'Wenn du mich spielst, erhalten deine anderen Einheiten +2 Macht in diesem Zug. Wenn ich aus deinem Deck aufgedeckt werde, füge [2] hinzu.',   // Undertitan
     triggers: [
       { on: 'play', text: 'I am played: other friendly units get +2 Might.',
-        resolve(c) { for (const u of friendly(c)) if (u.id !== c.cardId) c.E.addMod(u, { might: 2, until: 'endOfTurn' }); c.log('gives the other units +2 Might this turn.'); } },
+        resolve(c) { for (const u of H.mine(c)) if (u.id !== c.cardId) c.E.addMod(u, { might: 2, until: 'endOfTurn' }); c.log('gives the other units +2 Might this turn.'); } },
       { on: 'looked', who: 'you', zone: 'deck', text: 'Revealed from the deck: add [2].', condition: c => c.ev.cardId === c.cardId,
         resolve(c) { c.E.addMana(c.state, c.controller, { energy: 2 }); c.log('adds [2] (Undertitan revealed).'); } }] });
   define('sfd-177', { textDe: 'Accelerate. Wenn ich angreife, darfst du beliebig viele deiner Token-Einheiten zu diesem Battlefield bewegen.',   // Azir, Sovereign
     triggers: [{ on: 'attack', text: 'I attack: move token units here?',
       steps: [c => {
         if (!c.card) return;
-        const cand = friendly(c).filter(u => u.token && u.zone !== c.ev.bf).map(u => u.id);
+        const cand = H.mine(c).filter(u => u.token && u.zone !== c.ev.bf).map(u => u.id);
         c.askCards({ key: 'tk', prompt: 'Azir: which token units do you move to this battlefield?', candidates: cand, min: 0, max: cand.length });
       }, c => {
         for (const id of c.mem.tk || []) { const u = c.E.getCard(c.state, id); if (u && u.zone !== c.ev.bf && c.E.moveUnit(c.state, u, c.ev.bf, { effect: true })) c.E.joinAttack(c.state, u); }
@@ -98,21 +98,13 @@
       c => {
         if (!c.yes('go')) return;
         const top = c.E.revealTop(c.state, c.controller, 2); c.mem.top = ids(top); if (!top.length) return;
-        const ok = top.filter(x => c.canPlay(x, {}) || (defs[x.defId].type === 'unit' && c.canPlay(x, { to: c.ev.bf })));
+        const ok = top.filter(x => c.canPlay(x, { alsoTo: c.ev.bf }));
         c.mem.ok = ids(ok);
         if (ok.length) c.askCards({ key: 'pick', prompt: "Rek'Sai: choose one of the revealed cards to play - or none.", candidates: c.mem.ok, min: 0, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
         else c.log('cannot play any of the revealed cards.');
       }, c => {
         const k = (c.mem.pick || [])[0] && c.E.getCard(c.state, c.mem.pick[0]);
-        if (!k || k.zone !== 'deck') return;
-        if (defs[k.defId].type === 'unit' && c.canPlay(k, { to: c.ev.bf }) && c.canPlay(k, {})) c.askOption({ key: 'where', prompt: "Rek'Sai: " + c.E.cardName(k) + " play where?", options: ['Here (battlefield)', 'Base'] });
-      }, c => {
-        const k = (c.mem.pick || [])[0] && c.E.getCard(c.state, c.mem.pick[0]);
-        if (k && k.zone === 'deck') {
-          let to = 'base';
-          if (defs[k.defId].type === 'unit') to = (c.mem.where === 0 || (c.mem.where === undefined && !c.canPlay(k, {}))) ? c.ev.bf : 'base';
-          if (c.playFree(k, { to })) c.log('plays ' + c.E.cardName(k) + ' from the deck.');
-        }
+        if (k && k.zone === 'deck' && c.playFree(k, { alsoTo: c.ev.bf })) c.log('plays ' + c.E.cardName(k) + ' from the deck.');
       }, c => {
         if (!c.yes('go')) return;
         for (const id of c.mem.top || []) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'deck') c.E.recycleCard(c.state, x); }
@@ -124,8 +116,8 @@
     resolve(c) { for (const u of c.tc('unit')) c.E.addMod(u, { might: 1, until: 'endOfTurn' }); c.log('gives two units +1 Might this turn.'); } });
   define('sfd-154', { textDe: 'Hidden. Spiele einen Sand-Soldier-Token (2 Macht). Du darfst [C] bezahlen, um ihn bereit zu machen.',   // Guards!
     steps: [c => {
-      const t = c.E.createToken(c.state, c.controller, 'sand_soldier', 'base', { played: true }); if (!t) return;
-      c.mem.tok = t.id; c.log('plays a Sand Soldier token.');
+      const t = c.playTokens('sand_soldier', 1)[0]; if (!t) return;
+      c.mem.tok = t.id;
       if (t.exhausted && c.canPay({ power: 1, domains: ['Order'] })) c.askMay({ key: 'rd', prompt: 'Guards!: pay [C] to ready the Sand Soldier?' });
     }, c => {
       const t = c.mem.tok && c.E.getCard(c.state, c.mem.tok);
@@ -135,7 +127,7 @@
     targets: [{ key: 'unit', prompt: 'Choose a unit at a battlefield with 2 Might or less.', min: 1, max: 1, cand: c => ids(atBf(allUnits(c)).filter(u => mightOf(c, u) <= 2)) }],
     resolve(c) {
       const u = c.tc('unit')[0]; if (!u || mightOf(c, u) > 2) return;
-      const mine = u.controller === c.controller; c.E.kill(c.state, u);
+      const mine = RB.ally(u.controller, c.controller); c.E.kill(c.state, u);
       if (onBoard(c, u)) return;   // gerettet: kein Gold
       c.E.playGold(c.state, c.controller, mine ? 2 : 1); c.log('plays ' + (mine ? 'two Gold' : 'a Gold') + ' (exhausted).');
     } });
@@ -178,7 +170,7 @@
 
   // Zaun Punk: Optionale Zusatzkosten: toete ein eigenes Gear. Wenn du mich spielst und bezahlt hast: toete ein Gear.
   define('sfd-160', { textDe: 'Du darfst als Zusatzkosten ein eigenes Gear töten. Wenn du mich spielst und bezahlt hast: Töte ein Gear.',
-    targets: [{ key: 'sac', prompt: 'Zaun Punk: kill a friendly gear as an additional cost (optional)?', cost: true, costAction: 'kill', min: 0, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)) }],
+    targets: [{ key: 'sac', prompt: 'Zaun Punk: kill a friendly gear as an additional cost (optional)?', cost: true, costAction: 'kill', min: 0, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))) }],
     triggers: [{ on: 'play', text: 'I am played (additional cost paid): kill a gear.', condition: c => c.paidCost('sac').length > 0,
       targets: [{ key: 'gear', prompt: 'Zaun Punk: choose a gear to kill.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state)) }],
       resolve(c) { const g = c.tc('gear')[0]; if (g) { c.E.kill(c.state, g); c.log('kills ' + c.E.cardName(g) + '.'); } } }] });

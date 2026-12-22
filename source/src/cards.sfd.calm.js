@@ -16,7 +16,7 @@
 
   // Desert's Call: Repeat [2]. Spiele einen 2-Macht-Sand-Soldier-Token.
   define('sfd-031', { textDe: 'Repeat [2]. Spiele einen Sand-Soldier-Token (2 Macht).',
-    resolve(c) { if (c.E.createToken(c.state, c.controller, 'sand_soldier', 'base', { played: true })) c.log('plays a Sand Soldier token.'); } });
+    resolve(c) { c.playTokens('sand_soldier', 1); } });
 
   // Disarming Rake: Wenn du mich spielst, darfst du ein Gear toeten.
   define('sfd-032', { textDe: 'Wenn du mich spielst, darfst du ein Gear töten.',
@@ -49,9 +49,9 @@
   // Royal Entourage: Wenn du mich spielst, mache eine Legende bereit oder erschoepfe sie.
   define('sfd-039', { textDe: 'Wenn du mich spielst, mache eine Legende bereit oder erschöpfe sie.',
     triggers: [{ on: 'play', text: 'I am played: ready or exhaust a Legend.',
-      steps: [c => c.askOption({ key: 'l', prompt: 'Royal Entourage: which Legend?', options: ['Your Legend', 'Enemy Legend'] }),
+      steps: [c => c.askOption({ key: 'l', prompt: 'Royal Entourage: which Legend?', options: c.state.players.length === 2 ? ['Your Legend', 'Enemy Legend'] : c.E.playerChoices(c.state, c.controller) }),
         c => c.askOption({ key: 'a', prompt: 'Ready or exhaust the Legend?', options: ['Ready', 'Exhaust'] }),
-        c => { const lg = c.state.players[(c.mem.l || 0) === 0 ? c.controller : c.oppIdx].legend, ex = (c.mem.a || 0) === 1; lg.exhausted = ex; c.log((ex ? 'exhausts ' : 'readies ') + c.E.cardName(lg) + (ex ? '.' : ' ready.')); }] }] });
+        c => { const lg = c.state.players[(c.controller + (c.mem.l || 0)) % c.state.players.length].legend, ex = (c.mem.a || 0) === 1; lg.exhausted = ex; c.log((ex ? 'exhausts ' : 'readies ') + c.E.cardName(lg) + (ex ? '.' : ' ready.')); }] }] });
 
   // Thwonk!: Action. Repeat [2]. Betaeube eine angreifende Einheit.
   define('sfd-040', { textDe: 'Action. Repeat [2]. Betäube eine angreifende Einheit.',
@@ -67,17 +67,17 @@
 
   // Emperor's Divide: Hidden. Action. Bewege beliebig viele eigene Einheiten an einem Battlefield in deine Basis.
   define('sfd-043', { textDe: 'Hidden. Action. Bewege beliebig viele eigene Einheiten an einem Battlefield in deine Basis.',
-    targets: [H.pickBf({ prompt: 'Emperor\'s Divide: from which battlefield?', verb: 'Move units from', cands: c => ['bf0', 'bf1'].filter(b => c.E.unitsAtZone(c.state, b).some(u => u.controller === c.controller)) })],
+    targets: [H.pickBf({ prompt: 'Emperor\'s Divide: from which battlefield?', verb: 'Move units from', cands: c => c.state.battlefields.map(b => b.id).filter(b => c.E.unitsAtZone(c.state, b).some(u => RB.ally(u.controller, c.controller))) })],
     steps: [
-      c => { const bf = H.chosenBf(c, '_bf'); if (!bf) return; c.mem.zone = bf; const us = c.E.unitsAtZone(c.state, bf).filter(u => u.controller === c.controller);
+      c => { const bf = H.chosenBf(c, '_bf'); if (!bf) return; c.mem.zone = bf; const us = c.E.unitsAtZone(c.state, bf).filter(u => RB.ally(u.controller, c.controller));
         c.askCards({ key: 'm', prompt: 'Choose any number of friendly units to move to base.', candidates: ids(us), min: 0, max: us.length }); },
-      c => { for (const id of c.mem.m || []) { const u = c.E.getCard(c.state, id); if (u && u.zone === c.mem.zone && u.controller === c.controller) { c.E.moveUnit(c.state, u, 'base'); c.log('moves ' + c.E.cardName(u) + ' to base.'); } } }] });
+      c => { for (const id of c.mem.m || []) { const u = c.E.getCard(c.state, id); if (u && u.zone === c.mem.zone && RB.ally(u.controller, c.controller)) { c.E.moveUnit(c.state, u, 'base'); c.log('moves ' + c.E.cardName(u) + ' to base.'); } } }] });
 
   // Not So Fast: Reaction. Kontere einen gegnerischen Zauber oder eine Faehigkeit, die eine eigene Einheit oder ein eigenes Gear waehlt.
   define('sfd-045', { textDe: 'Reaction. Kontere einen gegnerischen Zauber oder eine Fähigkeit, die eine eigene Einheit oder ein eigenes Gear wählt.',
     resolve(c) { for (const it of c.E.chainItems(c.state)) {
-      if (it.controller === c.controller || it.cardId === c.cardId) continue;
-      if (c.E.chainChooses(c.state, it, t => t.controller === c.controller && (c.E.isUnit(t) || c.E.isGear(t)))) { c.E.counterItem(c.state, it.id); c.log('counters ' + (it.kind === 'spell' ? 'a spell' : 'an ability') + '.'); } } } });
+      if (RB.ally(it.controller, c.controller) || it.cardId === c.cardId) continue;
+      if (c.E.chainChooses(c.state, it, t => RB.ally(t.controller, c.controller) && (c.E.isUnit(t) || c.E.isGear(t)))) { c.E.counterItem(c.state, it.id); c.log('counters ' + (it.kind === 'spell' ? 'a spell' : 'an ability') + '.'); } } } });
 
   // Poro Snax: Wenn du dies spielst, ziehe 1. [1][C], [T], toete dies: ziehe 1.
   define('sfd-046', { textDe: 'Wenn du dies spielst, ziehe 1. [1][C], Erschöpfen, töte dies: Ziehe 1.',
@@ -108,7 +108,7 @@
   // Azir, Ascendant: [C]: Action - Tausche den Ort mit einer eigenen Einheit; du darfst eines ihrer Equipments an mich anlegen. Einmal pro Zug.
   define('sfd-050', { textDe: '[C]: Aktion – Wähle eine eigene Einheit. Tausche meinen Ort mit ihrem; du darfst eines ihrer Equipments an mich anlegen. Nur einmal pro Zug.',
     activated: [{ text: '[C]: swap locations with a friendly unit.', cost: { power: 1, domains: ['Calm'] }, oncePerTurn: true,
-      targets: [{ key: 'u', prompt: 'Azir, Ascendant: choose a friendly unit to swap with.', min: 1, max: 1, cand: c => ids(friendly(c)).filter(id => id !== c.card.id) }],
+      targets: [{ key: 'u', prompt: 'Azir, Ascendant: choose a friendly unit to swap with.', min: 1, max: 1, cand: c => ids(H.mine(c)).filter(id => id !== c.card.id) }],
       steps: [c => { const me = c.card, u = c.tc('u')[0]; if (!me || !u || !c.E.isUnit(u)) return;
           const a = me.zone, b = u.zone; const eq = c.E.equipmentOf(c.state, u).map(g => g.id); c.mem.eq = eq; c.mem.uid = u.id;
           if (a !== b) { c.E.moveUnit(c.state, me, b); c.E.moveUnit(c.state, u, a); c.log('swaps places with ' + c.E.cardName(u) + '.'); }
@@ -124,9 +124,9 @@
   define('sfd-053', { textDe: 'Reaction. Wenn du mich spielst, heile deine Einheiten hier, dann bewege eine gegnerische Einheit von hier in ihre Basis.',
     triggers: [{ on: 'play', text: 'I am played: heal units here, move an enemy unit to base.',
       steps: [c => { const here = c.ev.to; for (const u of c.E.unitsAtZone(c.state, here).filter(x => x.controller === c.controller)) c.E.healCard(c.state, u); c.log('heals the friendly units here.');
-          const en = c.E.unitsAtZone(c.state, here).filter(x => x.controller !== c.controller);
+          const en = c.E.unitsAtZone(c.state, here).filter(x => RB.foe(x.controller, c.controller));
           if (here !== 'base' && en.length) c.askCards({ key: 'e', prompt: 'Janna, Savior: choose an enemy unit here to send to its base.', candidates: ids(en), min: 1, max: 1 }); },
-        c => { const u = c.E.getCard(c.state, (c.mem.e || [])[0]); if (u && u.controller !== c.controller && u.zone !== 'base') { c.E.moveUnit(c.state, u, 'base'); c.log('moves ' + c.E.cardName(u) + ' to base.'); } }] }] });
+        c => { const u = c.E.getCard(c.state, (c.mem.e || [])[0]); if (u && RB.foe(u.controller, c.controller) && u.zone !== 'base') { c.E.moveUnit(c.state, u, 'base'); c.log('moves ' + c.E.cardName(u) + ' to base.'); } }] }] });
 
   // Jax, Unmatched: Deflect. Jedes Equipment auf deiner Hand hat Quick-Draw.
   define('sfd-054', { textDe: 'Deflect. Jedes Equipment auf deiner Hand hat Quick-Draw.',
@@ -151,11 +151,11 @@
 
   // Tianna Crownguard: Deflect. Solange ich an einem Battlefield bin, koennen Gegner keine Punkte erzielen.
   define('sfd-060', { textDe: 'Deflect. Solange ich an einem Battlefield bin, können Gegner keine Punkte erzielen.',
-    cantScore: (state, src, p) => src.controller !== p && src.zone !== 'base' });
+    cantScore: (state, src, p) => RB.foe(src.controller, p) && src.zone !== 'base' });
 
   // Legion Quartermaster: Als Zusatzkosten gib ein eigenes Gear auf die Hand seines Besitzers zurueck (Pflicht; ohne Gear nicht spielbar).
   define('sfd-044', { textDe: 'Als Zusatzkosten: Gib ein eigenes Gear auf die Hand seines Besitzers zurück.',
-    targets: [{ key: 'gear', prompt: 'Choose a friendly gear: return to hand (additional cost).', cost: true, costAction: 'returnToHand', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)) }] });
+    targets: [{ key: 'gear', prompt: 'Choose a friendly gear: return to hand (additional cost).', cost: true, costAction: 'returnToHand', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))) }] });
 
   // Svellsongur: Equip [1][C]. Der Text der Einheit wird auf das Equipment kopiert, solange es angelegt ist (die Einheit hat ihren Text effektiv doppelt).
   define('sfd-059', { textDe: 'Equip [1][C]. Solange ich angelegt bin, wird der Text der Einheit auf mich kopiert (ihr Text gilt doppelt).', copyText: true });

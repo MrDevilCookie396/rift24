@@ -48,7 +48,7 @@
 
   // Sprite Burst: Spiele zwei bereite Sprite-Token (3 Macht, Temporary).
   define('unl-069', { textDe: 'Spiele zwei bereite Sprite-Token (3 Macht, Temporary).',
-    resolve(c) { for (let i = 0; i < 2; i++) mySprite(c, 'base', true); c.log('plays two ready Sprite tokens.'); } });
+    resolve(c) { c.playTokens('sprite', 2, { ready: true }); } });
 
   // Turn to Dust: Gib einem Gear Temporary.
   define('unl-070', { textDe: 'Gib einem Gear Temporary.',
@@ -125,6 +125,6 @@
       resolve(c) { if (c.me.hand.length === 4 && c.E.unitsAtBf(c.state).filter(u => u.controller === c.controller).length === 4) c.E.winGame(c.state, c.controller); } }],
     activated: [{ text: 'Discard 1, exhaust: play a Bird token.', cost: { exhaust: true },
       targets: [{ key: 'd', prompt: 'Gutter Palace: discard 1 card (cost).', cost: true, costAction: 'discard', min: 1, max: 1, cand: c => ids(c.me.hand) }],
-      resolve(c) { if (c.E.createToken(c.state, c.controller, 'bird', 'base', { played: true })) c.log('plays a Bird token.'); } }] });
+      resolve(c) { c.playTokens('bird', 1); } }] });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -747,7 +747,7 @@
     if (n > C3.chainN) { const el = document.querySelector('.stage-host > *, .chainbox'); let tx = null; if (el) { const r = el.getBoundingClientRect(); tx = gp(r.left + r.width / 2, r.top + r.height / 2, 0); }
       wakeAll(); let q1 = 0; C3.cr.forEach(c => { if (c.st === 'idle' || c.st === 'walk' || c.st === 'sleep') { setSt(c, 'stare', 2.2); const p = tx || { x: 0, z: -2 }; c.tx = p.x; c.tz = p.z; if (!q1++) zUp(c, '?'); } }); }
     C3.chainN = n;
-    { const pl = v.players || [], me = v.me | 0, a = pl[me] && +pl[me].points, o = pl[1 - me] && +pl[1 - me].points; // Punktestand: eigene Punkte -> Jubel, Gegner-Punkte -> aufgeschreckt
+    { const pl = v.players || [], me = v.me | 0, a = pl[me] && +pl[me].points, fo = v.opponents ? v.opponents[0] : 1 - me, o = pl[fo] && +pl[fo].points; // Punktestand: eigene Punkte -> Jubel, Gegner-Punkte -> aufgeschreckt
       if (C3.pts && a === a && o === o) { if (a > C3.pts[0]) { wakeAll(); C3.cr.forEach((c, i) => { if (c.st === 'idle' || c.st === 'walk' || c.st === 'sleep') { c.hopsLeft = 2; c.noSnd = i * .18; setSt(c, 'cheer', 1.1 + i * .2); } }); sfx('critter_cheer', null, { intensity: .4 }); }
         else if (o > C3.pts[1]) { wakeAll(); C3.cr.forEach((c, i) => { if (c.st === 'idle' || c.st === 'walk') { setSt(c, 'sad', 2.6 + i * .3); say(c, 'critter_sad'); } }); } }
       if (a === a && o === o) C3.pts = [a, o]; }

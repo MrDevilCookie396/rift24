@@ -6,7 +6,7 @@
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks (grants, mightMod, costAura ... bekommen kein ctx)
   const nm = (c, u) => c.E.cardName(u);
-  const fewerRunes = c => c.E.runeCount(c.state, c.controller) < c.E.runeCount(c.state, c.oppIdx);
+  const fewerRunes = c => c.E.foes(c.state, c.controller).some(o => c.E.runeCount(c.state, c.controller) < c.E.runeCount(c.state, o));
   const fewRunes = c => c.E.runeCount(c.state, c.controller) <= 4;
 
   // Forsaken Baccai: Zu Beginn deiner Beginning Phase, wenn du weniger Runen als ein Gegner kontrollierst: +1 Macht diesen Zug.
@@ -57,7 +57,7 @@
   // Renekton, Rage Fueled: Accelerate (Rohtext). Wenn ich angreife und du 4 oder weniger Runen kontrollierst: 2 Schaden an alle gegnerischen Einheiten hier.
   define('ven-019', { textDe: 'Accelerate. Wenn ich angreife und du 4 oder weniger Runen kontrollierst: 2 Schaden an alle gegnerischen Einheiten hier.',
     triggers: [{ on: 'attack', text: 'I attack: 4 or fewer Runes: 2 damage to all enemy units here.', condition: fewRunes,
-      resolve(c) { const bf = c.card ? c.card.zone : c.ev.bf; for (const u of c.E.unitsAtZone(c.state, bf).filter(x => x.controller !== c.controller)) c.damage(u, 2); } }] });
+      resolve(c) { const bf = c.card ? c.card.zone : c.ev.bf; for (const u of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, 2); } }] });
 
   // Twilight Reveler: Wenn ich angreife, mache eine andere eigene Einheit bereit.
   define('ven-020', { textDe: 'Wenn ich angreife: Mache eine andere eigene Einheit bereit.',
@@ -93,6 +93,6 @@
   define('ven-023', { textDe: 'Du darfst als Zusatzkosten 1 Karte abwerfen. Wenn du mich spielst und die Zusatzkosten bezahlt hast, spiele einen Shadow-Clone-Token (0 Macht).',
     targets: [{ key: 'dc', prompt: 'Zed: discard 1 card as an additional cost?', cost: true, costAction: 'discard', min: 0, max: 1, cand: c => ids(c.me.hand).filter(id => id !== c.cardId) }],
     triggers: [{ on: 'play', text: 'I am played (additional cost paid): Shadow Clone token.', condition: c => c.paidCost('dc').length > 0,
-      resolve(c) { c.E.createToken(c.state, c.controller, 'shadow_clone', 'base', { played: true }); c.log('plays a Shadow Clone token.'); } }] });
+      resolve(c) { c.playTokens('shadow_clone', 1); } }] });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

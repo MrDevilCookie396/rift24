@@ -12,14 +12,14 @@
   if (!defs.bomb) C.register({ id: 'bomb', name: 'Bomb', type: 'gear', supertypes: ['Token'], imageUrl: 'https://wiki.leagueoflegends.com/en-us/images/RB_card_RAD-T02.png', domains: [], energy: null, power: null, might: null, tags: ['Bomb'], keywords: { Deploy: true },
     textDe: 'Bomb-Token (Gear, [Deploy]). Wenn ich sterbe, füge einer gegnerischen Einheit hier 2 Schaden zu und töte deine anderen Bomben hier.',
     triggers: [{ on: 'death', who: 'self', text: 'Bomb dies: 2 damage to an enemy unit here, kill your other Bombs here.',
-      targets: [{ key: 'foe', prompt: 'Bomb: choose an enemy unit here (2 damage).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.zone).filter(u => u.controller !== c.controller)) }],
+      targets: [{ key: 'foe', prompt: 'Bomb: choose an enemy unit here (2 damage).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.zone).filter(u => RB.foe(u.controller, c.controller))) }],
       resolve(c) { const u = c.tc('foe')[0]; if (u) c.damage(u, 2);
         for (const g of c.E.gearAtZone(c.state, c.ev.zone)) if (g.controller === c.controller && g.id !== c.cardId && isBomb(g)) c.E.kill(c.state, g); } }] });
 
   // ---- [Deploy]: Gear nur an einem Battlefield; "when an opponent holds here, kill this" macht die Engine ----
   // Banner of Conquest: Eigene Einheiten hier haben [Assault].
   define('rad-002', { textDe: 'Deploy. Eigene Einheiten hier haben Assault.',
-    grants: (state, src, t) => (EE().isUnit(t) && t.controller === src.controller && atMyBf(src, t) ? ['Assault'] : null) });
+    grants: (state, src, t) => (EE().isUnit(t) && RB.ally(t.controller, src.controller) && atMyBf(src, t) ? ['Assault'] : null) });
   // Blossoming Dreamroot: Wenn du hier einen Kampf gewinnst, ziehe 1.
   define('rad-024', { textDe: 'Deploy. Wenn du hier einen Kampf gewinnst, ziehe 1 Karte.',
     triggers: [{ on: 'combatWon', who: 'you', here: true, text: 'Combat won here: Draw 1.', resolve(c) { c.draw(1); c.log('draws 1 card.'); } }] });

@@ -41,7 +41,7 @@
   // Blade Twirler: Das erste Mal pro Zug, wenn ich mich bewege: Waehle einen Spieler. Er burnt 1 (legt die oberste Karte seines Decks in den Trash).
   define('ven-002', { textDe: 'Das erste Mal pro Zug, wenn ich mich bewege: Wähle einen Spieler. Er burnt 1.',
     triggers: [{ on: 'move', oncePerTurn: true, text: 'I move (first time): a player of your choice Burns 1.',
-      steps: [c => c.askOption({ key: 'pl', prompt: 'Blade Twirler: which player Burns 1?', options: ['You', 'Opponent'] }), c => { const p = c.mem.pl === 1 ? c.oppIdx : c.controller; c.E.burn(c.state, p, 1); }] }] });
+      steps: [c => c.askOption({ key: 'pl', prompt: 'Blade Twirler: which player Burns 1?', options: c.E.playerChoices(c.state, c.controller) }), c => { const p = (c.controller + (c.mem.pl || 0)) % c.state.players.length; c.E.burn(c.state, p, 1); }] }] });
   // Shadow Temple (Battlefield): Wenn du hier haeltst, burne 3.
   define('ven-165', { textDe: 'Wenn du hier hältst: Burne 3.', triggers: [{ on: 'hold', text: 'You hold here: Burn 3.', here: true, resolve(c) { c.E.burn(c.state, c.controller, 3); } }] });
 

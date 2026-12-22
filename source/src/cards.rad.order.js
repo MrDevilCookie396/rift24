@@ -19,26 +19,19 @@
   define('rad-117', { textDe: 'Reaction. Wähle ein Battlefield. Eigene Einheiten dort erhalten Shield 2 in diesem Zug.',
     targets: [H.pickBf({ prompt: 'For Demacia!: at which battlefield do your units get Shield 2?', verb: 'Shield 2 at' })],
     steps: [
-      c => { const bf = c.bfPick('bf'); if (!bf) return; const us = c.E.unitsAtZone(c.state, bf).filter(u => u.controller === c.controller);
+      c => { const bf = c.bfPick('bf'); if (!bf) return; const us = c.E.unitsAtZone(c.state, bf).filter(u => RB.ally(u.controller, c.controller));
         for (const u of us) c.E.addMod(u, { keywords: ['Shield 2'], until: 'endOfTurn' }); c.log('gives ' + us.length + ' unit(s) at ' + c.E.bfName(c.state, bf) + ' Shield 2 (this turn).'); }] });
   // Remember the Fallen: Spiele bis zu 3 Einheiten und/oder Gear aus deinem Trash (Energie <= 3, Power <= [A]), ohne Kosten.
   const rtfOk = (c, id) => { const x = c.E.getCard(c.state, id); if (!x || x.zone !== 'trash' || x.owner !== c.controller) return false; const d = defs[x.defId];
     return (d.type === 'unit' || d.type === 'gear') && (d.energy || 0) <= 3 && (d.power || 0) <= 1; };
-  const rtfOpts = to => ({ to, ignoreEnergy: true, ignorePower: true });
+  const rtfOpts = () => ({ ignoreEnergy: true, ignorePower: true });
   define('rad-135', { textDe: 'Spiele bis zu 3 Einheiten und/oder Gear aus deinem Trash (Energiekosten höchstens 3, Powerkosten höchstens [A]); ihre Kosten werden ignoriert.',
     steps: [c => { const cand = c.me.trash.filter(x => rtfOk(c, x.id)).map(x => x.id);
         c.askCards({ key: 'pick', prompt: 'Remember the Fallen: choose up to 3 units and/or gear from your trash.', candidates: cand, min: 0, max: 3, cards: cand.map(id => ({ id, defId: c.E.getCard(c.state, id).defId })) }); },
-      c => { c.mem.dep = [];
-        for (const id of c.mem.pick || []) { const x = c.E.getCard(c.state, id); if (!x || x.zone !== 'trash') continue;
-          if (defs[x.defId].keywords.Deploy) { c.mem.dep.push(id); continue; }
-          if (c.canPlay(x, rtfOpts('base'))) { c.playFree(x, rtfOpts('base')); c.log('plays ' + nm(c, x) + ' from the trash.'); } }
-        const nextDep = () => { while (c.mem.dep.length) { const x = c.E.getCard(c.state, c.mem.dep[0]); const cands = x ? c.state.battlefields.map(b => b.id).filter(b => c.canPlay(x, rtfOpts(b))) : [];
-          if (cands.length) { c.askBf({ key: 'bf', prompt: 'Remember the Fallen: ' + nm(c, x) + ' to which Battlefield?', candidates: cands }); return true; } c.mem.dep.shift(); } return false; };
-        nextDep(); },
-      c => { if (!c.mem.dep.length) return; const id = c.mem.dep.shift(), x = c.E.getCard(c.state, id), bf = c.bfPick('bf');
-        if (x && bf && x.zone === 'trash' && c.canPlay(x, rtfOpts(bf))) { c.playFree(x, rtfOpts(bf)); c.log('plays ' + nm(c, x) + ' from the trash to ' + c.E.bfName(c.state, bf) + '.'); }
-        while (c.mem.dep.length) { const y = c.E.getCard(c.state, c.mem.dep[0]); const cands = y ? c.state.battlefields.map(b => b.id).filter(b => c.canPlay(y, rtfOpts(b))) : [];
-          if (cands.length) { c.askBf({ key: 'bf', prompt: 'Remember the Fallen: ' + nm(c, y) + ' to which Battlefield?', candidates: cands }); return 'repeat'; } c.mem.dep.shift(); } }] });
+      c => { const q = c.mem.q = c.mem.q || (c.mem.pick || []).slice();   // eine Karte je Durchlauf: die Ortswahl kann eine Entscheidung oeffnen
+        const x = q.length ? c.E.getCard(c.state, q.shift()) : null;
+        if (x && x.zone === 'trash' && c.canPlay(x, rtfOpts()) && c.playFree(x, rtfOpts())) c.log('plays ' + nm(c, x) + ' from the trash.');
+        if (q.length) return 'repeat'; }] });
 
   // ---- Gear
   // Nazuman Ntofo: Equip [1] (Equip-Faehigkeit kommt aus dem Rohtext).
@@ -56,7 +49,7 @@
       resolve(c) { const u = c.tc('unit')[0]; if (c.card) c.card.lockId = null; if (!u) return; const isCard = !u.token; if (c.E.banish(c.state, u)) { if (c.card && isCard) c.card.lockId = u.id; c.log('banishes ' + nm(c, u) + '.'); } } },
       { on: 'hold', who: 'you', here: true, text: 'Held here: kill this to play the banished card.',
         condition: c => { const k = c.card && c.card.lockId && c.E.getCard(c.state, c.card.lockId); return !!k && k.zone === 'banished'; },
-        resolve(c) { const k = c.E.getCard(c.state, c.card.lockId); if (!k || k.zone !== 'banished') return; const o = { player: c.controller, to: 'base', ignoreEnergy: true, ignorePower: true };
+        resolve(c) { const k = c.E.getCard(c.state, c.card.lockId); if (!k || k.zone !== 'banished') return; const o = { player: c.controller, ignoreEnergy: true, ignorePower: true };
           c.card.lockId = null; c.E.kill(c.state, c.card); if (c.canPlay(k, o)) { c.playFree(k, o); c.log('plays ' + nm(c, k) + ' from banishment (without cost).'); } } }] });
 
   // ---- Einheiten
@@ -70,8 +63,8 @@
   // Meticulous Restorationist (Typ-Korrektur: Einheit): Spielst du eine Karte mit Energiekosten 7+, darfst du mich fuer [C] aus dem Trash spielen.
   define('rad-120', { type: 'unit', textDe: 'Wenn du eine Karte mit Energiekosten 7 oder mehr spielst, darfst du mich für [C] aus deinem Trash spielen.',
     triggers: [{ on: 'played', who: 'you', zone: 'trash', text: 'Card with 7+ Energy played: play from your trash for [C]?', condition: c => c.ev.energyCost >= 7 && c.src.zone === 'trash',
-      steps: [c => { if (c.src.zone === 'trash' && c.canPay(orderC()) && c.canPlay(c.src, { to: 'base', ignoreEnergy: true, ignorePower: true })) c.askMay({ key: 'm', prompt: 'Meticulous Restorationist: pay [C] and play from your trash?' }); },
-        c => { const o = { to: 'base', ignoreEnergy: true, ignorePower: true }; if (c.yes('m') && c.src.zone === 'trash' && c.canPlay(c.src, o) && c.pay(orderC())) { c.playFree(c.src, o); c.log('plays ' + nm(c, c.src) + ' for [C] from the trash.'); } }] }] });
+      steps: [c => { if (c.src.zone === 'trash' && c.canPay(orderC()) && c.canPlay(c.src, { ignoreEnergy: true, ignorePower: true })) c.askMay({ key: 'm', prompt: 'Meticulous Restorationist: pay [C] and play from your trash?' }); },
+        c => { const o = { ignoreEnergy: true, ignorePower: true }; if (c.yes('m') && c.src.zone === 'trash' && c.canPlay(c.src, o) && c.pay(orderC())) { c.playFree(c.src, o); c.log('plays ' + nm(c, c.src) + ' for [C] from the trash.'); } }] }] });
   // Party Crasher: Ich koste [1] weniger je erschoepfter eigener Einheit. Tank.
   define('rad-122', { textDe: 'Ich koste [1] weniger für jede erschöpfte Einheit, die du kontrollierst. Tank.',
     costMod: c => { const n = EE().unitsOnBoard(c.state).filter(u => u.controller === c.controller && u.exhausted).length; return n ? { energy: -n } : null; } });
@@ -87,7 +80,7 @@
   // Steadfast Outrider: Tank. Bei 2+ anderen eigenen Einheiten und/oder Gear an meinem Battlefield habe ich +2 Macht.
   define('rad-128', { textDe: 'Tank. Solange 2 oder mehr andere eigene Einheiten und/oder Gear an meinem Battlefield sind, habe ich +2 Macht.',
     mightMod: (state, src, t) => { if (t.id !== src.id || !isBf(src.zone)) return 0; const E = EE();
-      const n = E.unitsAtZone(state, src.zone).filter(u => u.id !== src.id && u.controller === src.controller).length + E.gearAtZone(state, src.zone).filter(g => g.controller === src.controller).length; return n >= 2 ? 2 : 0; } });
+      const n = E.unitsAtZone(state, src.zone).filter(u => u.id !== src.id && RB.ally(u.controller, src.controller)).length + E.gearAtZone(state, src.zone).filter(g => RB.ally(g.controller, src.controller)).length; return n >= 2 ? 2 : 0; } });
   // Trifarian Captain: Sieh dir die obersten 4 Karten an. Du darfst eine Einheit oder ein Gear (Energie <= 3, Power <= [A]) aufdecken und ziehen. Recycle den Rest.
   define('rad-129', { textDe: 'Wenn du mich spielst, sieh dir die obersten 4 Karten deines Decks an. Du darfst eine Einheit oder ein Gear mit Energiekosten höchstens 3 und Powerkosten höchstens [A] aufdecken und ziehen. Recycle den Rest.',
     triggers: [{ on: 'play', text: 'Played: look at the top 4 cards.',
@@ -109,7 +102,7 @@
   // Jarvan IV, Royal Heir: Assault, Tank. Wenn ich angreife, darfst du eine eigene Einheit zu meinem Battlefield bewegen.
   define('rad-133', { textDe: 'Assault. Tank. Wenn ich angreife, darfst du eine eigene Einheit zu meinem Battlefield bewegen.',
     triggers: [{ on: 'attack', text: 'I attack: move a friendly unit here?',
-      targets: [{ key: 'unit', prompt: 'Jarvan IV: choose a friendly unit (move it to my battlefield), or none.', min: 0, max: 1, cand: c => ids(H.friendly(c).filter(u => u.zone !== c.ev.bf)) }],
+      targets: [{ key: 'unit', prompt: 'Jarvan IV: choose a friendly unit (move it to my battlefield), or none.', min: 0, max: 1, cand: c => ids(H.mine(c).filter(u => u.zone !== c.ev.bf)) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && u.zone !== c.ev.bf && c.E.moveUnit(c.state, u, c.ev.bf, { effect: true })) { c.E.joinAttack(c.state, u); c.log('moves ' + nm(c, u) + ' to ' + c.E.bfName(c.state, c.ev.bf) + '.'); } } }] });
   // Mordekaiser, Dominating: Wenn du mich spielst oder ich angreife, darfst du 1 Karte abwerfen, um eine Einheit oder ein Gear zu toeten.
   const mordTarget = { key: 'obj', prompt: 'Mordekaiser: choose a unit or gear (kill it if you discard 1 card), or none.', min: 0, max: 1, cand: c => ids(c.E.permanents(c.state)) };

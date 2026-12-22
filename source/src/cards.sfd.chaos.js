@@ -7,7 +7,7 @@
 
   const EE = () => RB.Engine._.E;
   const CHAOS = { power: 1, domains: ['Chaos'] };   // [C] der Domaene Chaos
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
 
   // ---- Equipment / reine Datenkarten ----
   define('sfd-124', { ...RB.EquipFx['sfd-124'], textDe: 'Equip [C]. +1 Macht für die Einheit.' });                                  // Doran's Ring
@@ -31,7 +31,7 @@
   define('sfd-125', { textDe: 'Wenn ich mich zu einem Battlefield bewege, darfst du [C] bezahlen, um eine eigene Einheit zum selben Battlefield zu bewegen.',   // Fae Porter
     triggers: [{ on: 'move', who: 'self', text: 'I move: pay [C] to bring a unit along?', condition: c => isBf(c.ev.to) && c.canPay(CHAOS),
       steps: [c => { c.mem.to = c.ev.to; c.askMay({ key: 'm', prompt: 'Fae Porter: pay [C] and move a friendly unit to this battlefield?' }); },
-        c => { if (!c.yes('m')) return; const cand = ids(friendly(c).filter(u => u.zone !== c.mem.to)); if (!cand.length || !c.canPay(CHAOS)) return;
+        c => { if (!c.yes('m')) return; const cand = ids(H.mine(c).filter(u => u.zone !== c.mem.to)); if (!cand.length || !c.canPay(CHAOS)) return;
           c.askCards({ key: 'u', prompt: 'Choose a friendly unit to move to the battlefield.', candidates: cand, min: 1, max: 1 }); },
         c => { const id = (c.mem.u || [])[0]; if (!id || !c.yes('m')) return; const u = c.E.getCard(c.state, id); if (!u || u.zone === c.mem.to || !c.pay(CHAOS)) return;
           c.E.moveUnit(c.state, u, c.mem.to); c.log('moves ' + c.E.cardName(u) + ' to ' + c.E.bfName(c.state, c.mem.to) + '.'); }] }] });
@@ -55,7 +55,7 @@
     triggers: [{ on: 'move', who: 'self', text: 'I move: Gold (exhausted).', resolve(c) { c.E.playGold(c.state, c.controller, 1); c.log('plays a Gold (exhausted).'); } }] });
 
   define('sfd-131', { textDe: 'Accelerate. Ich habe Assault in Höhe der Anzahl gegnerischer Einheiten hier.', keywords: { Assault: false },   // Ancient Warmonger
-    grants: (state, src, target) => { if (target.id !== src.id) return []; const n = EE().unitsAtZone(state, src.zone).filter(u => u.controller !== src.controller).length; return n ? ['Assault ' + n] : []; } });
+    grants: (state, src, target) => { if (target.id !== src.id) return []; const n = EE().unitsAtZone(state, src.zone).filter(u => RB.foe(u.controller, src.controller)).length; return n ? ['Assault ' + n] : []; } });
 
   define('sfd-132', { textDe: 'Wenn du mich spielst, gib eine andere eigene Einheit und eine gegnerische Einheit auf die Hand ihrer Besitzer zurück.',   // Beast Below
     triggers: [{ on: 'play', text: 'I am played: a friendly unit and an enemy unit return to their owners\' hands.',
@@ -101,7 +101,7 @@
   // ---- Gear ----
   define('sfd-139', { textDe: 'Hidden. Wenn du dies verdeckt spielst, lege es an eine eigene Einheit hier an. Equip [C]. +2 Macht für die Einheit.',   // Edge of Night
     triggers: [{ on: 'play', who: 'self', text: 'Played from hidden: attach to a friendly unit here.', condition: c => !!c.ev.fromHidden && !!c.card,
-      targets: [{ key: 'unit', prompt: 'Choose a friendly unit here to attach Edge of Night to.', min: 1, max: 1, cand: c => ids(friendly(c)).filter(id => c.E.getCard(c.state, id).zone === c.ev.hiddenAt) }],
+      targets: [{ key: 'unit', prompt: 'Choose a friendly unit here to attach Edge of Night to.', min: 1, max: 1, cand: c => ids(H.mine(c)).filter(id => c.E.getCard(c.state, id).zone === c.ev.hiddenAt) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && c.card && c.card.zone === 'base' && c.E.attach(c.state, c.card, u, c.controller)) c.log('attaches Edge of Night to ' + c.E.cardName(u) + ' an.'); } }] });
 
   define('sfd-144', { textDe: 'Wenn du eine eigene Einheit wählst, darfst du [1] bezahlen und dies erschöpfen, um 1 Karte zu ziehen.',   // Spirit Wheel
@@ -136,7 +136,7 @@
       const ma = c.E.getMight(c.state, a), mb = c.E.getMight(c.state, b);
       c.E.addMod(a, { might: mb - ma, until: 'endOfTurn' }); c.E.addMod(b, { might: ma - mb, until: 'endOfTurn' }); c.log('swaps the Might of ' + c.E.cardName(a) + ' and ' + c.E.cardName(b) + ' (this turn).'); } });
 
-  const temptDests = (c, u) => !(u.zone === 'base' || isBf(u.zone)) ? [] : ['base', 'bf0', 'bf1'].filter(z => z !== u.zone && c.E.unitsAtZone(c.state, z).some(x => x.controller === u.controller && x.id !== u.id));
+  const temptDests = (c, u) => !(u.zone === 'base' || isBf(u.zone)) ? [] : ['base'].concat(c.state.battlefields.map(b => b.id)).filter(z => z !== u.zone && c.E.unitsAtZone(c.state, z).some(x => x.controller === u.controller && x.id !== u.id));
   define('sfd-129', { textDe: 'Repeat [2]. Bewege eine gegnerische Einheit an einen Ort, an dem eine Einheit mit demselben Kontrolleur ist.',   // Temptation
     targets: [H.unitWithDest({ key: 'unit', prompt: 'Choose an enemy unit.', min: 1, max: 1, cand: c => ids(enemy(c)) }, temptDests), H.pickDest('unit', temptDests, { prompt: 'Temptation: Where is the unit moved?' })],
     steps: [c => { const u = c.tc('unit')[0], z = (c.choices._dest || [])[0]; if (!u || !z || u.zone === z || temptDests(c, u).indexOf(z) < 0) return;

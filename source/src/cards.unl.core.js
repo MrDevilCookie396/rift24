@@ -57,7 +57,7 @@
   define('unl-147', { textDe: 'Beim Spielen kommt der Baron-Pit-Token ins Spiel (falls nicht vorhanden) und ich trete dort ein. Ich kann nicht von Gegnern gewählt werden. Andere eigene Einheiten haben +2 Macht.',
     asPlay: (state, p) => { const b = EE().addBattlefieldToken(state, 'baron_pit', p); return b ? { to: b.id } : null; },
     cantBeChosen: (state, src, byPlayer, target) => target === src && byPlayer !== src.controller,
-    mightMod: (state, src, t) => (t !== src && t.controller === src.controller && (src.zone === 'base' || /^bf/.test(src.zone)) && EE().isUnit(t) ? 2 : 0) });
+    mightMod: (state, src, t) => (t !== src && RB.ally(t.controller, src.controller) && (src.zone === 'base' || /^bf/.test(src.zone)) && EE().isUnit(t) ? 2 : 0) });
   // Shepherd's Heirloom: Wenn du dies spielst, erhalte 1 XP. Equip: gib 1 XP aus. (+2 Macht, Equip-Kosten aus dem Text)
   define('unl-158', { textDe: 'Equip: Gib 1 XP aus. +2 Macht. Wenn du dies spielst, erhalte 1 XP.',
     triggers: [{ on: 'play', text: 'I am played: 1 XP.', resolve(c) { c.E.gainXP(c.state, c.controller, 1, "Shepherd's Heirloom"); } }] });

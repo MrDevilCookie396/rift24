@@ -14,7 +14,7 @@
   define('ven-049', { textDe: 'Ziehe 1 Karte. Flow [2] (aus dem Trash spielbar, danach verbannt).', resolve(c) { c.draw(1); } });            // Dredge Up
   define('ven-050', { textDe: 'Empower [12]; kostet [1] weniger je Rune, die du kontrollierst. Empowered: Ich habe Deflect und Shield 3.' });  // Grumpy Rockbear
   define('ven-051', { textDe: 'Spiele einen Mech-Token (3 Macht). Flow [2][C] (aus dem Trash spielbar, danach verbannt).',                   // Iterative Design
-    resolve(c) { c.E.createToken(c.state, c.controller, 'mech', 'base', { played: true }); c.log('plays a Mech token.'); } });
+    resolve(c) { c.playTokens('mech', 1); } });
   // Mesmerize: Reaction. "Choose one": Eine freundliche Einheit zurueck auf die Hand ODER eine gegnerische Einheit -2 Macht (diesen Zug).
   define('ven-052', { textDe: 'Reaction. Wähle eins: Eine eigene Einheit auf die Hand zurück; oder eine gegnerische Einheit erhält -2 Macht in diesem Zug.',
     modes: [
@@ -80,10 +80,10 @@
   // Bottled Constellation: Zu Beginn deiner Main Phase darfst du 3 andere eigene Einheiten und/oder Gear toeten, um 1 Punkt zu erzielen.
   define('ven-067', { textDe: 'Zu Beginn deiner Main Phase darfst du 3 andere eigene Einheiten und/oder Gear töten, um 1 Punkt zu erzielen.',
     triggers: [{ on: 'startOfMain', who: 'you', text: 'Start of Main Phase: kill 3 other friendly units/gear for 1 point?',
-      condition: c => !!c.card && c.E.permanents(c.state).filter(x => x.controller === c.controller && x.id !== c.card.id).length >= 3,
+      condition: c => !!c.card && c.E.permanents(c.state).filter(x => RB.ally(x.controller, c.controller) && x.id !== c.card.id).length >= 3,
       steps: [c => c.askMay({ key: 'k', prompt: 'Bottled Constellation: kill 3 other friendly units and/or gear to score 1 point?' }),
         c => { if (!c.yes('k') || !c.card) return; c.askCards({ key: 'v', prompt: 'Bottled Constellation: choose 3 other friendly units and/or gear to kill.', min: 3, max: 3,
-          candidates: c.E.permanents(c.state).filter(x => x.controller === c.controller && x.id !== c.card.id).map(x => x.id) }); },
+          candidates: c.E.permanents(c.state).filter(x => RB.ally(x.controller, c.controller) && x.id !== c.card.id).map(x => x.id) }); },
         c => { const v = c.mem.v || []; if (v.length < 3) return; for (const id of v) { const x = c.E.getCard(c.state, id); if (x) c.E.kill(c.state, x); } c.E.addPoints(c.state, c.controller, 1, 'Bottled Constellation'); }] }] });
   // Mel, Newly Awakened: Beim Spielen ziehe 1. Empowered: Deine Zauber und Faehigkeiten koennen nicht gekontert werden; gibt ein Zauber/eine Faehigkeit von dir einer gewaehlten Einheit -Macht, dann zusaetzlich -1.
   define('ven-069', { textDe: 'Wenn du mich spielst, ziehe 1. Empower [3]. Empowered: Deine Zauber und Fähigkeiten können nicht gekontert werden. Gibt ein Zauber oder eine Fähigkeit von dir einer Einheit, die er wählt, -Macht, dann zusätzlich -1 Macht.',

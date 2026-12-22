@@ -17,7 +17,7 @@
   define('unl-003', { textDe: 'Hidden. Wenn du mich auf ein Battlefield spielst, verursache 2 Schaden an eine gegnerische Einheit hier.',
     triggers: [{ on: 'play', text: 'I am played to a battlefield: 2 damage to an enemy unit here.', condition: c => !!c.ev && atBfZone(c.ev.to),
       targets: [{ key: 'unit', prompt: 'Choose an enemy unit here (2 damage).', min: 1, max: 1,
-        cand: c => (c.ev && atBfZone(c.ev.to) ? ids(c.E.unitsAtZone(c.state, c.ev.to).filter(u => u.controller !== c.controller)) : []) }],
+        cand: c => (c.ev && atBfZone(c.ev.to) ? ids(c.E.unitsAtZone(c.state, c.ev.to).filter(u => RB.foe(u.controller, c.controller))) : []) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, 2); } }] });
 
   // Revna the Lorekeeper: Ganking. Wenn du einen Zauber spielst und [4] oder mehr bezahlt hast, mache mich bereit.
@@ -58,7 +58,7 @@
 
   // Right of Conquest: Ziehe 1, dann ziehe 1 fuer jedes Battlefield, das du kontrollierst.
   define('unl-015', { textDe: 'Ziehe 1 Karte, dann ziehe 1 Karte für jedes Battlefield, das du kontrollierst.',
-    resolve(c) { c.draw(1); const n = c.state.battlefields.filter(b => b.controller === c.controller).length; if (n) c.draw(n); c.log('draws ' + (1 + n) + ' cards.'); } });
+    resolve(c) { c.draw(1); const n = c.state.battlefields.filter(b => RB.ally(b.controller, c.controller)).length; if (n) c.draw(n); c.log('draws ' + (1 + n) + ' cards.'); } });
 
   // Yeti Brawler: Wenn ich erobere und du 3 oder mehr Ueberschussschaden zugewiesen hast, spiele zwei Gold (erschoepft).
   define('unl-018', { textDe: 'Wenn ich erobere und du 3 oder mehr Überschussschaden zugewiesen hast, spiele zwei Gold-Token (erschöpft).',

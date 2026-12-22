@@ -13,14 +13,14 @@
   // Warwick, Hunter: enterReady (statisch) + Angriffs-Trigger, der alle beschaedigten gegnerischen Einheiten HIER toetet.
   define('ogn-159', { enterReady: true, textDe: 'Ich komme bereit ins Spiel. Wenn ich angreife: töte alle beschädigten gegnerischen Einheiten hier.',
     triggers: [{ on: 'attack', text: 'Kill all damaged enemy units here.', resolve(c) {
-      if (!c.card) return; for (const u of c.E.unitsAtZone(c.state, c.card.zone)) if (u.controller !== c.controller && u.damage > 0) c.E.kill(c.state, u);
+      if (!c.card) return; for (const u of c.E.unitsAtZone(c.state, c.card.zone)) if (RB.foe(u.controller, c.controller) && u.damage > 0) c.E.kill(c.state, u);
     } }] });
 
   // ---- Phase B: restliche Body-Karten ----
   const buff = (c, u) => { if (u) c.E.buffCard(c.state, u, c.controller); };
   const ready = (c, u) => { if (u) c.E.readyCard(c.state, u, c.controller); };
   const isUnitC = u => { const t = defs[u.defId].type; return t === 'unit' || t === 'token'; };
-  const isBfZone = z => z === 'bf0' || z === 'bf1';
+  const isBfZone = z => /^bf\d$/.test(z);
   const duel = (c, a, b) => {   // beide verursachen einander Schaden in Hoehe ihrer Macht (gleichzeitig berechnet, kein Bonusschaden)
     if (!a || !b) return;
     const ma = c.E.getMight(c.state, a), mb = c.E.getMight(c.state, b);
@@ -55,30 +55,30 @@
       resolve(c) { for (const u of c.tc('units')) buff(c, u); } }] });
   define('ogn-143', { textDe: 'Wenn du eine eigene Einheit bereit machst: sie erhält +1 Macht in diesem Zug.',
     triggers: [{ on: 'ready', text: 'Unit readied: +1 Might.',
-      condition: c => { const u = c.E.getCard(c.state, c.ev.cardId); return !!u && isUnitC(u) && u.controller === c.controller; },
+      condition: c => { const u = c.E.getCard(c.state, c.ev.cardId); return !!u && isUnitC(u) && RB.ally(u.controller, c.controller); },
       resolve(c) { const u = c.E.getCard(c.state, c.ev.cardId); if (u && isUnitC(u) && (u.zone === 'base' || isBfZone(u.zone))) c.E.addMod(u, { might: 1, until: 'endOfTurn' }); } }] });
   define('ogn-145', { textDe: 'Reaction: Verhindere allen Schaden durch Zauber und Fähigkeiten in diesem Zug.',
     resolve(c) { c.E.setTurnFlag(c.state, 'preventSpellDamage'); c.log('prevents all spell and ability damage this turn.'); } });
   define('ogn-146', { textDe: 'Zusatzkosten: du darfst einen Buff ausgeben; dann ignoriere die Kosten. Mache eine Einheit bereit.',
-    targets: [{ key: 'buff', cost: true, costAction: 'spendBuff', free: true, prompt: 'Additional cost: spend a Buff (ignore the cost)? (None = pay normally)', min: 0, max: 1, cand: c => ids(friendly(c).filter(u => u.buffed)) },
+    targets: [{ key: 'buff', cost: true, costAction: 'spendBuff', free: true, prompt: 'Additional cost: spend a Buff (ignore the cost)? (None = pay normally)', min: 0, max: 1, cand: c => ids(H.mine(c).filter(u => u.buffed)) },
       { key: 'unit', prompt: 'Choose a unit (Ready it).', min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state)) }],
     resolve(c) { ready(c, c.tc('unit')[0]); } });
   define('ogn-147', { textDe: 'Wenn du mich spielst: du darfst einen Buff ausgeben, um mich zu buffen und bereit zu machen.',
-    triggers: [{ on: 'play', text: 'Spend a Buff: Buff me and ready me?', condition: c => !!c.card && friendly(c).some(u => u.buffed),
-      steps: [c => { const cands = ids(friendly(c).filter(u => u.buffed)); if (c.card && cands.length) c.askCards({ key: 'u', prompt: 'Which Buff do you spend (Buff me and ready me)? (None = do nothing)', candidates: cands, min: 0, max: 1 }); },
+    triggers: [{ on: 'play', text: 'Spend a Buff: Buff me and ready me?', condition: c => !!c.card && H.mine(c).some(u => u.buffed),
+      steps: [c => { const cands = ids(H.mine(c).filter(u => u.buffed)); if (c.card && cands.length) c.askCards({ key: 'u', prompt: 'Which Buff do you spend (Buff me and ready me)? (None = do nothing)', candidates: cands, min: 0, max: 1 }); },
         c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (!u || !c.card || !c.E.spendBuff(c.state, u)) return; c.log('spends the buff of ' + c.E.cardName(u) + '.'); buff(c, c.card); ready(c, c.card); }] }] });
   define('ogn-148', { textDe: 'Wenn ich angreife: 3 Schaden an alle gegnerischen Einheiten hier.',
     triggers: [{ on: 'attack', text: '3 damage to all enemy units here.', resolve(c) {
-      if (!c.card) return; for (const u of c.E.unitsAtZone(c.state, c.card.zone).filter(x => x.controller !== c.controller)) c.damage(u, 3);
+      if (!c.card) return; for (const u of c.E.unitsAtZone(c.state, c.card.zone).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, 3);
     } }] });
   define('ogn-149', { textDe: 'Wenn du mich spielst: wähle eine gegnerische Einheit auf einem Battlefield; wir verursachen einander Schaden in Höhe unserer Macht.',
     triggers: [{ on: 'play', text: 'Enemy unit at a battlefield: we deal damage to each other.',
       targets: [{ key: 'unit', prompt: 'Choose an enemy unit at a battlefield.', min: 1, max: 1, cand: c => ids(atBf(enemy(c))) }],
       resolve(c) { if (c.card) duel(c, c.card, c.tc('unit')[0]); } }] });
   define('ogn-150', { textDe: 'Accelerate, Assault. Beim Spielen darfst du beliebig viele Buffs ausgeben; jeder reduziert meine Power-Kosten um 1.',
-    targets: [{ key: 'buffs', cost: true, costAction: 'spendBuff', reduce: { power: 1 }, prompt: 'Additional cost: spend any number of Buffs (-1 Power each)?', min: 0, max: 99, cand: c => ids(friendly(c).filter(u => u.buffed)) }] });
+    targets: [{ key: 'buffs', cost: true, costAction: 'spendBuff', reduce: { power: 1 }, prompt: 'Additional cost: spend any number of Buffs (-1 Power each)?', min: 0, max: 99, cand: c => ids(H.mine(c).filter(u => u.buffed)) }] });
   define('ogn-151', { textDe: 'Accelerate. Andere gebuffte eigene Einheiten an meinem Battlefield haben +2 Macht.',
-    mightMod(state, src, t) { return (t !== src && isBfZone(src.zone) && t.zone === src.zone && t.controller === src.controller && t.buffed && isUnitC(t)) ? 2 : 0; } });
+    mightMod(state, src, t) { return (t !== src && isBfZone(src.zone) && t.zone === src.zone && RB.ally(t.controller, src.controller) && t.buffed && isUnitC(t)) ? 2 : 0; } });
   const MIST = { power: 1, domains: ['Body'] };   // [C] = 1 Power der Domaene der Karte (Review Phase C: vorher beliebige Domaene)
   define('ogn-152', { textDe: 'Wenn du eine eigene Einheit buffst: du darfst 1 Body-Power bezahlen und mich erschöpfen, um sie bereit zu machen.',
     triggers: [{ on: 'buff', who: 'any', text: 'Unit buffed: pay and exhaust to ready it?',
@@ -121,13 +121,13 @@
       if (found) c.E.banish(c.state, found);
       c.E.announceReveal(c.state, c.controller, rest.concat(found ? [found] : []), 'deck');
       for (const x of rest) c.E.recycleCard(c.state, x);
-      if (found && c.canPlay(found, { ignoreEnergy: true, ignorePower: true, to: 'base' })) c.playFree(found, { ignoreEnergy: true, ignorePower: true, to: 'base' });
+      if (found && c.canPlay(found, { ignoreEnergy: true, ignorePower: true })) c.playFree(found, { ignoreEnergy: true, ignorePower: true });
     } }] });
   define('ogn-161', { textDe: 'Deflect. Du darfst mich auf ein besetztes gegnerisches Battlefield spielen.', playEnemyBf: true });
   define('ogn-162', { textDe: 'Accelerate, Ganking. Das erste Mal, dass ich mich pro Zug bewege: du darfst etwas anderes Erschöpftes bereit machen.',
     triggers: [{ on: 'move', text: 'First move: ready something else?', condition: c => c.ev.moves === 1,
       steps: [c => {
-        const me = c.controller, st = c.state, cands = friendly(c).filter(u => u.exhausted && u.id !== c.cardId).concat(c.me.base.filter(x => defs[x.defId].type === 'gear' && x.exhausted), c.me.runes.filter(r => r.exhausted), c.me.legend && c.me.legend.exhausted ? [c.me.legend] : []);
+        const me = c.controller, st = c.state, cands = H.mine(c).filter(u => u.exhausted && u.id !== c.cardId).concat(c.me.base.filter(x => defs[x.defId].type === 'gear' && x.exhausted), c.me.runes.filter(r => r.exhausted), c.me.legend && c.me.legend.exhausted ? [c.me.legend] : []);
         if (cands.length) c.askCards({ key: 'r', prompt: 'Miss Fortune: what do you ready? (No choice = nothing)', candidates: ids(cands), min: 0, max: 1 });
       }, c => { const x = c.E.getCard(c.state, (c.mem.r || [])[0]); if (x && x.exhausted) ready(c, x); }] }] });
   define('ogn-163', { textDe: 'Erschöpfen, Reaction: +1 Power.', activated: [{ text: 'Exhaust: +1 Power.', timing: 'reaction', cost: { exhaust: true }, mana: { power: 1 } }] });
@@ -138,6 +138,6 @@
 
   // ogn-144 Spoils of War: kostet 2 weniger, wenn in diesem Zug eine gegnerische Einheit gestorben ist (Zug-Flag 'died:<Spieler>').
   define('ogn-144', { textDe: 'Reaction. Ist in diesem Zug eine gegnerische Einheit gestorben, kostet dies 2 weniger. Ziehe 2.',
-    costMod: c => (c.E.turnFlag(c.state, 'died:' + c.oppIdx) ? { energy: -2 } : null), resolve(c) { c.draw(2); } });
+    costMod: c => (c.E.foes(c.state, c.controller).some(o => c.E.turnFlag(c.state, 'died:' + o)) ? { energy: -2 } : null), resolve(c) { c.draw(2); } });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 

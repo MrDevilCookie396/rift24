@@ -5,7 +5,7 @@
   const C = RB.Cards, define = C.define, H = C.H, defs = C.defs;
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks (grants, mightMod, costAura ... bekommen kein ctx)
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
   const here = (state, src) => (isBf(src.zone) ? EE().unitsAtZone(state, src.zone) : []);
   const otherFriends = (state, src) => here(state, src).filter(u => u !== src && u.controller === src.controller);
   const isChaos = x => defs[x.defId].domains.indexOf('Chaos') >= 0;
@@ -19,7 +19,7 @@
   define('ven-118', { textDe: 'Tank.' });
   // Keeper of Law: kostet [2][C] weniger, wenn du ein Battlefield kontrollierst, an dem genau zwei Einheiten (beliebiger Spieler) sind.
   define('ven-119', { textDe: 'Ich koste [2][C] weniger, wenn du ein Battlefield kontrollierst, an dem genau zwei Einheiten sind.',
-    costMod: c => ([0, 1].some(i => { const b = c.E.getBf(c.state, 'bf' + i); return b && b.controller === c.controller && c.E.unitsAtZone(c.state, 'bf' + i).length === 2; }) ? { energy: -2, power: -1 } : null) });
+    costMod: c => (c.state.battlefields.some(b => b.controller === c.controller && c.E.unitsAtZone(c.state, b.id).length === 2) ? { energy: -2, power: -1 } : null) });
   // Masa: optionale Zusatzkosten [C]; hat man sie bezahlt, betaeubt der Spielen-Trigger eine gegnerische Einheit an einem Battlefield.
   define('ven-120', { textDe: 'Du darfst als Zusatzkosten [C] bezahlen. Wenn du mich spielst und die Zusatzkosten bezahlt hast, betäube eine gegnerische Einheit an einem Battlefield.',
     extraCost: { power: 1 },
@@ -52,13 +52,13 @@
   // Decree of Unity: Toete eine gegnerische Chaos-Einheit oder ein gegnerisches Chaos-Gear.
   define('ven-131', { textDe: 'Töte eine gegnerische Chaos-Einheit oder ein gegnerisches Chaos-Gear.',
     targets: [{ key: 'tgt', prompt: 'Choose an enemy Chaos unit or an enemy Chaos gear.', min: 1, max: 1,
-      cand: c => ids(c.E.unitsOnBoard(c.state).concat(c.E.gearOnBoard(c.state)).filter(x => x.controller !== c.controller && isChaos(x))) }],
-    resolve(c) { const t = c.tc('tgt')[0]; if (t && t.controller !== c.controller && isChaos(t)) { c.log('kills ' + c.E.cardName(t) + '.'); c.E.kill(c.state, t); } } });
+      cand: c => ids(c.E.unitsOnBoard(c.state).concat(c.E.gearOnBoard(c.state)).filter(x => RB.foe(x.controller, c.controller) && isChaos(x))) }],
+    resolve(c) { const t = c.tc('tgt')[0]; if (t && RB.foe(t.controller, c.controller) && isChaos(t)) { c.log('kills ' + c.E.cardName(t) + '.'); c.E.kill(c.state, t); } } });
   // Glowstone: Empower [A][A]. Disempower, [T]: Spieler waehlt, er uebernimmt Kontrolle und ruft es zurueck. Am Ende deines Zuges: toete es, 5 Schaden an alle deine Einheiten.
   define('ven-133', { textDe: 'Empower [A][A]. Entempowere dies, Erschöpfen: Wähle einen Spieler. Er übernimmt die Kontrolle und ruft es zurück. Am Ende deines Zuges: Töte dies und füge allen deinen Einheiten 5 Schaden zu.',
     activated: [{ text: 'Disempower, Exhaust: a player of your choice takes control.', cost: { exhaust: true, disempower: true },
-      steps: [c => c.askOption({ key: 'pl', prompt: 'Glowstone: which player takes control?', options: ['You', 'Opponent'] }),
-        c => { const g = c.card, p = c.mem.pl === 1 ? c.oppIdx : c.controller; if (g && g.controller !== p && c.E.takeControl(c.state, g, p)) c.log('gives Glowstone to the opponent.'); }] }],
+      steps: [c => c.askOption({ key: 'pl', prompt: 'Glowstone: which player takes control?', options: c.E.playerChoices(c.state, c.controller) }),
+        c => { const g = c.card, p = (c.controller + (c.mem.pl || 0)) % c.state.players.length; if (g && RB.foe(g.controller, p) && c.E.takeControl(c.state, g, p)) c.log('gives Glowstone to the opponent.'); }] }],
     triggers: [{ on: 'endOfTurn', who: 'you', text: 'End of turn: Glowstone dies, 5 damage to all your units.',
       resolve(c) { if (c.card) c.E.kill(c.state, c.card); for (const u of friendly(c)) c.damage(u, 5); c.log('Glowstone explodes: 5 damage to all friendly units.'); } }] });
   // Kayle, Justified: bis zu dreimal Empowered (+2 Macht je Stufe); ab dreimal Deflect 3 und Ganking.
@@ -72,12 +72,12 @@
       c => { const u = c.tc('unit')[0]; if (u && c.yes('m') && c.pay({ energy: 2 })) { c.E.stunCard(c.state, u, c.controller); c.log('pays [2] and stuns ' + c.E.cardName(u) + '.'); } }] };
   define('ven-135', { textDe: 'Hidden. Wenn du mich spielst oder ich angreife, darfst du [2] zahlen, um eine Einheit zu betäuben. Solange hier eine betäubte gegnerische Einheit ist, habe ich +2 Macht.',
     triggers: [Object.assign({ on: 'play' }, kennenStun), Object.assign({ on: 'attack' }, kennenStun)],
-    mightMod: (state, src, t) => (t === src && EE().unitsAtZone(state, src.zone).some(u => u.controller !== src.controller && u.stunned) ? 2 : 0) });
+    mightMod: (state, src, t) => (t === src && EE().unitsAtZone(state, src.zone).some(u => RB.foe(u.controller, src.controller) && u.stunned) ? 2 : 0) });
   // Ambessa: Empowered: Assault 2 (aus dem Text) und beim Angriff toete eine gegnerische Einheit hier mit weniger Macht als ich.
   define('ven-136', { textDe: 'Empower [1][C][C]. Empowered: Ich habe Assault 2. Empowered: Wenn ich angreife, töte eine gegnerische Einheit hier mit weniger Macht als ich.',
     triggers: [{ on: 'attack', text: 'I attack (Empowered): kill an enemy unit with less Might.', condition: c => !!c.card && c.E.isEmpowered(c.card),
       targets: [{ key: 'unit', prompt: 'Ambessa: choose an enemy unit here with less Might than Ambessa (kill).', min: 1, max: 1,
-        cand: c => ids(c.E.unitsAtZone(c.state, c.src.zone).filter(u => u.controller !== c.controller && c.E.getMight(c.state, u) < c.E.getMight(c.state, c.src))) }],
+        cand: c => ids(c.E.unitsAtZone(c.state, c.src.zone).filter(u => RB.foe(u.controller, c.controller) && c.E.getMight(c.state, u) < c.E.getMight(c.state, c.src))) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && c.card && c.E.getMight(c.state, u) < c.E.getMight(c.state, c.card)) { c.log('kills ' + c.E.cardName(u) + '.'); c.E.kill(c.state, u); } } }] });
   // Shen: Shield (Text); beim Halten mit genau einer anderen eigenen Einheit hier: 1 Punkt.
   define('ven-138', { textDe: 'Shield. Wenn ich halte und genau eine andere eigene Einheit hier ist, punktest du 1 Punkt.',
@@ -93,7 +93,7 @@
   // Fallen Feline: Beim Spielen nenne einen Zauber. Solange ich an einem Battlefield bin, duerfen Gegner keine Zauber mit diesem Namen spielen.
   const spellNames = () => { const s = {}; for (const d of Object.values(defs)) if (d.type === 'spell' && d.code) s[d.name] = 1; return Object.keys(s).sort(); };
   define('ven-132', { textDe: 'Wenn du mich spielst, nenne einen Zauber. Solange ich an einem Battlefield bin, dürfen Gegner keine Zauber mit diesem Namen spielen.',
-    playBlockCard: (state, src, p, card) => !!src.named && src.controller !== p && /^bf/.test(src.zone) && defs[card.defId].type === 'spell' && defs[card.defId].name === src.named,
+    playBlockCard: (state, src, p, card) => !!src.named && RB.foe(src.controller, p) && /^bf/.test(src.zone) && defs[card.defId].type === 'spell' && defs[card.defId].name === src.named,
     triggers: [{ on: 'play', text: 'I am played: name a spell.',
       steps: [c => { const names = spellNames(); c.askOption({ key: 'n', prompt: 'Fallen Feline: name a spell.', options: names }); },
         c => { const names = spellNames(); if (c.card && names[c.mem.n || 0]) { c.card.named = names[c.mem.n || 0]; c.log('names "' + c.card.named + '“.'); } }] }] });

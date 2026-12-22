@@ -5,7 +5,7 @@
   const EE = () => RB.Engine._.E;
   const nm = (c, u) => c.E.cardName(u);
   const mineUnits = c => c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller);
-  const enemyUnitSpec = (prompt) => ({ key: 'foe', prompt, min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state).filter(u => u.controller !== c.controller)) });
+  const enemyUnitSpec = (prompt) => ({ key: 'foe', prompt, min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state).filter(u => RB.foe(u.controller, c.controller))) });
   const isDeployGear = card => defs[card.defId].type === 'gear' && !!defs[card.defId].keywords.Deploy;
 
   // rad-005 Lingering Animus: Ich komme bereit ins Spiel, wenn in diesem Zug eine eigene Einheit oder ein eigenes Gear gestorben ist.
@@ -27,10 +27,10 @@
   define('rad-017', { textDe: 'Deploy. Wenn du dies spielst, darfst du eine andere eigene Einheit oder ein anderes eigenes Gear töten, um 1 zu ziehen. Eigene Deathknell-Effekte hier lösen einmal zusätzlich aus.',
     extraDeathknell: (state, src, dead, ev) => (ev && src.zone !== 'base' && ev.zone === src.zone ? 1 : 0),
     triggers: [{ on: 'play', text: 'Played: kill another friendly permanent to draw 1?',
-      condition: c => c.E.permanents(c.state).some(x => x.controller === c.controller && x.id !== c.cardId && c.E.getCard(c.state, x.id) && (c.E.isUnit(x) || c.E.isGear(x))),
+      condition: c => c.E.permanents(c.state).some(x => RB.ally(x.controller, c.controller) && x.id !== c.cardId && c.E.getCard(c.state, x.id) && (c.E.isUnit(x) || c.E.isGear(x))),
       steps: [c => c.askCards({ key: 'k', prompt: 'Detonation Amplifier: kill another friendly unit or gear to draw 1 (no choice = no).', min: 0, max: 1,
-          candidates: c.E.permanents(c.state).filter(x => x.controller === c.controller && x.id !== c.cardId && (c.E.isUnit(x) || c.E.isGear(x))).map(x => x.id) }),
-        c => { const x = c.E.getCard(c.state, (c.mem.k || [])[0]); if (!x || x.controller !== c.controller) return; c.log('kills ' + nm(c, x) + ' and draws 1.'); c.E.kill(c.state, x); c.draw(1); }] }] });
+          candidates: c.E.permanents(c.state).filter(x => RB.ally(x.controller, c.controller) && x.id !== c.cardId && (c.E.isUnit(x) || c.E.isGear(x))).map(x => x.id) }),
+        c => { const x = c.E.getCard(c.state, (c.mem.k || [])[0]); if (!x || RB.foe(x.controller, c.controller)) return; c.log('kills ' + nm(c, x) + ' and draws 1.'); c.E.kill(c.state, x); c.draw(1); }] }] });
 
   // rad-019 Firebrand Raider: Bereit; beim Spielen alle gegnerischen Einheiten bereit machen; ALLE anderen Einheiten kommen bereit; Einheiten werden in der Awaken-Phase nicht bereit.
   define('rad-019', { textDe: 'Ich komme bereit ins Spiel. Wenn du mich spielst, mache alle gegnerischen Einheiten bereit. Andere Einheiten kommen bereit ins Spiel. Einheiten werden in der Awaken-Phase nicht bereit.',
@@ -38,16 +38,16 @@
     enterReadyAuraAll: (state, src, card) => EE().isUnit(card) && card.id !== src.id && (src.zone === 'base' || /^bf/.test(src.zone)),
     noAwakenReady: (state, src, u) => src.zone === 'base' || /^bf/.test(src.zone),
     triggers: [{ on: 'play', text: 'Played: ready all enemy units.',
-      resolve(c) { const us = c.E.unitsOnBoard(c.state).filter(u => u.controller !== c.controller && u.exhausted); for (const u of us) c.E.readyCard(c.state, u, c.controller); if (us.length) c.log('readies all enemy units.'); } }] });
+      resolve(c) { const us = c.E.unitsOnBoard(c.state).filter(u => RB.foe(u.controller, c.controller) && u.exhausted); for (const u of us) c.E.readyCard(c.state, u, c.controller); if (us.length) c.log('readies all enemy units.'); } }] });
 
   // rad-020 Mordekaiser, Twice Slain: Einmal je Zug, wenn ich sterben wuerde, darfst du eine andere eigene Einheit toeten, um mich zu heilen, zu erschoepfen und zurueckzurufen.
   define('rad-020', { textDe: 'Accelerate. Assault 3. Einmal pro Zug: Würde ich sterben, darfst du stattdessen eine eigene Einheit töten, um mich zu heilen, zu erschöpfen und zurückzurufen.',
     replaceDeathSelf: true,
     replaceDeath: (state, src, card, phase, chosen) => {
       const E = EE(); if (card !== src || E.turnFlag(state, 'mord:' + src.id)) return false;
-      const cands = E.unitsOnBoard(state).filter(u => u.controller === src.controller && u.id !== src.id).map(u => u.id); if (!cands.length) return false;
+      const cands = E.unitsOnBoard(state).filter(u => RB.ally(u.controller, src.controller) && u.id !== src.id).map(u => u.id); if (!cands.length) return false;
       if (phase !== 'apply') return { ask: 'Mordekaiser: kill another friendly unit to heal, exhaust and recall him (instead of dying)?', askCards: { prompt: 'Mordekaiser: which friendly unit is killed?', candidates: cands, min: 1, max: 1 } };
-      const v = E.getCard(state, (chosen || [])[0]); if (!v || v.controller !== src.controller || v === src) return false;
+      const v = E.getCard(state, (chosen || [])[0]); if (!v || RB.foe(v.controller, src.controller) || v === src) return false;
       E.setTurnFlag(state, 'mord:' + src.id, 1); E.kill(state, v); E.saveFromDeath(state, card, 'Mordekaiser, Twice Slain'); return true;
     } });
 
@@ -55,15 +55,15 @@
   define('rad-022', { textDe: 'Erschöpfen: Spiele ein Gold-Gear-Token erschöpft. Töte ein eigenes Gear, erschöpfen: Spiele einen 1-Macht-Recruit. Töte eine eigene Einheit, erschöpfen: Spiele einen 3-Macht-Mech.',
     activated: [{ text: 'Exhaust: play a Gold token exhausted.', cost: { exhaust: true }, resolve(c) { c.E.playGold(c.state, c.controller, 1); c.log('plays a Gold (exhausted).'); } },
       { text: 'Kill a friendly gear, exhaust: play a Recruit token.', cost: { exhaust: true },
-        targets: [{ key: 'sac', cost: true, costAction: 'kill', min: 1, max: 1, prompt: 'Whirling Twirligig: kill a friendly gear (cost).', cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)) }],
-        resolve(c) { c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); c.log('plays a Recruit token.'); } },
+        targets: [{ key: 'sac', cost: true, costAction: 'kill', min: 1, max: 1, prompt: 'Whirling Twirligig: kill a friendly gear (cost).', cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))) }],
+        resolve(c) { c.playTokens('recruit', 1); } },
       { text: 'Kill a friendly unit, exhaust: play a Mech token.', cost: { exhaust: true },
-        targets: [{ key: 'sac', cost: true, costAction: 'kill', min: 1, max: 1, prompt: 'Whirling Twirligig: kill a friendly unit (cost).', cand: c => ids(mineUnits(c)) }],
-        resolve(c) { c.E.createToken(c.state, c.controller, 'mech', 'base', { played: true }); c.log('plays a Mech token.'); } }] });
+        targets: [{ key: 'sac', cost: true, costAction: 'kill', min: 1, max: 1, prompt: 'Whirling Twirligig: kill a friendly unit (cost).', cand: c => ids(friendly(c)) }],
+        resolve(c) { c.playTokens('mech', 1); } }] });
 
   // rad-023 Ziggs, Short-Fused: Beim Spielen ein Bomb-Token an ein Battlefield; Faehigkeiten eigener Gear verursachen 1 Bonusschaden.
   define('rad-023', { textDe: 'Wenn du mich spielst, spiele einen Bomb-Gear-Token an ein Battlefield. Fähigkeiten eigener Gear verursachen 1 Bonusschaden.',
-    bonusDamage: (state, src, info) => (info.kind === 'ability' && info.controller === src.controller && info.sourceDef && defs[info.sourceDef].type === 'gear' ? 1 : 0),
+    bonusDamage: (state, src, info) => (info.kind === 'ability' && RB.ally(info.controller, src.controller) && info.sourceDef && defs[info.sourceDef].type === 'gear' ? 1 : 0),
     triggers: [{ on: 'play', text: 'Played: Bomb token to a battlefield.', targets: [H.pickBf({ prompt: 'Ziggs: at which battlefield does the Bomb go?', verb: 'Bomb at' })],
       steps: [
         c => { const bf = c.bfPick('bf'); if (bf && c.E.createToken(c.state, c.controller, 'bomb', bf, { played: true, ready: true })) c.log('plays a Bomb token to ' + c.E.bfName(c.state, bf) + '.'); }] }] });
@@ -96,7 +96,7 @@
 
   // rad-062 Gravity Field (Deploy): Gegner zahlen [1][A], um Einheiten hierher zu bewegen. Deathknell: ziehe 1.
   define('rad-062', { textDe: 'Deploy. Gegner müssen [1][A] zahlen, um eine oder mehrere Einheiten hierher zu bewegen. Deathknell: Ziehe 1.',
-    moveCostAura: (state, src, p, unitIds, to) => (src.controller !== p && /^bf/.test(src.zone) && to === src.zone ? { energy: 1, any: 1 } : null),
+    moveCostAura: (state, src, p, unitIds, to) => (RB.foe(src.controller, p) && /^bf/.test(src.zone) && to === src.zone ? { energy: 1, any: 1 } : null),
     triggers: [{ on: 'death', deathknell: true, text: 'Deathknell: Draw 1.', resolve(c) { c.draw(1); } }] });
 
   // rad-063 Kai'Sa, Rebel: Disarm; solange ich in einem Showdown bin, haben deine Zauber Reaction.
@@ -122,7 +122,7 @@
   define('rad-091', { textDe: 'Deine Gear mit Deploy haben Aktion. Wenn ich erobere und hier ein eigenes Gear mit Deploy ist, channele 1 Rune erschöpft.',
     handGrants: (state, src, card) => (card.owner === src.controller && defs[card.defId].type === 'gear' && defs[card.defId].keywords.Deploy ? ['Action'] : []),
     triggers: [{ on: 'conquer', text: 'Conquered: Deploy gear here - channel 1 Rune exhausted.',
-      condition: c => !!c.card && c.E.gearAtZone(c.state, c.card.zone).some(g => g.controller === c.controller && isDeployGear(g)),
+      condition: c => !!c.card && c.E.gearAtZone(c.state, c.card.zone).some(g => RB.ally(g.controller, c.controller) && isDeployGear(g)),
       resolve(c) { c.E.channel(c.state, c.controller, 1, true); } }] });
 
   // rad-092 Seraphic Wyvern: Wuerdest du Runen channeln, channele stattdessen so viele Runen plus 1 erschoepfte Rune.
@@ -162,7 +162,7 @@
   const ENC = [
     { name: '2 damage to a unit', targets: [{ key: 'dmg', prompt: 'Encore: choose a unit (2 damage).', min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state)) }],
       run(c) { const u = c.tc('dmg')[0]; if (u) c.damage(u, 2); } },
-    { name: 'two Recruit tokens', targets: [], run(c) { for (let i = 0; i < 2; i++) c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); c.log('plays two Recruit tokens.'); } },
+    { name: 'two Recruit tokens', targets: [], run(c) { c.playTokens('recruit', 2); } },
     { name: 'up to two units get +1 Might', targets: [{ key: 'pump', prompt: 'Encore: choose up to two units (+1 Might this turn).', min: 0, max: 2, cand: c => ids(c.E.unitsOnBoard(c.state)) }],
       run(c) { for (const u of c.tc('pump')) { c.E.addMod(u, { might: 1, until: 'endOfTurn' }); } if (c.t('pump').length) c.log('gives units +1 Might this turn.'); } },
     { name: 'look at the top 2 cards, draw 1, recycle 1', targets: [],
@@ -183,7 +183,7 @@
   define('rad-151', { textDe: 'Als Zusatzkosten für einen Zauber darfst du mich und drei eigene Einheiten erschöpfen, um dessen Kosten um [2] zu senken.',
     grantsExtraCost: (state, src, p, card) => {
       if (src.zone !== 'legend' || src.exhausted) return null;
-      const E = EE(), us = E.unitsOnBoard(state).filter(u => u.controller === p && !u.exhausted); if (us.length < 3) return null;
+      const E = EE(), us = E.unitsOnBoard(state).filter(u => RB.ally(u.controller, p) && !u.exhausted); if (us.length < 3) return null;
       return { key: 'xc' + src.id, prompt: 'Seraphine: exhaust her and three ready friendly units to reduce the spell cost by [2]? (No selection = no.)', max: 4,
         cand: c => [src.id].concat(us.map(u => u.id)), valid: (c, chosen) => chosen.length === 0 || (chosen.length === 4 && chosen.indexOf(src.id) >= 0),
         reduce: (k) => (k && k.zone === 'legend' ? { energy: 2 } : 0) };
@@ -197,7 +197,7 @@
       c => { c.mem.q = []; for (const id of (c.mem.sel || [])) { const u = c.E.getCard(c.state, id); if (!u || !(u.zone === 'base' || /^bf/.test(u.zone))) continue; const rec = { id: u.id, loc: u.zone, tok: !!u.token }; if (c.E.banish(c.state, u)) { c.log('banishes ' + nm(c, u) + '.'); if (!rec.tok) c.mem.q.push(rec); } }
         if (c.mem.q.length > 1) c.askCards({ key: 'next', prompt: 'Chronobreak: which unit is played back next?', candidates: c.mem.q.map(r => r.id), min: 1, max: 1 }); else if (c.mem.q.length === 1) c.mem.next = [c.mem.q[0].id]; },
       c => { if (!c.mem.q || !c.mem.q.length) return; const id = (c.mem.next || [c.mem.q[0].id])[0], i = Math.max(0, c.mem.q.findIndex(r => r.id === id)), rec = c.mem.q.splice(i, 1)[0], u = c.E.getCard(c.state, rec.id);
-        if (u && u.zone === 'banished') { const own = u.owner, to = c.canPlay(u, Object.assign({ to: rec.loc, player: own }, RP)) ? rec.loc : 'base'; if (c.canPlay(u, Object.assign({ to, player: own }, RP))) { c.playFree(u, Object.assign({ to, player: own }, RP)); c.log('plays ' + nm(c, u) + ' back (' + (to === 'base' ? 'Base' : c.E.bfName(c.state, to)) + ').'); } }
+        if (u && u.zone === 'banished') { const o = Object.assign({ player: u.owner, only: [rec.loc, 'base'], alsoTo: rec.loc }, RP); if (c.playFree(u, o)) c.log('plays ' + nm(c, u) + ' back.'); }
         if (c.mem.q.length) { c.mem.next = undefined; if (c.mem.q.length > 1) c.askCards({ key: 'next', prompt: 'Chronobreak: which unit is played back next?', candidates: c.mem.q.map(r => r.id), min: 1, max: 1 }); else c.mem.next = [c.mem.q[0].id]; return 'repeat'; } }] });
 
   // rad-143 Mordekaiser, Iron Revenant (Legende): [Reaction] Verbanne eine Einheit oder ein Gear aus deinem Trash, erschoepfen: [Add] [A], nur zum Spielen von Einheiten oder Gear. (Mana-Faehigkeit)
@@ -211,7 +211,7 @@
     triggers: [{ on: 'startOfMain', who: 'you', text: 'Main Phase: pay [1] to turn a gear into a unit?', condition: c => c.canPay({ energy: 1 }) && oriGears(c).length > 0,
       steps: [c => c.askMay({ key: 'm', prompt: 'Orianna: pay [1] and turn a friendly gear into a unit?' }),
         c => { if (c.yes('m') && c.canPay({ energy: 1 })) c.askCards({ key: 'g', prompt: 'Orianna: choose a friendly gear (becomes a unit gear, Might = Energy cost).', candidates: oriGears(c), min: 1, max: 1 }); },
-        c => { const g = c.E.getCard(c.state, (c.mem.g || [])[0]); if (!g || g.controller !== c.controller || !c.pay({ energy: 1 })) return;
+        c => { const g = c.E.getCard(c.state, (c.mem.g || [])[0]); if (!g || RB.foe(g.controller, c.controller) || !c.pay({ energy: 1 })) return;
           for (const o of c.E.gearOnBoard(c.state)) if (o.unitGear && o.unitGear.src === c.src.id) c.E.revertUnitGear(c.state, o);
           c.E.makeUnitGear(c.state, g, defs[g.defId].energy || 0, c.src.id); c.log('readies ' + nm(c, g) + ' to the unit (Might ' + (defs[g.defId].energy || 0) + ').'); }] }] });
 

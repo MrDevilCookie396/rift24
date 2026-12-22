@@ -566,35 +566,41 @@
   return AI; })();
   // =====================================================================================================================
   // RB.AI - Computergegner v2.
-  //   RB.AI.chooseAction(state, p, level)   -> action   (state-basiert; 'leicht' | 'normal' | 'schwer'; Suche ueber Engine-Klone)
+  //   RB.AI.chooseAction(state, p, level)   -> action   (state-basiert; 'leicht' | 'normal' | 'schwer' = Experte (Alias 'expert'))
+  //   RB.AI.chooseActionAsync(...)          -> Promise<action>, rechnet in Scheiben
   //   RB.AI.legacy                          -> eingefrorene KI v1 (gleiche Schnittstelle, Referenz fuer test/ai.strength.test.js)
   //   RB.AI.chooseFromView(view, level, rejected) -> action|null   (reine View-Heuristik, z.B. fuer Online-Gast / Tipps)
   //   RB.AI.stats = {decisions, fallbacks, ms}, RB.AI.resetStats(), RB.AI.seed(n)
-  // Verdeckte Informationen: Die Bewertung nutzt nur oeffentliche Infos (Brett, Punkte, Handkartenzahl des Gegners)
-  // und die eigene Hand. Die Engine laeuft nur zur Simulation der EIGENEN Aktion (Gegner passt in der Simulation immer).
+  // Verdeckte Informationen: Jede Entscheidung laeuft auf einer ausgewuerfelten Welt (determinize) - kein Spicken.
   const AI = {};
   const E = () => RB.Engine;
   const NOT_RUNE = a => a.type !== 'tapRune' && a.type !== 'recycleRune' && a.type !== 'reorder';   // die KI nutzt Floating Mana nicht (Zahlung nimmt Runen selbst)
   const legalAI = (s, p) => E().legalActions(s, p).filter(NOT_RUNE);
   const D = () => RB.Cards.defs;
-  const other = p => 1 - p;
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => typeof z === 'string' && /^bf\d$/.test(z);
+  // Teams (2v2: Sitze 0+2 gegen 1+3). In 1v1 ist ally(a,b) === (a === b). AI.teamAware = false nur fuer den Vergleichstest (naive KI).
+  AI.teamAware = true;
+  const ally = (a, b) => a != null && b != null && (AI.teamAware ? (a % 2) === (b % 2) : a === b);
+  const foe = (a, b) => a != null && b != null && !ally(a, b);
+  const isTeam = s => s.players.length === 4;
+  const seatsOf = (s, p) => s.players.map((_, i) => i).filter(i => ally(i, p));        // eigenes Team
+  const foesOf = (s, p) => !AI.teamAware ? [(p + 1) % s.players.length] : s.players.map((_, i) => i).filter(i => foe(i, p));
 
   // ---------------------------------------------------------------- Zufall / Statistik / Zaehler
   let rs = (Date.now() ^ 0x9e3779b9) | 0;
   function rnd() { rs = (rs + 0x6D2B79F5) | 0; let t = Math.imul(rs ^ (rs >>> 15), 1 | rs); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const pick = a => a[Math.floor(rnd() * a.length)];
-  AI.seed = n => { rs = n | 0; legacy.seed(n); };
+  AI.seed = n => { rs = n | 0; aiSeed = n | 0; legacy.seed(n); };
   AI.stats = { decisions: 0, fallbacks: 0, ms: 0, errors: 0, maxMs: 0, sims: 0 };
   AI.resetStats = () => { AI.stats = { decisions: 0, fallbacks: 0, ms: 0, errors: 0, maxMs: 0, sims: 0 }; };
   AI.lastError = null;
-  const counters = [{ key: '', n: 0, acts: new Set(), cancelled: new Set() }, { key: '', n: 0, acts: new Set(), cancelled: new Set() }];
+  const counters = [0, 1, 2, 3].map(() => ({ key: '', n: 0, acts: new Set(), cancelled: new Set() }));
   function mem(p, key) { const c = counters[p]; if (c.key !== key) { c.key = key; c.n = 0; c.acts = new Set(); c.cancelled = new Set(); } return c; }
   function bump(p, key) { return ++mem(p, key).n; }
   const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   // Budget je Entscheidung: Suchknoten (deterministisch, Hauptgrenze) und Zeit (Notbremse fuer langsame Geraete, Handy)
   let deadline = Infinity, nodesLeft = Infinity;
-  const CFG = { leicht: { ms: 120, nodes: 0, depth: 0, beam: 0 }, normal: { ms: 150, nodes: 300, depth: 3, beam: 5 }, schwer: { ms: 230, nodes: 900, depth: 4, beam: 6 } };
+  const CFG = { leicht: { ms: 120, nodes: 0, depth: 0, beam: 0 }, normal: { ms: 150, nodes: 300, depth: 3, beam: 5 }, schwer: { ms: 600, nodes: 1100, depth: 4, beam: 6 } };
   const over = () => now() > deadline;                   // Zeitgrenze (auch fuer verschachtelte Zielwahl)
   const outOfNodes = () => nodesLeft <= 0 || now() > deadline;
 
@@ -660,27 +666,35 @@
   const isUnitC = c => { const t = typeOf(c.defId); return t === 'unit' || t === 'token'; };
   function hiddenCount(s, pi) { let n = 0; for (const b of s.battlefields) for (const h of (b.hidden || [])) if (h && h.owner === pi) n++; return n; }
   function evaluate(s, me) {
-    if (s.phase === 'gameover') return s.winner === me ? 1e6 : (s.winner === other(me) ? -1e6 : 0);
-    const opp = other(me), A = s.players[me], B = s.players[opp];
+    const foes = foesOf(s, me), mine = seatsOf(s, me);
+    if (s.phase === 'gameover') return ally(s.winner, me) ? 1e6 : (foe(s.winner, me) ? -1e6 : 0);
+    const A = s.players[me], B = s.players[foes[0]];             // Punkte sind im Team gemeinsam
     const ws = (E().winScore ? E().winScore(s) : 8) || 8;
     let v = (A.points - B.points) * W.point + W.quad * (A.points * A.points - B.points * B.points);
-    if (A.points >= ws - 1) v += 12 * (A.scoredThisTurn || []).length;
+    if (A.points >= ws - 1) { let k = 0; for (const q of mine) k += (s.players[q].scoredThisTurn || []).length; v += 12 * k; }
     const board = pi => {
       let t = 0; const pl = s.players[pi];
       for (const c of pl.base) t += unitVal(s, c);
       for (const bf of s.battlefields) for (const c of bf.units) if (c.controller === pi) t += unitVal(s, c);
       return t;
     };
-    v += board(me) - board(opp);
-    // Hand: eigene Karten bekannt, gegnerische nur gezaehlt (verdeckt)
+    let own = 0; for (const q of mine) own += board(q);
+    let their = 0; for (const q of foes) their += board(q);
+    v += own - their;
+    // Hand: eigene Karten bekannt, alle anderen nur gezaehlt (verdeckt)
     let hv = 0; for (const c of A.hand) hv += cardVal(c.defId);
     if (A.championZone) hv += cardVal(A.championZone.defId);
-    v += W.hand * hv - (B.hand.length + (B.championZone ? 1 : 0)) * W.oppHand;
-    // Verdeckte Karten (Hidden): eigene bekannt, gegnerische nur gezaehlt
+    const handN = q => s.players[q].hand.length + (s.players[q].championZone ? 1 : 0);
+    let fh = 0; for (const q of foes) fh += handN(q);
+    v += W.hand * hv - fh * W.oppHand;
+    for (const q of mine) if (q !== me) v += handN(q) * W.oppHand;
+    // Verdeckte Karten (Hidden): eigene bekannt, andere nur gezaehlt
     for (const b of s.battlefields) for (const h of (b.hidden || [])) if (h && h.owner === me) v += cardVal(h.defId) + 6;
-    v -= hiddenCount(s, opp) * (3.4 + 6);
+    for (const q of mine) if (q !== me) v += hiddenCount(s, q) * (3.4 + 6);
+    for (const q of foes) v -= hiddenCount(s, q) * (3.4 + 6);
     // Runen (Rune recyceln kostet Runen) + bereite Runen (Tempo)
-    v += (A.runes.length - B.runes.length) * W.rune;
+    let ru = 0; for (const q of mine) ru += s.players[q].runes.length; for (const q of foes) ru -= s.players[q].runes.length;
+    v += ru * W.rune;
     let ready = 0; for (const r of A.runes) if (!r.exhausted) ready++;
     v += ready * W.ready;
     if (W.instant) { let k = 0; for (const c of A.hand) { const d = D()[c.defId]; if (d && d.type === 'spell' && d.keywords && (d.keywords.Reaction || d.keywords.Action) && (d.energy || 0) <= ready) k++; } v += k * W.instant; }
@@ -688,27 +702,51 @@
     // Battlefields
     const ahead = A.points > B.points;
     for (const bf of s.battlefields) {
-      if (bf.controller === me) {
-        v += W.bf + (s.active !== me ? W.bfo : 0);
-        let def = 0; for (const c of bf.units) if (c.controller === me) def += Math.max(0, E().getMight(s, c));
+      if (ally(bf.controller, me)) {
+        v += W.bf + (!ally(s.active, me) ? W.bfo : 0);
+        let def = 0; for (const c of bf.units) if (ally(c.controller, me)) def += Math.max(0, E().getMight(s, c));
         let thr = 0;
-        for (const c of B.base) if (isUnitC(c)) thr += Math.max(0, E().getMight(s, c));
-        for (const b2 of s.battlefields) if (b2 !== bf) for (const c of b2.units) if (c.controller === opp && E().hasKeyword(s, c, 'Ganking')) thr += Math.max(0, E().getMight(s, c));
+        for (const q of foes) {                                    // staerkste Bedrohung eines einzelnen Gegners (nur einer ist am Zug)
+          let t = 0;
+          for (const c of s.players[q].base) if (isUnitC(c)) t += Math.max(0, E().getMight(s, c));
+          for (const b2 of s.battlefields) if (b2 !== bf) for (const c of b2.units) if (c.controller === q && E().hasKeyword(s, c, 'Ganking')) t += Math.max(0, E().getMight(s, c));
+          thr = Math.max(thr, t);
+        }
         if (thr > def) v -= (ahead ? 15 : 12) * W.thr * Math.min(1, (thr - def + 1) / 4);
-      } else if (bf.controller === opp) v -= W.bf + (s.active === me ? W.bfo : 0);
+      } else if (foe(bf.controller, me)) v -= W.bf + (ally(s.active, me) ? W.bfo : 0);
     }
     return v;
   }
   // Hold-Punkte werden zu Beginn des eigenen Zuges gewertet: Wer am Zugende ein Battlefield haelt, punktet als Naechster. Reicht das zum Sieg, ist das ein Abgrund.
   function holdCliff(s, me) {
-    const ws = (E().winScore ? E().winScore(s) : 8) || 8, nextP = other(s.active), A = s.players[nextP];
+    const ws = (E().winScore ? E().winScore(s) : 8) || 8, nextP = (s.active + 1) % s.players.length, A = s.players[nextP];
     let n = 0; for (const bf of s.battlefields) if (bf.controller === nextP) n++;
     if (!n || A.points + n < ws) return 0;
-    return nextP === me ? W.cliff : -W.cliff;
+    return ally(nextP, me) ? W.cliff : -W.cliff;
   }
   AI.evaluate = evaluate;
 
   // ---------------------------------------------------------------- Simulation
+  // 2v2: Schadet der Uebergang before -> after dem Mitspieler (Einheit weg/beschaedigt/betaeubt/schwaecher/erschoepft/verschoben, Handkarte weg)?
+  function harmsMate(before, after, p) {
+    if (!isTeam(before) || !AI.teamAware || after.phase === 'gameover') return false;
+    for (const q of seatsOf(before, p)) {
+      if (q === p) continue;
+      const where = s => { const m = new Map(); for (const c of s.players[q].base) if (c.controller === q) m.set(c.id, { c, z: 'base' }); for (const b of s.battlefields) for (const c of b.units.concat(b.gear || [])) if (c.controller === q) m.set(c.id, { c, z: b.id }); return m; };
+      const x = where(before), y = where(after);
+      // Kaempft der Mitspieler gerade selbst (Showdown), sind seine Verluste dort Kampfschaden, kein Friendly Fire.
+      const sd = before.showdown && [...x.values()].some(o => o.z === before.showdown.bf) ? before.showdown.bf : null;
+      for (const [id, o] of x) {
+        const n = y.get(id);
+        if (o.z === sd) { if (n && ((n.c.stunned && !o.c.stunned) || E().getMight(after, n.c) < E().getMight(before, o.c))) return true; continue; }
+        if (!n || n.z !== o.z || n.c.damage > o.c.damage || (n.c.stunned && !o.c.stunned) || (n.c.exhausted && !o.c.exhausted) || E().getMight(after, n.c) < E().getMight(before, o.c)) return true;
+      }
+      if (after.players[q].hand.length < before.players[q].hand.length) return true;
+    }
+    return false;
+  }
+  AI.harmsMate = harmsMate;
+  const mateCard = (s, p, id) => { const c = findCard(s, id); return !!c && c.controller !== p && ally(c.controller, p); };
   function quickReply(s, who, me, depth) {
     const d = s.decision;
     switch (d.kind) {
@@ -716,7 +754,7 @@
       case 'mulligan': return { type: 'choose', ids: [] };
       case 'targets':
         if (who === me && depth < 1 && !over()) { try { const a = pickTargets(s, who, d, depth + 1); if (a) return a; } catch (e) { /* default */ } }
-        return { type: 'choose', ids: (d.candidates || []).slice(0, d.min) };
+        return { type: 'choose', ids: (isTeam(s) ? (d.candidates || []).slice().sort((a, b) => mateCard(s, who, a) - mateCard(s, who, b)) : (d.candidates || [])).slice(0, d.min) };
       case 'option':
         if (who === me && depth < 1 && !over()) { try { const a = pickOption(s, who, d, depth + 1); if (a) return a; } catch (e) { /* default */ } }
         return { type: 'option', index: 0 };
@@ -741,7 +779,8 @@
   function sim(s, p, a, depth) {      // -> {s, score} | null
     const c = trySim(s, p, a); if (!c) return null;
     settle(c, p, depth || 0);
-    return { s: c, score: evaluate(c, p) };
+    const harm = harmsMate(s, c, p);
+    return { s: c, score: evaluate(c, p) - (harm ? 1000 : 0), harm };
   }
 
   // ---------------------------------------------------------------- Zielwahl (generisch per Lookahead)
@@ -855,7 +894,8 @@
   }
   function moveCandidates(s, p, legal) {
     const by = {};
-    for (const a of legal) if (a.type === 'move' && a.to !== 'base') (by[a.to] = by[a.to] || []).push(a.unitIds[0]);
+    const closed = to => isTeam(s) && AI.teamAware && s.battlefields.some(b => b.id === to && b.units.some(u => u.controller !== p && ally(u.controller, p)));
+    for (const a of legal) if (a.type === 'move' && a.to !== 'base' && !closed(a.to)) (by[a.to] = by[a.to] || []).push(a.unitIds[0]);
     const out = [];
     const mt = id => { const c = findCard(s, id); return c ? E().getMight(s, c) : 0; };
     for (const to of Object.keys(by)) {
@@ -911,7 +951,7 @@
     const kids = [];
     for (const a of mainCands(s, p, legal, m, used)) {
       if (kids.length >= 14 || outOfNodes()) break;
-      nodesLeft--; const r = sim(s, p, a, 1); if (r) kids.push({ a, r });
+      nodesLeft--; const r = sim(s, p, a, 1); if (r && !r.harm) kids.push({ a, r });
     }
     kids.sort((x, y) => y.r.score - x.r.score);
     for (const k of kids.slice(0, beam)) {
@@ -928,7 +968,7 @@
     const base = evaluate(s, p), kids = [];
     for (const a of mainCands(s, p, legal, m, null)) {
       if (kids.length >= 10 && outOfNodes()) break;   // mindestens 10 Kandidaten bewerten, auch wenn das Zeitbudget knapp ist (Last/langsames Geraet)
-      nodesLeft--; const r = sim(s, p, a, 0); if (r) kids.push({ a, r, v: r.score });
+      nodesLeft--; const r = sim(s, p, a, 0); if (r && !r.harm) kids.push({ a, r, v: r.score });
     }
     kids.sort((x, y) => y.r.score - x.r.score);
     if (cfg.depth > 1) {
@@ -955,20 +995,20 @@
     return ids;
   }
   function tactical(s, me, ids) {
-    if (s.phase === 'gameover') return s.winner === me ? 1e5 : (s.winner === other(me) ? -1e5 : 0);
-    const A = s.players[me], B = s.players[other(me)];
+    if (s.phase === 'gameover') return ally(s.winner, me) ? 1e5 : (foe(s.winner, me) ? -1e5 : 0);
+    const A = s.players[me], B = s.players[foesOf(s, me)[0]];
     let v = (A.points - B.points) * W_POINT;
     if (W.cliff) v += holdCliff(s, me);
-    for (const bf of s.battlefields) v += bf.controller === me ? W_BF : (bf.controller === other(me) ? -W_BF : 0);
+    for (const bf of s.battlefields) v += ally(bf.controller, me) ? W_BF : (foe(bf.controller, me) ? -W_BF : 0);
     const add = (c, sign) => { if (ids.has(c.id) && isUnitC(c)) v += sign * unitVal(s, c); };
-    for (const pl of s.players) for (const c of pl.base) add(c, c.controller === me ? 1 : -1);
-    for (const b of s.battlefields) for (const c of b.units) add(c, c.controller === me ? 1 : -1);
+    for (const pl of s.players) for (const c of pl.base) add(c, ally(c.controller, me) ? 1 : -1);
+    for (const b of s.battlefields) for (const c of b.units) add(c, ally(c.controller, me) ? 1 : -1);
     return v;
   }
   AI.tactical = tactical; AI.boardIds = boardIds;
-  function reactionChoice(s, p, d, legal, minNet) {
+  function reactionChoice(s, p, d, legal, minNet, costF) {
     const m = mem(p, memKey(s, p));
-    const plays = playCandidates(s, p, legal, m.cancelled, !(s.showdown || (s.chain && s.chain.some(x => x.controller !== p)))).concat(activateCandidates(s, p, legal, m));
+    const plays = playCandidates(s, p, legal, m.cancelled, !(s.showdown || (s.chain && s.chain.some(x => foe(x.controller, p))))).concat(activateCandidates(s, p, legal, m));
     if (!plays.length) return { type: 'pass' };
     if (++m.n > 60) return { type: 'pass' };
     const ids = boardIds(s), b = sim(s, p, { type: 'pass' }, 0);
@@ -977,15 +1017,24 @@
     let best = null;
     for (const a of plays) {
       if (best && over()) break;
-      const r = sim(s, p, a, 0); if (!r) continue;
+      const r = sim(s, p, a, 0); if (!r || (r.harm && !b.harm)) continue;
       let cost = 0;
-      if (a.type === 'play') { const c = findCard(s, a.cardId); cost = c ? cardVal(c.defId) * 0.9 + 0.3 * energyOf(c.defId) : 3; }
+      if (a.type === 'play') { const c = findCard(s, a.cardId); cost = c ? (cardVal(c.defId) * 0.9 + 0.3 * energyOf(c.defId)) * (costF || 1) : 3; }
       else cost = 1.2;
-      const net = tactical(r.s, p, ids) - t0 - cost;
+      let net = tactical(r.s, p, ids) - t0 - cost;
+      if (a.type === 'play') net += counterValue(s, p, a, r.s);
       if (!best || net > best.net) best = { a, net };
     }
     if (best && best.net > minNet) { if (best.a.type === 'activate') m.acts.add(best.a.cardId + ':' + best.a.ability); return best.a; }
     return { type: 'pass' };
+  }
+  // Konter: den Wert des verhinderten gegnerischen Zaubers anrechnen (billige Sprueche sind keinen Konter wert).
+  function counterValue(s, p, a, after) {
+    const c = findCard(s, a.cardId); if (!c || !/\bcounter\b/i.test((D()[c.defId] || {}).text || '')) return 0;
+    let v = 0;
+    for (const it of (s.chain || [])) if (foe(it.controller, p) && it.card && typeOf(it.card.defId) === 'spell' && !(after.chain || []).some(x => x.id === it.id)
+      && after.players[it.controller].trash.some(x => x.id === it.card.id)) v = Math.max(v, 2 * energyOf(it.card.defId) - 1);
+    return v;
   }
   function normal(s, p, cfg) {
     const d = s.decision, legal = legalAI(s, p);
@@ -998,6 +1047,240 @@
       case 'assign': return assignChoice(s, p, d, p, 1);
     }
     const f = fallbackCandidates(s, p); return f.length ? f[0] : null;
+  }
+
+  // ================================================================ Faire Information (kein Spicken)
+  // ALLE Stufen entscheiden auf einer "Welt": Klon, in dem jede verdeckte Zone (Gegnerhand/-deck/-runendeck, verdeckte
+  // Karten des Gegners, Reihenfolge der eigenen Decks, Zufallsgenerator) neu gewuerfelt ist. Gezogen wird aus dem, was nach
+  // OEFFENTLICHER Information moeglich ist (Legende -> bekannte Decklisten bzw. Domaenen, minus sichtbare Karten).
+  let aiSeed = (Date.now() ^ 0x51f15e) | 0;
+  function mkRand(n) { let x = n | 0; return () => { x = (x + 0x6D2B79F5) | 0; let t = Math.imul(x ^ (x >>> 15), 1 | x); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function hashStr(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h | 0; }
+  const shuffled = (a, r) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
+  const playable = d => d && (d.type === 'unit' || d.type === 'spell' || d.type === 'gear') && !d.token;
+  const poolCache = {};
+  function basePool(legendDef) {        // moegliche Hauptdeck-Karten zu einer Legende (nur oeffentliches Wissen)
+    if (poolCache[legendDef]) return poolCache[legendDef];
+    const decks = Object.values(RB.Cards.decks).filter(d => d.legend === legendDef && !d.custom && d.main);
+    const meta = decks.filter(d => d.group === 'Meta'), use = meta.length ? meta : decks;
+    let pool = [];
+    if (use.length) { const q = {}; for (const d of use) for (const m of d.main) q[m.defId] = Math.max(q[m.defId] || 0, m.qty); for (const id of Object.keys(q).sort()) for (let i = 0; i < q[id]; i++) if (playable(D()[id])) pool.push(id); }
+    if (pool.length < 30) {
+      const doms = (D()[legendDef] || {}).domains || [];
+      for (const id of Object.keys(D()).sort()) { const d = D()[id]; if (playable(d) && d.domains && d.domains.length && d.domains.every(x => doms.indexOf(x) >= 0)) pool.push(id); }
+    }
+    return (poolCache[legendDef] = pool);
+  }
+  function determinize(state, p, salt) {
+    const w = cloneFast(state), d = w.decision || {};
+    const r = mkRand(hashStr(aiSeed + '|' + w.turn + '|' + p + '|' + (d.kind || '') + '|' + (salt || 0)));
+    const known = new Set();                               // Karten, die dem Entscheider gezeigt werden (Vision, "reveal")
+    if (d.player === p) for (const c of (d.cards || [])) known.add(c.id);
+    const sees = (w.players[p].mods || []).some(m => m.type === 'seeFacedown');
+    w.rng = Math.floor(r() * 0x7fffffff);
+    for (let q = 0; q < w.players.length; q++) {
+      const pl = w.players[q], shown = q !== p && ally(q, p) && !!pl.shareHand;     // 2v2: Mitspieler zeigt seine Hand (CR 491.8.f)
+      const runeZone = (pl.runeDeck || []).filter(c => !known.has(c.id));
+      if (q === p) {                                         // eigene Decks: Inhalt bekannt, Reihenfolge nicht
+        for (const zone of [pl.deck.filter(c => !known.has(c.id)), runeZone]) {
+          const ids = shuffled(zone.map(c => c.defId).sort(), r); zone.forEach((c, i) => { c.defId = ids[i]; });
+        }
+        continue;
+      }
+      const legend = pl.legend && pl.legend.defId, pool = basePool(legend);
+      const seen = [];
+      for (const c of pl.base.concat(pl.trash, pl.banished || [], pl.championZone ? [pl.championZone] : [])) seen.push(c.defId);
+      for (const b of w.battlefields) for (const c of b.units.concat(b.gear || [])) if (c.owner === q) seen.push(c.defId);
+      for (const it of (w.chain || [])) if (it.card && it.card.owner === q) seen.push(it.card.defId);
+      if (shown) for (const c of pl.hand) seen.push(c.defId);
+      const rest = pool.slice(); for (const id of seen) { const i = rest.indexOf(id); if (i >= 0) rest.splice(i, 1); }
+      let bag = shuffled(rest, r);
+      const draw = ok => {
+        let i = bag.findIndex(id => !ok || ok(D()[id]));
+        if (i < 0) { const extra = shuffled(pool.filter(id => !ok || ok(D()[id])), r); return extra.length ? extra[0] : null; }
+        return bag.splice(i, 1)[0];
+      };
+      const set = (c, id) => { if (!id) return; c.defId = id; c.mods = []; };
+      for (const b of w.battlefields) for (const h of (b.hidden || [])) if (h.owner === q && !sees && !shown && !known.has(h.id)) set(h, draw(x => !!(x.keywords && x.keywords.Hidden)));
+      if (!shown) for (const c of pl.hand) if (!known.has(c.id)) set(c, draw());
+      for (const c of pl.deck) if (!known.has(c.id)) set(c, draw() || pool[0]);
+      const doms = (D()[legend] || {}).domains || [];
+      if (doms.length) { const ids = shuffled(runeZone.map((_, i) => 'rune_' + String(doms[i % doms.length]).toLowerCase()), r); runeZone.forEach((c, i) => { if (D()[ids[i]]) c.defId = ids[i]; }); }
+    }
+    return w;
+  }
+  AI.determinize = determinize;
+
+  // ================================================================ Experte ('schwer' / 'expert')
+  // Zugplanung: Beam-Suche ueber Aktionsfolgen der eigenen Hauptphase; die besten Endstellungen werden mit einem simulierten
+  // Gegnerzug (Angriffe/Eroberungen, Ausspielen) bis zum eigenen Zugbeginn weitergerechnet (Hold-Punkte, Verluste inklusive).
+  const EXP = AI.expert = { depth: 6, beam: 5, rootCap: 40, childCap: 14, leaves: 14, roll: 0.65, risk: 0.6, oppSteps: 6, icost: 0.3, rcost: 1.4, rmin: 3, W: { thr: 0, might: 2.5, bf: 10 } };
+  const isMain = (s, p) => s.phase !== 'gameover' && s.decision && s.decision.kind === 'main' && s.decision.player === p;
+  function stateKey(s) {
+    let k = '';
+    const u = c => c.defId + (c.exhausted ? 'x' : '') + c.damage + (c.buffed ? 'b' : '') + c.controller + (c.mods && c.mods.length || '') + ',';
+    for (const pl of s.players) { k += pl.points + ':' + pl.hand.map(c => c.id).sort().join() + ':' + pl.base.map(u).sort().join('') + ':' + pl.runes.map(c => c.exhausted ? 1 : 0).join('') + ';'; }
+    for (const b of s.battlefields) k += b.controller + ':' + b.units.map(u).sort().join('') + (b.gear || []).length + ':' + (b.hidden || []).length + ';';
+    return k + (s.decision ? s.decision.kind : '');
+  }
+  function oppAction(s, o, left) {                // schlichtes, aber angriffslustiges Gegnermodell
+    let legal; try { legal = legalAI(s, o); } catch (e) { return { type: 'endTurn' }; }
+    if (left <= 0) return { type: 'endTurn' };
+    const plays = legal.filter(a => a.type === 'play' && a.to === 'base' && !a.accelerate);
+    let unit = null, ue = -1;
+    for (const a of plays) { const c = findCard(s, a.cardId); if (c && typeOf(c.defId) === 'unit' && energyOf(c.defId) > ue) { ue = energyOf(c.defId); unit = a; } }
+    const moves = moveCandidates(s, o, legal);
+    if (moves.length) {
+      let best = null; const base = evaluate(s, o);
+      for (const a of moves.slice(0, 10)) { const r = sim(s, o, a, 1); if (r && (!best || r.score > best.score)) best = { a, score: r.score }; }
+      if (best && best.score > base + 1) return best.a;
+    }
+    return unit || { type: 'endTurn' };
+  }
+  function rollout(s, p) {                        // Rest meines Zuges beenden, Gegnerzug spielen, bis ich wieder dran bin
+    if (s.phase === 'gameover') return clampWin(evaluate(s, p));
+    const c = cloneFast(s); let left = EXP.oppSteps, turn = c.turn;
+    for (let i = 0; i < 60 * s.players.length && c.phase !== 'gameover'; i++) {
+      const d = c.decision; if (!d) break;
+      if (c.turn !== turn) { turn = c.turn; left = EXP.oppSteps; }
+      let a;
+      if (d.kind === 'main') {
+        if (d.player === p) { if (c.turn !== s.turn) break; a = { type: 'endTurn' }; }
+        else a = oppAction(c, d.player, left--);
+      } else a = quickReply(c, d.player, p, 1);
+      let r; try { r = E().applyAction(c, d.player, a); } catch (e) { break; }
+      if (!r.ok) {
+        const f = d.kind === 'main' ? { type: 'endTurn' } : fallbackCandidates(c, d.player)[0];
+        try { if (!f || !E().applyAction(c, d.player, f).ok) break; } catch (e) { break; }
+      }
+    }
+    return clampWin(evaluate(c, p));
+  }
+  const clampWin = v => Math.max(-4000, Math.min(4000, v));
+  // Am Zugende: ungenutzte Runen trotz spielbarer Einheit kosten, bezahlbare Reaktionen/Konter in der Hand zaehlen.
+  function idleTerm(s, p) {
+    if (!isMain(s, p)) return 0;
+    const pl = s.players[p]; let v = 0, big = -1;
+    let legal; try { legal = legalAI(s, p); } catch (e) { return 0; }
+    for (const a of legal) if (a.type === 'play' && a.to === 'base' && !a.accelerate) { const c = findCard(s, a.cardId); if (c && typeOf(c.defId) !== 'spell') big = Math.max(big, energyOf(c.defId)); }
+    if (big >= 0) v -= 1.5 + 0.8 * big;
+    let ready = 0; for (const r of pl.runes) if (!r.exhausted) ready++;
+    let k = 0; for (const c of pl.hand) { const d = D()[c.defId]; if (d && d.type === 'spell' && d.keywords && d.keywords.Reaction && (d.energy || 0) <= ready) k++; }
+    return v + Math.min(2, k) * 1.5;
+  }
+  const isInstant = d => !!(d && d.type === 'spell' && d.keywords && (d.keywords.Reaction || d.keywords.Action));
+  function stepCost(s, a) {                       // kleine Kosten je Aktion (keine sinnlosen Zuege); Reaktionen nicht ohne Not in der Hauptphase verpulvern
+    if (a.type !== 'play') return 0.4;
+    const c = findCard(s, a.cardId); return c && isInstant(D()[c.defId]) ? EXP.icost : 0.2;
+  }
+  const hitsDefenders = (s, p, a) => a.type === 'move' && s.battlefields.some(b => b.id === a.to && b.units.some(u => foe(u.controller, p)));
+
+  function* expertMain(s, p, run) {
+    const m = mem(p, memKey(s, p));
+    if (++m.n > 30) return { type: 'endTurn' };
+    const root = { s, first: null, imm: evaluate(s, p), cost: 0, used: new Set() };
+    const seen = new Set([stateKey(s)]), all = [];
+    let frontier = [root];
+    for (let depth = 0; depth < EXP.depth && frontier.length; depth++) {
+      const next = [];
+      for (const node of frontier) {
+        if (!isMain(node.s, p)) continue;
+        if (depth > 0 && run.frac() > 0.55) break;
+        let legal; try { legal = legalAI(node.s, p); } catch (e) { continue; }
+        const cap = depth ? EXP.childCap : EXP.rootCap; let n = 0;
+        for (const a of mainCands(node.s, p, legal, m, node.used)) {
+          if (n >= cap || (run.frac() > (depth ? 0.55 : 0.75) && (depth || n >= 10))) break;
+          run.nodes++;
+          const r = sim(node.s, p, a, 1); if (!r || r.harm) continue;
+          n++;
+          const first = node.first || a;
+          if (r.s.phase === 'gameover' && r.s.winner === p) return first;
+          const key = stateKey(r.s); if (seen.has(key)) continue; seen.add(key);
+          const cost = node.cost + stepCost(node.s, a), ak = actKey(a);
+          next.push({ s: r.s, first, cost, imm: r.score - cost, used: ak ? new Set(node.used).add(ak) : node.used });
+          yield;
+        }
+      }
+      next.sort((x, y) => y.imm - x.imm);
+      const per = new Map(); frontier = [];
+      for (const k of next) { const c = per.get(k.first) || 0; if (c >= 2) continue; per.set(k.first, c + 1); frontier.push(k); if (frontier.length >= EXP.beam) break; }
+      all.push(...next);
+    }
+    // Endstellungen: je erster Aktion zuerst die beste, danach die uebrigen nach Sofortwert
+    all.sort((x, y) => y.imm - x.imm);
+    const firsts = new Set(), prim = [], sec = [];
+    for (const k of all) { if (firsts.has(k.first)) sec.push(k); else { firsts.add(k.first); prim.push(k); } }
+    const leaves = [root].concat(prim.slice(0, EXP.leaves - 1), sec.slice(0, 8));
+    let n = 0;
+    for (const k of leaves) {
+      if (n >= 4 && run.frac() > 0.9) break;
+      run.nodes += 8; n++;
+      k.v = EXP.roll * (rollout(k.s, p) - k.cost) + (1 - EXP.roll) * k.imm + idleTerm(k.s, p);
+      yield;
+    }
+    const scored = leaves.slice(0, n).sort((x, y) => y.v - x.v);
+    // Kampfrisiko: Angriffe in weiteren Welten nachspielen, in denen der Gegner reagiert
+    const risked = new Map();
+    for (const k of scored.slice(0, 4)) {
+      if (!k.first || !hitsDefenders(s, p, k.first)) continue;
+      if (!risked.has(k.first)) {
+        let sum = 0, cnt = 0;
+        for (let w = 1; w <= 2; w++) {
+          if (run.frac() > 1) break;
+          const world = determinize(s, p, w), plain = sim(world, p, k.first, 1), react = simReact(world, p, k.first);
+          if (plain && react) { sum += Math.min(0, evaluate(react, p) - plain.score); cnt++; }
+          yield;
+        }
+        risked.set(k.first, cnt ? sum / cnt : 0);
+      }
+      k.v += EXP.risk * risked.get(k.first);
+    }
+    let best = null;
+    for (const k of scored) if (!best || k.v > best.v + 1e-9) best = k;
+    if (best && best.first && best.v > (root.v === undefined ? -Infinity : root.v) + 0.3) {
+      if (best.first.type === 'activate') m.acts.add(actKey(best.first));
+      return best.first;
+    }
+    return { type: 'endTurn' };
+  }
+  function simReact(s, p, a) {                     // wie sim, aber der Gegner darf mit seiner (ausgewuerfelten) Hand reagieren
+    const c = trySim(s, p, a); if (!c) return null;
+    let used = 0;
+    for (let i = 0; i < 40 && c.phase !== 'gameover'; i++) {
+      const d = c.decision; if (!d || d.kind === 'main') break;
+      let act = null;
+      if (d.kind === 'priority' && foe(d.player, p) && used < 2) { act = reactionChoice(c, d.player, d, legalAI(c, d.player), 2); if (act.type !== 'pass') used++; }
+      if (!act) act = quickReply(c, d.player, p, 1);
+      let r; try { r = E().applyAction(c, d.player, act); } catch (e) { break; }
+      if (!r.ok) { const f = fallbackCandidates(c, d.player)[0]; if (!f || !E().applyAction(c, d.player, f).ok) break; }
+    }
+    return c;
+  }
+  // Mulligan: Kurve halten (billige Einheiten behalten), Teures und doppelte Sprueche weg.
+  function expertMulligan(s, p, d) {
+    const hand = s.players[p].hand, cand = d.candidates.map(id => hand.find(c => c.id === id)).filter(Boolean);
+    const cheap = hand.filter(c => typeOf(c.defId) === 'unit' && energyOf(c.defId) <= 3).length;
+    const seen = {};
+    const scored = cand.map(c => {
+      const def = D()[c.defId], e = energyOf(c.defId), dup = seen[c.defId] || 0; seen[c.defId] = dup + 1;
+      let bad = e >= 6 ? 10 : e === 5 ? 6 : e === 4 ? (cheap ? 1 : 4) : 0;
+      if (def.type === 'unit' && e >= 2 && e <= 3) bad -= 3;
+      if (def.type !== 'unit' && !cheap) bad += 3;
+      if (dup && (def.type !== 'unit' || e >= 4)) bad += 3;
+      return { id: c.id, bad, e };
+    }).sort((a, b) => b.bad - a.bad || b.e - a.e);
+    const ids = scored.filter(x => x.bad >= 3).slice(0, d.max).map(x => x.id);
+    while (ids.length < d.min) { const x = d.candidates.find(id => ids.indexOf(id) < 0); if (x === undefined) break; ids.push(x); }
+    return { type: 'choose', ids };
+  }
+
+  // Generator: die Suche gibt zwischendurch ab, damit chooseActionAsync in Scheiben rechnen kann.
+  function* expert(s, p, run) {
+    const d = s.decision;
+    if (d.kind === 'mulligan') return expertMulligan(s, p, d);
+    if (d.kind === 'main') return yield* expertMain(s, p, run);
+    if (d.kind === 'priority') return reactionChoice(s, p, d, legalAI(s, p), EXP.rmin, EXP.rcost);
+    return normal(s, p, CFG.normal);
   }
 
   // ---------------------------------------------------------------- 'leicht'
@@ -1070,26 +1353,99 @@
     let best = 0, bs = -1; (d.defIds || []).forEach((id, i) => { const dd = D()[id], t = dd ? String(dd.text || '') : ''; const sc = (/\b(Hold|Conquer)\b/i.test(t) ? 2 : 0) + (/can't|cannot/i.test(t) ? -1 : 0) + 1; if (sc > bs) { bs = sc; best = i; } });
     return { type: 'option', index: best };
   }
-  function chooseAction(state, p, level) {
-    level = level === 'leicht' || level === 'schwer' ? level : 'normal';
-    const cfg = CFG[level], t0 = now();
-    deadline = t0 + cfg.ms; nodesLeft = cfg.nodes;
-    AI.stats.decisions++;
+  // Zeitbudget je Entscheidung (ms Rechenzeit). Experte: Desktop 600, Handy 300. AI.limits ueberschreibt (Tests: {ms: Infinity, nodes: n}).
+  const isMobile = () => { try { return typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)); } catch (e) { return false; } };
+  AI.limits = { ms: null, nodes: null };
+  const normLevel = l => l === 'leicht' ? 'leicht' : (l === 'schwer' || l === 'expert') ? 'schwer' : 'normal';
+  // 2v2 Einladung: einmal je Zug, wenn der Mitspieler helfen koennte (sichtbare Hand: nur wenn er auch etwas taete; sonst Karten + bereite Runen).
+  function wantsInvite(w, p) {
+    if (!isTeam(w) || !AI.teamAware || w.inviteUsed) return false;
+    const m = mem(p, memKey(w, p)); if (m.invited) return false;
+    if (!legalAI(w, p).some(a => a.type === 'invite')) return false;
+    const q = (p + 2) % 4, mate = w.players[q];
+    if (!mate.hand.length || !mate.runes.some(r => !r.exhausted)) return false;
+    if (mate.shareHand) {
+      const c = trySim(w, p, { type: 'invite' });
+      if (!c || !c.decision || c.decision.player !== q) return false;
+      if (reactionChoice(c, q, c.decision, legalAI(c, q), 2).type === 'pass') return false;
+    }
+    m.invited = true; return true;
+  }
+  const HARM_RE = /\bdeals? |\bdamage\b|\bkill|\bstun|-\d+ \[S\]|\bbanish/i;
+  // 2v2 Sicherheitsnetz: eine Aktion/Zielwahl, die dem Mitspieler schadet, wird durch eine harmlose ersetzt (falls es eine gibt).
+  function noFriendlyFire(w, p, a) {
+    const d = w.decision;
+    if (!isTeam(w) || !AI.teamAware || !a) return a;
+    if (a.type === 'play' || a.type === 'activate') {             // z.B. "exhaust a friendly unit" als Zusatzkosten
+      const r = sim(w, p, a, 0); if (!r || !r.harm) return a;
+      if (d.kind !== 'priority') return { type: 'endTurn' };
+      const b = sim(w, p, { type: 'pass' }, 0); return b && b.harm ? a : { type: 'pass' };
+    }
+    if (d.kind !== 'targets' && d.kind !== 'option') return a;
+    // Schadenswirkungen nie direkt auf Karten des Mitspielers (auch wenn der laufende Kampf die Folge verdecken wuerde)
+    const src = d.forCard && findCard(w, d.forCard), hurts = !!src && HARM_RE.test(String((D()[src.defId] || {}).text || '').replace(/\([^)]*\)/g, ''));
+    const direct = x => hurts && x.type === 'choose' && x.ids.some(id => mateCard(w, p, id));
+    const r = sim(w, p, a, 1); if (!direct(a) && (!r || !r.harm)) return a;
+    let best = null, n = 0;
+    for (const f of (d.canCancel && !w.showdown ? [{ type: 'cancel' }] : []).concat(fallbackCandidates(w, p).filter(x => x.type !== 'cancel'))) {
+      if (++n > 60) break;
+      if (direct(f)) continue;
+      const x = sim(w, p, f, 1); if (x && !x.harm && (!best || x.score > best.score)) best = { a: f, score: x.score };
+    }
+    if (best && best.a.type === 'cancel' && d.forCard) mem(p, memKey(w, p)).cancelled.add(d.forCard);
+    return best ? best.a : a;
+  }
+  function* think(state, p, level, run) {
+    const cfg = CFG[level];
     const d = state && state.decision;
     if (!d || d.player !== p || state.phase === 'gameover') return { type: d && d.kind === 'main' ? 'endTurn' : 'pass' };
     let a = null;
-    try { a = setupChoice(d) || (level === 'leicht' ? leicht(state, p) : normal(state, p, cfg)); } catch (e) { AI.lastError = e; AI.stats.errors++; a = null; }
+    try {
+      const w = determinize(state, p, 0);
+      a = setupChoice(w.decision) || (level === 'leicht' ? leicht(w, p) : level === 'schwer' ? yield* expert(w, p, run) : normal(w, p, cfg));
+      if (d.kind === 'main' && a && a.type === 'endTurn' && wantsInvite(w, p)) a = { type: 'invite' };
+      a = noFriendlyFire(w, p, a);
+    } catch (e) { AI.lastError = e; AI.stats.errors++; a = null; }
     if (!(a && accepts(state, p, a))) {
       AI.stats.fallbacks++;
       a = null;
       for (const f of fallbackCandidates(state, p)) if (accepts(state, p, f)) { a = f; break; }
       if (!a) { const fc = fallbackCandidates(state, p); a = fc.length ? fc[0] : { type: 'pass' }; }
     }
-    const dt = now() - t0; AI.stats.ms += dt; if (dt > AI.stats.maxMs) AI.stats.maxMs = dt;
-    deadline = Infinity; nodesLeft = Infinity;
     return a;
   }
+  function startRun(state, p, level) {
+    level = normLevel(level);
+    const cfg = CFG[level];
+    const ms = AI.limits.ms != null ? AI.limits.ms : level === 'schwer' ? (isMobile() ? 300 : 600) : cfg.ms;
+    const nodes = AI.limits.nodes != null ? AI.limits.nodes : level === 'schwer' ? (isMobile() ? 900 : 2000) : cfg.nodes;
+    const run = { level, ms, max: nodes, nodes: 0, used: 0, t0: now(), left: nodes, deadline: 0 };
+    run.frac = () => Math.max(run.nodes / run.max, (run.used + now() - run.t0) / run.ms);
+    AI.stats.decisions++;
+    run.gen = think(state, p, level, run);
+    return run;
+  }
+  function slice(run, sliceMs) {                  // rechnet hoechstens ~sliceMs; -> {done, value}
+    run.t0 = now();
+    deadline = run.t0 + Math.max(0, run.ms - run.used); nodesLeft = run.left;
+    let st; const keep = Object.assign({}, W);
+    if (run.level === 'schwer') Object.assign(W, EXP.W);
+    try { do st = run.gen.next(); while (!st.done && now() - run.t0 < sliceMs); } finally { Object.assign(W, keep); }
+    run.left = nodesLeft; run.used += now() - run.t0;
+    deadline = Infinity; nodesLeft = Infinity;
+    if (st.done) { AI.stats.ms += run.used; if (run.used > AI.stats.maxMs) AI.stats.maxMs = run.used; }
+    return st;
+  }
+  function chooseAction(state, p, level) { return slice(startRun(state, p, level), Infinity).value; }
   AI.chooseAction = chooseAction;
+  // Ohne Einfrieren der Oberflaeche: RB.AI.chooseActionAsync(state, p, level).then(action => ...). Der Zustand darf sich waehrenddessen nicht aendern.
+  AI.chooseActionAsync = function (state, p, level) {
+    const run = startRun(state, p, level);
+    return new Promise((resolve, reject) => {
+      const step = () => { try { const st = slice(run, 12); if (st.done) resolve(st.value); else setTimeout(step, 0); } catch (e) { reject(e); } };
+      setTimeout(step, 0);
+    });
+  };
 
   // ================================================================ View-Policy (ohne Engine-Zustand)
   const DMG_RE = /(\d+)\s*Schaden/;
@@ -1120,7 +1476,7 @@
       const forCard = d.forCard && VI.idx[d.forCard], def = forCard ? D()[forCard.defId] : null;
       const m = def && DMG_RE.exec(def.textDe || ''), dmg = m ? +m[1] : 0;
       const isMine = id => VI.idx[id] && VI.idx[id].controller === me && (VI.loc[id] === 'base' || isBf(VI.loc[id]));
-      const isFoe = id => VI.idx[id] && VI.idx[id].controller !== me && isBf(VI.loc[id]);
+      const isFoe = id => VI.idx[id] && foe(VI.idx[id].controller, me) && isBf(VI.loc[id]);
       let want = 'foe';
       const txt = (def ? def.textDe : '') + ' ' + (d.prompt || '');
       if (/eigene|friendly|your own/i.test(d.prompt || '') && !/gegner|enemy|opponent/i.test(d.prompt || '')) want = 'mine';
@@ -1186,7 +1542,7 @@
         const vm = mem(me, 'v' + view.turn), vcancel = vm.cancelled;
         if (++vm.n > 30) { out.push({ type: 'endTurn' }); break; }
         const foeUnits = [];
-        view.battlefields.forEach(b => b.units.forEach(u => { if (u.controller !== me) foeUnits.push(u); }));
+        view.battlefields.forEach(b => b.units.forEach(u => { if (foe(u.controller, me)) foeUnits.push(u); }));
         // 1. Schadenszauber, die eine gegnerische Einheit toeten
         const kills = [];
         for (const a of legal) {
@@ -1205,8 +1561,8 @@
         const attacks = [];
         for (const bf of view.battlefields) {
           const movers = (moversTo[bf.id] || []).slice().sort((x, y) => vMight(view, y) - vMight(view, x));
-          if (!movers.length || bf.controller === me) continue;
-          const foes = bf.units.filter(u => u.controller !== me);
+          if (!movers.length || ally(bf.controller, me) || bf.units.some(u => u.controller !== me && ally(u.controller, me))) continue;
+          const foes = bf.units.filter(u => foe(u.controller, me));
           if (!foes.length) { attacks.push({ a: { type: 'move', unitIds: [movers[movers.length - 1]], to: bf.id }, v: 100 }); continue; }
           let foeSum = 0; foes.forEach(u => { foeSum += vMight(view, u.id) + vKw(view, u.id, 'Shield'); });
           const ids = []; let sum = 0;

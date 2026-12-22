@@ -34,7 +34,7 @@
         const m = c.mem, host = c.card; if (m.i === undefined) { m.i = 0; m.list = ((host && host.link) || []).slice(); }
         while (m.i < m.list.length) {
           const u = c.E.getCard(c.state, m.list[m.i++]); if (!u || u.zone !== 'banished') continue;
-          const o = { ignoreEnergy: true, ignorePower: true, to: 'base' }; if (c.canPlay(u, o)) { c.playFree(u, o); c.log('plays ' + nm(c, u) + ' without paying costs.'); return 'repeat'; }
+          const o = { ignoreEnergy: true, ignorePower: true }; if (c.canPlay(u, o)) { c.playFree(u, o); c.log('plays ' + nm(c, u) + ' without paying costs.'); return 'repeat'; }
         }
       }] }] });
 

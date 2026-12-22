@@ -12,8 +12,8 @@
   // The Harrowing: spiele eine Einheit aus dem Trash und ignoriere die ENERGIE-Kosten (Power bleibt) -> ctx.canPlay / ctx.playFree.
   define('ogn-198', { textDe: 'Spiele eine Einheit aus deinem Trash, ignoriere ihre Energiekosten (Power musst du zahlen).',
     steps: [c => c.askCards({ key: 'u', prompt: 'Choose a unit from your trash.', min: 1, max: 1,
-      candidates: ids(c.me.trash.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, { ignoreEnergy: true, to: 'base' }))) }),
-    c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, to: 'base' }); }] });
+      candidates: ids(c.me.trash.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, { ignoreEnergy: true }))) }),
+    c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true }); }] });
   // Undercover Agent: Deathknell = Trigger auf 'death' mit deathknell:true (Karthus verdoppelt ihn). who ist hier 'self' (Standard fuer death).
   define('ogn-178', { textDe: 'Deathknell: Wirf 2 Karten ab, dann ziehe 2.',
     triggers: [{ on: 'death', deathknell: true, text: 'Deathknell: Discard 2, then Draw 2.',
@@ -21,7 +21,7 @@
         c => { for (const id of (c.mem.disc || [])) c.E.discard(c.state, c.controller, id); c.draw(2); }] }] });
 
   // ---- PHASE B: Chaos ----
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
   const unitDef = x => defs[x.defId].type === 'unit';
   const myGear = c => c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller);
   const bounceable = c => ids(atBf(c.E.unitsOnBoard(c.state)));
@@ -81,9 +81,8 @@
 
   // Acceptable Losses: jeder Spieler toetet eines seiner Gear.
   define('ogn-179', { textDe: 'Action: Jeder Spieler tötet eines seiner Gear.',
-    steps: [c => c.askCards({ key: 'mine', prompt: 'Choose one of your gear to kill.', candidates: ids(myGear(c)), min: 1, max: 1 }),
-      c => { const g = c.E.gearOnBoard(c.state).filter(x => x.controller === c.oppIdx); c.askCards({ key: 'theirs', player: c.oppIdx, prompt: 'Choose one of your gear to kill.', candidates: ids(g), min: 1, max: 1 }); },
-      c => { for (const id of (c.mem.mine || []).concat(c.mem.theirs || [])) { const g = c.E.getCard(c.state, id); if (g && c.E.isGear(g)) { c.log('kills ' + c.E.cardName(g) + '.'); c.E.kill(c.state, g); } } }] });
+    steps: [...H.eachSeat((c, p, k) => { const g = c.E.gearOnBoard(c.state).filter(x => x.controller === p); c.askCards({ key: ['mine', 'theirs', 'k2', 'k3'][k], player: p, prompt: 'Choose one of your gear to kill.', candidates: ids(g), min: 1, max: 1 }); }),
+      c => { for (const id of [].concat(c.mem.mine || [], c.mem.theirs || [], c.mem.k2 || [], c.mem.k3 || [])) { const g = c.E.getCard(c.state, id); if (g && c.E.isGear(g)) { c.log('kills ' + c.E.cardName(g) + '.'); c.E.kill(c.state, g); } } }] });
 
   // Fading Memories: Einheit auf einem Battlefield oder Gear erhaelt Temporary (permanent, bis sie stirbt).
   define('ogn-180', { textDe: 'Gib einer Einheit auf einem Battlefield oder einem Gear Temporary (sie stirbt zu Beginn der Beginning-Phase ihres Kontrolleurs, vor dem Punkten).',
@@ -94,7 +93,7 @@
   define('ogn-181', { textDe: 'Erschöpfen: Nimm ein anderes eigenes Gear, eine andere eigene Einheit oder eine eigene verdeckte Karte auf die Hand ihres Besitzers.',
     activated: [{ text: 'Exhaust: return a friendly gear, unit or hidden card to hand.', cost: { exhaust: true },
       targets: [{ key: 'x', prompt: 'Choose another friendly gear, a unit or a hidden card.', min: 1, max: 1,
-        cand: c => ids(friendly(c).concat(myGear(c)).concat(c.E.hiddenCards(c.state).filter(h => h.owner === c.controller && h.controller === c.controller)).filter(x => x.id !== c.cardId)) }],
+        cand: c => ids(friendly(c).concat(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))).concat(c.E.hiddenCards(c.state).filter(h => RB.ally(h.owner, c.controller) && RB.ally(h.controller, c.controller))).filter(x => x.id !== c.cardId)) }],
       resolve(c) { const t = c.tc('x')[0]; if (t) { c.log('returns ' + (t.zone === 'hidden' ? 'a hidden card' : c.E.cardName(t)) + ' to hand.'); c.E.returnToHand(c.state, t); } } }] });
 
   // Scrapheap: beim Spielen, Abwerfen oder Toeten ziehe 1.
@@ -127,10 +126,9 @@
 
   // Whirlwind: beginnend mit dem naechsten Spieler darf jeder Spieler eine Einheit auf die Hand ihres Besitzers schicken.
   define('ogn-187', { textDe: 'Beginnend mit dem nächsten Spieler darf jeder Spieler eine Einheit auf die Hand ihres Besitzers zurückschicken.',
-    steps: [c => c.askCards({ key: 'w0', player: c.oppIdx, prompt: 'Whirlwind: do you want to send a unit to its owner\'s hand?', candidates: ids(c.E.unitsOnBoard(c.state)), min: 0, max: 1 }),
-      c => { const u = c.E.getCard(c.state, (c.mem.w0 || [])[0]); if (u) { c.log('returns ' + c.E.cardName(u) + ' to hand.'); c.E.returnToHand(c.state, u); }
-        c.askCards({ key: 'w1', prompt: 'Whirlwind: do you want to send a unit to its owner\'s hand?', candidates: ids(c.E.unitsOnBoard(c.state)), min: 0, max: 1 }); },
-      c => { const u = c.E.getCard(c.state, (c.mem.w1 || [])[0]); if (u && c.E.isUnit(u) && (u.zone === 'base' || isBf(u.zone))) { c.log('returns ' + c.E.cardName(u) + ' to hand.'); c.E.returnToHand(c.state, u); } }] });
+    steps: (() => { const back = key => c => { const u = c.E.getCard(c.state, (c.mem[key] || [])[0]); if (u && c.E.isUnit(u) && (u.zone === 'base' || isBf(u.zone))) { c.log('returns ' + c.E.cardName(u) + ' to hand.'); c.E.returnToHand(c.state, u); } };
+      const ask = k => c => { const n = c.state.players.length; if (k > n) return; c.askCards({ key: 'w' + (k - 1), player: (c.controller + k) % n, prompt: 'Whirlwind: do you want to send a unit to its owner\'s hand?', candidates: ids(c.E.unitsOnBoard(c.state)), min: 0, max: 1 }); };
+      return [ask(1), back('w0'), ask(2), back('w1'), ask(3), back('w2'), ask(4), back('w3')]; })() });
 
   // Zaunite Bouncer: beim Spielen eine andere Einheit auf einem Battlefield auf die Hand ihres Besitzers.
   define('ogn-188', { textDe: 'Wenn du sie spielst: schicke eine andere Einheit auf einem Battlefield auf die Hand ihres Besitzers.',
@@ -167,8 +165,8 @@
   define('ogn-196', { textDe: 'Wenn du sie spielst: du darfst eine Einheit aus deinem Trash spielen und ihre Energiekosten ignorieren (Power zahlen).',
     triggers: [{ on: 'play', text: 'Play a unit from your trash (ignore Energy)?',
       steps: [c => c.askCards({ key: 'u', prompt: 'Choose a unit from your trash (optional).', min: 0, max: 1,
-        candidates: ids(c.me.trash.filter(x => unitDef(x) && c.canPlay(x, { ignoreEnergy: true, to: 'base' }))) }),
-      c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, to: 'base' }); }] }] });
+        candidates: ids(c.me.trash.filter(x => unitDef(x) && c.canPlay(x, { ignoreEnergy: true }))) }),
+      c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true }); }] }] });
 
   // Teemo, Scout: beim Spielen +3 Macht in diesem Zug.
   define('ogn-197', { textDe: 'Hidden. Wenn du ihn spielst: +3 Macht in diesem Zug.',
@@ -178,7 +176,7 @@
   define('ogn-199', { textDe: 'Hidden. Wenn du ihn spielst: du darfst eine eigene Einheit an einem anderen Ort wählen. Tausche die Orte von ihr und mir.',
     triggers: [{ on: 'play', text: 'Swap locations with a friendly unit?',
       targets: [{ key: 'unit', anyLoc: true, prompt: 'Choose a friendly unit at another location (optional).', min: 0, max: 1,   // anyLoc: eigene Einschraenkung ("another location") hat Vorrang vor dem Hidden-Scope
-        cand: c => { const me = c.card; if (!me) return []; return ids(friendly(c).filter(u => u.id !== me.id && u.zone !== me.zone
+        cand: c => { const me = c.card; if (!me) return []; return ids(H.mine(c).filter(u => u.id !== me.id && u.zone !== me.zone
           && !(me.zone === 'base' && c.E.blocksMoveToBase(c.state, u)) && !(u.zone === 'base' && c.E.blocksMoveToBase(c.state, me)))); } }],
       resolve(c) {
         const me = c.card, u = c.tc('unit')[0]; if (!me || !u || me.zone === u.zone) return;
@@ -193,7 +191,7 @@
         const rd = c.me.runeDeck; c.mem.dom = null; if (!rd.length) { c.log('has no Rune in their Rune Deck.'); return; }
         const dom = defs[rd[0].defId].domains[0]; c.mem.dom = dom; rd.push(rd.shift());
         c.log('reveals a ' + dom + 'rune and recycles it.');
-        const here = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller !== c.controller);
+        const here = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.foe(u.controller, c.controller));
         if (dom === 'Mind') c.draw(1);
         else if (dom === 'Fury') c.askCards({ key: 'e', prompt: 'Choose an enemy unit here (2 damage, the others 1).', candidates: ids(here), min: 1, max: 1 });
         else if (dom === 'Order') c.askCards({ key: 'e', prompt: 'Choose an enemy unit here (Stun).', candidates: ids(here), min: 1, max: 1 });
@@ -201,14 +199,15 @@
         const dom = c.mem.dom; if (dom !== 'Fury' && dom !== 'Order') return;
         const t = c.E.getCard(c.state, (c.mem.e || [])[0]); if (!t) return;
         if (dom === 'Order') { c.E.stunCard(c.state, t, c.controller); return; }
-        for (const u of c.E.unitsAtZone(c.state, c.ev.bf).filter(x => x.controller !== c.controller)) c.damage(u, u.id === t.id ? 2 : 1);
+        for (const u of c.E.unitsAtZone(c.state, c.ev.bf).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, u.id === t.id ? 2 : 1);
       }] }] });
 
   // Invert Timelines: jeder Spieler wirft die Hand ab und zieht 4.
   define('ogn-201', { textDe: 'Jeder Spieler wirft seine Hand ab und zieht dann 4 Karten.',
     resolve(c) {
-      for (const p of [c.controller, c.oppIdx]) for (const x of c.state.players[p].hand.slice()) c.E.discard(c.state, p, x.id);
-      for (const p of [c.controller, c.oppIdx]) c.E.draw(c.state, p, 4);
+      const order = c.state.players.map((_, i) => (c.controller + i) % c.state.players.length);
+      for (const p of order) for (const x of c.state.players[p].hand.slice()) c.E.discard(c.state, p, x.id);
+      for (const p of order) c.E.draw(c.state, p, 4);
     } });
 
   // Jinx, Rebel: wirfst du Karten ab, mache mich bereit und +1 Macht in diesem Zug.
@@ -229,8 +228,8 @@
       condition: c => !!c.card && c.card.zone === 'deck' && c.ev.cardId === c.cardId,
       steps: [c => { if (c.card && c.card.zone === 'deck') c.askMay({ key: 'ban', prompt: 'Banish Nocturne (then play it for 1 Power)?' }); },
         c => { if (c.yes('ban') && c.card && c.card.zone === 'deck') { c.E.banish(c.state, c.card); c.log('banishes ' + c.E.cardName(c.card) + ' from the deck.'); } },
-        c => { const k = c.E.getCard(c.state, c.cardId), o = { ignoreEnergy: true, ignorePower: true, to: 'base' };   // c.card ist nach dem Verbannen null
+        c => { const k = c.E.getCard(c.state, c.cardId), o = { ignoreEnergy: true, ignorePower: true };   // c.card ist nach dem Verbannen null
           if (c.yes('ban') && k && k.zone === 'banished' && c.canPlay(k, o) && c.canPay({ any: 1 })) c.askMay({ key: 'pl', prompt: 'Play Nocturne for 1 Power?' }); },
-        c => { const k = c.E.getCard(c.state, c.cardId), o = { ignoreEnergy: true, ignorePower: true, to: 'base' }; if (c.yes('pl') && k && k.zone === 'banished' && c.canPay({ any: 1 }) && c.canPlay(k, o)) { c.pay({ any: 1 }); c.playFree(k, o); } }] }] });
+        c => { const k = c.E.getCard(c.state, c.cardId), o = { ignoreEnergy: true, ignorePower: true }; if (c.yes('pl') && k && k.zone === 'banished' && c.canPay({ any: 1 }) && c.canPlay(k, o)) { c.pay({ any: 1 }); c.playFree(k, o); } }] }] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 

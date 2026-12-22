@@ -5,14 +5,10 @@
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
 
   const isTag = (u, tag) => RB.Engine._.E.cardTags(null, u).indexOf(tag) >= 0;
-  const myUnitsTagged = (c, tag) => friendly(c).filter(u => isTag(u, tag));
+  const myUnitsTagged = (c, tag) => H.mine(c).filter(u => isTag(u, tag));
   // Spielorte fuer eine gespielte Einheit: Basis + Battlefields, die der Spieler kontrolliert
-  const destsOf = (c, p) => ['base'].concat(c.state.battlefields.filter(b => b.controller === p).map(b => b.id));
-  const askDest = (c, p, key, prompt, player) => {
-    const d = destsOf(c, p); if (d.length > 1) c.askOption({ key, prompt, options: d.map(x => x === 'base' ? 'Base' : c.E.bfName(c.state, x)), player });
-  };
   // "Reveal the top 2 cards of your Main Deck. You may play one of them [(reducing its cost)]. [Draw|Recycle] the rest."
-  // Liefert Schritte (Schluessel: ids, pick, dest); rest: 'draw' | 'recycle'; reduce: Energie-Ermaessigung; gate: Schritte laufen nur, wenn c.mem.go gesetzt ist (Vorspann setzt es)
+  // Liefert Schritte (Schluessel: ids, pick); rest: 'draw' | 'recycle'; reduce: Energie-Ermaessigung; gate: Schritte laufen nur, wenn c.mem.go gesetzt ist (Vorspann setzt es)
   const revealPlaySteps = (name, reduce, rest) => [
     c => {
       const top = c.E.revealTop(c.state, c.controller, 2); c.mem.ids = top.map(x => x.id);
@@ -21,11 +17,7 @@
       if (ok.length) c.askCards({ key: 'pick', prompt: name + ': Choose one of the revealed cards to play' + (reduce ? ' (costs [' + reduce + '] less)' : '') + ' - or none.', candidates: ok.map(x => x.id), min: 0, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
       else if (top.length) c.log('cannot play any of the revealed cards.');
     },
-    c => { const k = c.E.getCard(c.state, (c.mem.pick || [])[0]); if (k && k.zone === 'deck' && defs[k.defId].type === 'unit') askDest(c, c.controller, 'dest', name + ': Where to play?'); },
-    c => {
-      const k = c.E.getCard(c.state, (c.mem.pick || [])[0]);
-      if (k && k.zone === 'deck') { const o = { reduceEnergy: reduce }; if (defs[k.defId].type === 'unit') o.to = destsOf(c, c.controller)[c.mem.dest || 0] || 'base'; c.playFree(k, o); }
-    },
+    c => { const k = c.E.getCard(c.state, (c.mem.pick || [])[0]); if (k && k.zone === 'deck') c.playFree(k, { reduceEnergy: reduce }); },
     c => {
       // Die nicht gespielten Karten: genau diese ziehen bzw. recyceln (nicht blind "the top n": die gespielte Karte hat evtl. selbst Karten gezogen/bewegt)
       const left = (c.mem.ids || []).map(id => c.E.getCard(c.state, id)).filter(k => k && k.zone === 'deck');
@@ -46,7 +38,7 @@
   // Shurelya's Requiem: Wenn du dies spielst, mache deine Einheiten bereit.
   define('sfd-192', { textDe: 'Unique. Equip [A]. +2 Macht. Wenn du dies spielst, mache deine Einheiten bereit. Deine Einheiten hier haben Ganking.', givesHere: ['Ganking'],
     triggers: [{ on: 'play', text: 'I am played: ready your units.',
-      resolve(c) { let n = 0; for (const u of friendly(c)) if (u.exhausted) { c.E.readyCard(c.state, u, c.controller); n++; } c.log('readies ' + n + ' unit(s) ready.'); } }] });
+      resolve(c) { let n = 0; for (const u of H.mine(c)) if (u.exhausted) { c.E.readyCard(c.state, u, c.controller); n++; } c.log('readies ' + n + ' unit(s) ready.'); } }] });
   // Void Rush: Deckt die obersten 2 Karten deines Main Decks auf. Du darfst eine spielen ([2] billiger). Ziehe die nicht gespielten.
   define('sfd-188', { textDe: 'Decke die obersten 2 Karten deines Decks auf. Du darfst eine davon spielen (kostet [2] weniger). Ziehe die übrigen.',
     steps: revealPlaySteps('Void Rush', 2, 'draw') });
@@ -59,8 +51,7 @@
   define('sfd-198', { textDe: 'Spiele für jedes deiner Equipment einen Sand-Soldier-Token (2 Macht). Mache dann zwei davon bereit.',
     steps: [c => {
       const n = H.myEquipment(c).length; c.mem.tok = [];
-      for (let i = 0; i < n; i++) { const t = c.E.createToken(c.state, c.controller, 'sand_soldier', 'base', { played: true }); if (t) c.mem.tok.push(t.id); }
-      if (n) c.log('plays ' + c.mem.tok.length + ' Sand-Soldier-Token.');
+      c.mem.tok = c.playTokens('sand_soldier', n).map(t => t.id);
       if (c.mem.tok.length) c.askCards({ key: 'rdy', prompt: 'Arise!: choose up to two Sand Soldiers to ready.', candidates: c.mem.tok.slice(), min: Math.min(2, c.mem.tok.length), max: 2 });
     }, c => { for (const id of c.mem.rdy || []) { const u = c.E.getCard(c.state, id); if (u && u.exhausted) c.E.readyCard(c.state, u, c.controller); } }] });
   // Arcane Shift: Action. Verbanne eine eigene Einheit, dann spielt ihr Besitzer sie ohne Kosten. 3 Schaden an eine gegnerische Einheit auf einem Battlefield. Verbanne dies.
@@ -72,14 +63,13 @@
       const u = c.tc('own')[0]; if (!u) return;
       c.mem.owner = u.owner; c.mem.uid = u.id; c.mem.tok = u.token ? 1 : 0;
       c.E.banish(c.state, u); c.log('banishes ' + c.E.cardName(u) + '.');
-      if (!u.token) askDest(c, u.owner, 'dest', 'Arcane Shift: where do you play it?', u.owner === c.controller ? undefined : u.owner);
     }, c => {
       const u = c.E.getCard(c.state, c.mem.uid);
-      if (u && !c.mem.tok && u.zone === 'banished') { const p = c.mem.owner; c.playFree(u, { ignoreEnergy: true, ignorePower: true, to: destsOf(c, p)[c.mem.dest || 0] || 'base', player: p }); }
+      if (u && !c.mem.tok && u.zone === 'banished') { c.playFree(u, { ignoreEnergy: true, ignorePower: true, player: c.mem.owner }); }
     }, c => { const t = c.tc('foe')[0]; if (t) c.damage(t, 3); }] });
   // On the Hunt: Mache deine Einheiten bereit.
   define('sfd-204', { textDe: 'Mache deine Einheiten bereit.',
-    resolve(c) { let n = 0; for (const u of friendly(c)) if (u.exhausted) { c.E.readyCard(c.state, u, c.controller); n++; } c.log('readies ' + n + ' unit(s) ready.'); } });
+    resolve(c) { let n = 0; for (const u of H.mine(c)) if (u.exhausted) { c.E.readyCard(c.state, u, c.controller); n++; } c.log('readies ' + n + ' unit(s) ready.'); } });
   // Riposte: Reaction. Waehle eine eigene Einheit und einen Zauber. Kontere ihn; die Einheit erhaelt +Macht in Hoehe seiner Energiekosten (diesen Zug).
   define('sfd-206', { textDe: 'Reaction. Wähle eine eigene Einheit und einen Zauber. Kontere ihn; die Einheit erhält in diesem Zug Macht in Höhe seiner Energiekosten.',
     targets: [{ key: 'unit', prompt: 'Riposte: choose a friendly unit (+Might).', min: 1, max: 1, cand: c => ids(friendly(c)) },
@@ -104,14 +94,14 @@
     triggers: [{ on: 'conquer', who: 'you', text: 'Conquer: exhaust Rek\'Sai and reveal 2 cards?', condition: c => !!c.card && !c.card.exhausted,
       steps: [c => { if (c.card && !c.card.exhausted) c.askMay({ key: 'go0', prompt: 'Exhaust Rek\'Sai and reveal the top 2 cards of your deck?' }); },
         c => { if (!c.mem.go && c.yes('go0') && c.card && !c.card.exhausted) { c.E.exhaustCard(c.state, c.card); c.mem.go = 1; } if (c.mem.go) revealPlaySteps('Rek\'Sai', 0, 'recycle')[0](c); },
-        gate(revealPlaySteps('Rek\'Sai', 0, 'recycle')[1]), gate(revealPlaySteps('Rek\'Sai', 0, 'recycle')[2]), gate(revealPlaySteps('Rek\'Sai', 0, 'recycle')[3])] }] });
+        gate(revealPlaySteps('Rek\'Sai', 0, 'recycle')[1]), gate(revealPlaySteps('Rek\'Sai', 0, 'recycle')[2])] }] });
   // Jax: [1], T: loesgeloestes Equipment anlegen. T: angelegtes Equipment umlegen.
   define('sfd-193', { textDe: '[1], Erschöpfen: Lege ein losgelöstes Equipment an eine eigene Einheit an. Erschöpfen: Lege ein angelegtes Equipment an eine eigene Einheit an.',
     activated: [{ text: '[1], Exhaust: attach a detached Equipment.', cost: { exhaust: true, energy: 1 },
-      targets: [{ key: 'gear', prompt: 'Choose a friendly, detached Equipment.', min: 1, max: 1, cand: c => ids(H.myEquipment(c).filter(g => !g.attachedTo)) }, friendlyUnit],
+      targets: [{ key: 'gear', prompt: 'Choose a friendly, detached Equipment.', min: 1, max: 1, cand: c => ids(H.myEquipment(c).filter(g => !g.attachedTo)) }, H.myUnit],
       resolve(c) { const g = c.tc('gear')[0], u = c.tc('unit')[0]; if (g && u && !g.attachedTo) c.E.attach(c.state, g, u, c.controller); } },
     { text: 'Exhaust: attach an attached Equipment to another friendly unit.', cost: { exhaust: true },
-      targets: [{ key: 'gear', prompt: 'Choose a friendly, attached Equipment.', min: 1, max: 1, cand: c => ids(H.myEquipment(c).filter(g => !!g.attachedTo)) }, friendlyUnit],
+      targets: [{ key: 'gear', prompt: 'Choose a friendly, attached Equipment.', min: 1, max: 1, cand: c => ids(H.myEquipment(c).filter(g => !!g.attachedTo)) }, H.myUnit],
       resolve(c) { const g = c.tc('gear')[0], u = c.tc('unit')[0]; if (g && u && g.attachedTo) c.E.attach(c.state, g, u, c.controller); } }] });
   // Irelia: Wenn du eine eigene Einheit waehlst, darfst du mich erschoepfen und [A] zahlen, um sie bereit zu machen. Wenn du eroberst, darfst du [1] zahlen, um mich bereit zu machen.
   define('sfd-195', { textDe: 'Wenn du eine eigene Einheit wählst, darfst du mich erschöpfen und [A] bezahlen, um sie bereit zu machen. Wenn du eroberst, darfst du [1] bezahlen, um mich bereit zu machen.',
@@ -160,7 +150,7 @@
 
   // Relentless Pursuit: Action. Bewege eine eigene Einheit. Du darfst ein Equipment desselben Kontrolleurs an sie anlegen. Diesen Zug hat sie "When I conquer, you may move me to my base."
   define('sfd-184', { id: 'relentless_pursuit', textDe: 'Action. Bewege eine eigene Einheit. Du darfst ein eigenes Equipment an sie anlegen. In diesem Zug hat sie: „Wenn ich erobere, darfst du mich in meine Basis bewegen.“',
-    targets: [friendlyUnit, H.pickDest('unit', (c, u) => ['base', 'bf0', 'bf1'].filter(z => z !== u.zone), { prompt: 'Relentless Pursuit: Where is the unit moved?' })],
+    targets: [friendlyUnit, H.pickDest('unit', (c, u) => ['base'].concat(c.state.battlefields.map(b => b.id)).filter(z => z !== u.zone), { prompt: 'Relentless Pursuit: Where is the unit moved?' })],
     modTriggers: [{ on: 'conquer', who: 'self', text: 'I conquer: move to base?', condition: c => !!c.card && c.card.zone !== 'base',
       steps: [c => c.askMay({ key: 'b', prompt: 'Relentless Pursuit: ' + (c.card ? c.E.cardName(c.card) : 'Unit') + ' move to base?' }),
         c => { if (c.yes('b') && c.card && c.card.zone !== 'base' && c.E.moveUnit(c.state, c.card, 'base')) c.log('moves ' + c.E.cardName(c.card) + ' to base.'); }] }],

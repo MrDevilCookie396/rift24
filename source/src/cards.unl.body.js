@@ -43,7 +43,7 @@
 
   // Call to Battle: eigene Einheit zu einem eigenen Battlefield bewegen; dann bewegt der Gegner eine Einheit zum selben Battlefield.
   define('unl-101', { textDe: 'Bewege eine eigene Einheit zu einem Battlefield, das du kontrollierst. Dann bewegt der Gegner eine seiner Einheiten zum selben Battlefield.',
-    targets: [{ key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) },
+    targets: [{ key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(H.mine(c)) },
       H.pickBf({ prompt: 'Call to Battle: to which battlefield?', verb: 'Move unit to', cands: c => c.state.battlefields.filter(b => b.controller === c.controller).map(b => b.id) })],
     steps: [
       c => { const u = c.tc('unit')[0], bf = H.chosenBf(c, '_bf'); if (!u || !bf) return; c.mem.dest = bf;
@@ -57,7 +57,7 @@
   define('unl-103', { textDe: 'Reaction. Wähle eins: Wähle bis zu 3 Karten aus gegnerischen Trashes, ihre Besitzer recyceln sie. Oder ziehe 1.',
     steps: [
       c => c.askOption({ key: 'm', prompt: 'Disposal Order: choose one.', options: ['Recycle up to 3 cards from enemy trashes', 'Draw 1'] }),
-      c => { if ((c.mem.m || 0) === 1) { c.draw(1); return; } const tr = c.opp.trash || [];
+      c => { if ((c.mem.m || 0) === 1) { c.draw(1); return; } const tr = [].concat(...c.E.foes(c.state, c.controller).map(o => c.state.players[o].trash));
         if (tr.length) c.askCards({ key: 't', prompt: 'Disposal Order: choose up to 3 cards from the opponent\'s trash (they are recycled).', candidates: ids(tr), cards: tr.map(x => ({ id: x.id, defId: x.defId })), min: 0, max: 3 }); },
       c => { if ((c.mem.m || 0) === 1) return; for (const id of c.mem.t || []) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'trash') c.E.recycleCard(c.state, x); } if ((c.mem.t || []).length) c.log('makes ' + c.mem.t.length + ' card(s) from enemy trashes be recycled.'); }
     ] });
@@ -72,7 +72,7 @@
   define('unl-105', { textDe: 'Wenn ich mich bewege, darfst du eine gegnerische Einheit hier mit weniger Macht als ich zu einem anderen Battlefield bewegen.',
     triggers: [{ on: 'move', who: 'self', text: 'I move: move away an enemy unit with less Might?', condition: c => isBf(c.ev.to) && !!c.card,
       targets: [{ key: 'foe', prompt: 'Choose an enemy unit with less Might (optional).', min: 0, max: 1,
-        cand: c => c.card ? ids(c.E.unitsAtZone(c.state, c.ev.to).filter(u => u.controller !== c.controller && c.E.getMight(c.state, u) < c.E.getMight(c.state, c.card))) : [] },
+        cand: c => c.card ? ids(c.E.unitsAtZone(c.state, c.ev.to).filter(u => RB.foe(u.controller, c.controller) && c.E.getMight(c.state, u) < c.E.getMight(c.state, c.card))) : [] },
         H.pickDest('foe', (c, u) => c.state.battlefields.map(b => b.id).filter(b => b !== u.zone), { prompt: 'Imposing Challenger: Where is the unit moved?', min: 0 })],
       steps: [
         c => { const u = c.tc('foe')[0], to = (c.choices._dest || [])[0]; if (!u || !to || to === u.zone) return;
@@ -84,8 +84,8 @@
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit at a battlefield.', min: 1, max: 1, cand: c => ids(atBf(friendly(c))) }],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return;
       for (const it of c.E.chainItems(c.state)) {
-        if (it.controller === c.controller || it.cardId === c.cardId) continue;
-        if (c.E.chainChooses(c.state, it, t => t.id === u.id) && !c.E.chainChooses(c.state, it, t => t.id !== u.id && t.controller === c.controller && c.E.isUnit(t))) {
+        if (RB.ally(it.controller, c.controller) || it.cardId === c.cardId) continue;
+        if (c.E.chainChooses(c.state, it, t => t.id === u.id) && !c.E.chainChooses(c.state, it, t => t.id !== u.id && RB.ally(t.controller, c.controller) && c.E.isUnit(t))) {
           c.E.counterItem(c.state, it.id); c.log('counters ' + (it.kind === 'spell' ? 'a spell' : 'an ability') + '.'); } } } });
 
   // Stare Down: eigene Einheit + Battlefield; alle gegnerischen Einheiten dort mit weniger Macht gehen in ihre Basis. Erhalte 1 XP.
@@ -93,7 +93,7 @@
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) }, H.pickBf({ prompt: 'Stare Down: choose a battlefield.', verb: 'Stare Down at' })],
     steps: [
       c => { const u = c.tc('unit')[0]; if (!u) return; const bf = H.chosenBf(c, '_bf'), m = c.E.getMight(c.state, u);
-        for (const e of c.E.unitsAtZone(c.state, bf).filter(x => x.controller !== c.controller && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
+        for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller) && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
         c.E.gainXP(c.state, c.controller, 1, 'Stare Down'); }
     ] });
 
@@ -120,7 +120,7 @@
   // Irresistible Faefolk: Wenn ich mich zu einem Battlefield bewege, darfst du eine gegnerische Einheit dorthin bewegen.
   define('unl-112', { textDe: 'Wenn ich mich zu einem Battlefield bewege, darfst du eine gegnerische Einheit zu diesem Battlefield bewegen.',
     triggers: [{ on: 'move', who: 'self', text: 'I move to a battlefield: move an enemy unit there?', condition: c => isBf(c.ev.to),
-      targets: [{ key: 'foe', prompt: 'Choose an enemy unit (optional).', min: 0, max: 1, cand: c => ids(allUnits(c).filter(u => u.controller !== c.controller && u.zone !== c.ev.to)) }],
+      targets: [{ key: 'foe', prompt: 'Choose an enemy unit (optional).', min: 0, max: 1, cand: c => ids(allUnits(c).filter(u => RB.foe(u.controller, c.controller) && u.zone !== c.ev.to)) }],
       resolve(c) { const u = c.tc('foe')[0]; if (!u || u.zone === c.ev.to) return; if (c.E.moveUnit(c.state, u, c.ev.to, {})) c.log('moves ' + c.E.cardName(u) + ' to ' + c.E.bfName(c.state, c.ev.to) + '.'); } }] });
 
   // Master Yi, Tempered: Hunt 2. Level 6: Deflect und Ganking.
@@ -139,10 +139,10 @@
 
   // Kha'Zix, Evolving Hunter: Hunt. Wenn ich angreife, darfst du 3 XP ausgeben, um einer gegnerischen Einheit hier Schaden in Hoehe meiner Macht zuzufuegen.
   define('unl-119', { textDe: 'Hunt. Wenn ich angreife, darfst du 3 XP ausgeben, um einer gegnerischen Einheit hier Schaden in Höhe meiner Macht zuzufügen.',
-    triggers: [{ on: 'attack', who: 'self', text: 'I attack: spend 3 XP for damage?', condition: c => !!c.card && c.canPay({ xp: 3 }) && c.E.unitsAtZone(c.state, c.card.zone).some(u => u.controller !== c.controller),
+    triggers: [{ on: 'attack', who: 'self', text: 'I attack: spend 3 XP for damage?', condition: c => !!c.card && c.canPay({ xp: 3 }) && c.E.unitsAtZone(c.state, c.card.zone).some(u => RB.foe(u.controller, c.controller)),
       steps: [
         c => c.askMay({ key: 'p', prompt: 'Kha\'Zix: spend 3 XP to deal damage equal to my Might to an enemy unit here?' }),
-        c => { if (!c.yes('p') || !c.card) return; const cands = c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller);
+        c => { if (!c.yes('p') || !c.card) return; const cands = c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller));
           if (!cands.length || !c.pay({ xp: 3 })) return; c.mem.paid = 1; c.askCards({ key: 'tg', prompt: 'Kha\'Zix: choose an enemy unit here.', candidates: ids(cands), min: 1, max: 1 }); },
         c => { const u = (c.mem.tg || []).map(id => c.E.getCard(c.state, id))[0]; if (c.mem.paid && u && c.card) c.damage(u, c.E.getMight(c.state, c.card)); }
       ] }] });

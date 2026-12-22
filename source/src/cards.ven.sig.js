@@ -6,7 +6,7 @@
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const EE = () => RB.Engine._.E;   // Engine-Helfer fuer statische Hooks (grants, mightMod, costAura ... bekommen kein ctx)
 
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
   const zoneName = (c, z) => (z === 'base' ? 'Base' : c.E.bfName(c.state, z));
   // Zielorte einer Effekt-Bewegung: Basis -> Battlefield, Battlefield -> Basis (oder Battlefield -> Battlefield mit Ganking)
   function moveDests(c, u) {
@@ -108,7 +108,7 @@
   // Akali: Empower [3][A] (Text). Action, T: Ist dein Zug, bewege eine eigene Einheit in einem Showdown in die Basis; bist du Empowered, mache sie bereit.
   define('ven-139', { textDe: 'Empower [3][A]. Aktion, Erschöpfen: Ist es dein Zug, bewege eine eigene Einheit in einem Showdown in die Basis; bist du Empowered, mache sie bereit.',
     activated: [{ text: 'Exhaust: move a unit in a showdown to base (Empowered: ready it).', cost: { exhaust: true },
-      targets: [{ key: 'unit', prompt: 'Choose a friendly unit in a showdown.', min: 1, max: 1, cand: c => (c.state.showdown ? ids(c.E.unitsAtZone(c.state, c.state.showdown.bf).filter(u => u.controller === c.controller)) : []) }],
+      targets: [{ key: 'unit', prompt: 'Choose a friendly unit in a showdown.', min: 1, max: 1, cand: c => (c.state.showdown ? ids(c.E.unitsAtZone(c.state, c.state.showdown.bf).filter(u => RB.ally(u.controller, c.controller))) : []) }],
       resolve(c) {
         const u = c.tc('unit')[0]; if (!u || !myTurn(c)) return;
         if (c.E.moveUnit(c.state, u, 'base', { effect: true })) { c.log('moves ' + c.E.cardName(u) + ' to base.'); if (c.card && c.E.isEmpowered(c.card) && u.exhausted) c.E.readyCard(c.state, u, c.controller); }
@@ -169,6 +169,6 @@
       c.E.addMod(u, { might: m, until: 'endOfTurn' }); c.E.addMod(u, { act: { defId: c.defId, idx: 0 }, until: 'endOfTurn' }); c.log('doubles the Might of ' + c.E.cardName(u) + ' (+' + m + ') and gives it "[A][A]: Ready me".'); } });
   // Death Mark: Burn 3. Spiele einen Shadow-Clone-Token (0 Macht). Flow [1][A][A] (aus dem Text).
   define('ven-144', { textDe: 'Burn 3. Spiele einen Shadow-Clone-Token (0 Macht). Flow [1][A][A].',
-    resolve(c) { c.E.burn(c.state, c.controller, 3); c.E.createToken(c.state, c.controller, 'shadow_clone', 'base', { played: true }); c.log('plays a Shadow Clone token.'); } });
+    steps: [c => { c.E.burn(c.state, c.controller, 3); }, c => { c.playTokens('shadow_clone', 1); }] });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

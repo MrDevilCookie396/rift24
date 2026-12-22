@@ -14,14 +14,14 @@
     resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.addMod(u, { keywords: ['Shield 3', 'Tank'], until: 'endOfTurn' }); } });
   // Taric, Protector: eigene Schluesselwoerter (Shield, Tank) aus dem Text + grants: andere eigene Einheiten am selben Ort haben Shield.
   define('ogn-074', { textDe: 'Shield, Tank. Andere eigene Einheiten hier haben Shield.',
-    grants: (state, src, t) => (t !== src && t.controller === src.controller && t.zone === src.zone && (defs[t.defId].type === 'unit' || defs[t.defId].type === 'token') ? ['Shield'] : []) });
+    grants: (state, src, t) => (t !== src && RB.ally(t.controller, src.controller) && t.zone === src.zone && (defs[t.defId].type === 'unit' || defs[t.defId].type === 'token') ? ['Shield'] : []) });
 
   // ================= Phase B: Calm =================
   const isUnitC = c => c && (defs[c.defId].type === 'unit' || defs[c.defId].type === 'token');
   const hasPoro = c => friendly(c).some(u => RB.Engine._.E.cardTags(null, u).indexOf('Poro') >= 0);
-  const enemyHere = c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : []);
-  const oppNear = (state, p) => state.players[1 - p].points >= RB.Engine._.E.winScore(state) - 3;
-  const aloneFlag = (state, u, flag) => { const b = state.battlefields.find(x => x.id === u.zone); return !!b && b.units.filter(x => x.controller === u.controller && x[flag]).length === 1; };
+  const enemyHere = c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : []);
+  const oppNear = (state, p) => state.players[(p + 1) % state.players.length].points >= RB.Engine._.E.winScore(state) - 3;
+  const aloneFlag = (state, u, flag) => { const b = state.battlefields.find(x => x.id === u.zone); return !!b && b.units.filter(x => RB.ally(x.controller, u.controller) && x[flag]).length === 1; };
   const gearTargets = c => ids(c.E.gearOnBoard(c.state));
 
   const charmDests = (c, u) => ['base'].concat(c.state.battlefields.map(b => b.id)).filter(l => l !== u.zone && (l !== 'base' || !c.E.blocksMoveToBase(c.state, u)));
@@ -66,7 +66,7 @@
       resolve(c) { if (!c.card) return; c.E.readyCard(c.state, c.card, c.controller); c.E.addMod(c.card, { might: 1, until: 'endOfTurn' }); } }] });
 
   const maskTrig = (on, flag) => ({ on, who: 'you', text: 'Alone: +1 Might this turn.',
-    condition: c => { const u = c.E.getCard(c.state, c.ev.cardId); return !!u && u.controller === c.controller && aloneFlag(c.state, u, flag); },
+    condition: c => { const u = c.E.getCard(c.state, c.ev.cardId); return !!u && RB.ally(u.controller, c.controller) && aloneFlag(c.state, u, flag); },
     resolve(c) { const u = c.E.getCard(c.state, c.ev.cardId); if (u && u.zone !== 'base') c.E.addMod(u, { might: 1, until: 'endOfTurn' }); } });
   define('ogn-060', { textDe: 'Wenn eine eigene Einheit allein angreift oder verteidigt: sie erhält +1 Macht in diesem Zug.',
     triggers: [maskTrig('attack', 'attacking'), maskTrig('defend', 'defending')] });
@@ -78,7 +78,7 @@
   define('ogn-062', { textDe: 'Sieh dir die obersten 5 Karten deines Decks an. Du darfst eine Einheit verbannen und sie spielen (5 Energie billiger). Recycle den Rest.',
     steps: [c => {
       const top = c.E.lookTop(c.state, c.controller, 5); c.mem.all = ids(top); if (!top.length) return;
-      const cands = top.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, { reduceEnergy: 5, to: 'base' })).map(x => x.id);
+      const cands = top.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, { reduceEnergy: 5 })).map(x => x.id);
       c.askCards({ key: 'pick', prompt: 'Reinforce: choose a unit to banish and play (optional). The rest is recycled.', candidates: cands, min: 0, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
     }, c => {
       const pick = (c.mem.pick || [])[0]; c.mem.pickId = pick || null;
@@ -87,12 +87,12 @@
       c.E.banish(c.state, u);
     }, c => {
       const u = c.mem.pickId && c.E.getCard(c.state, c.mem.pickId); if (!u || u.zone !== 'banished') return;
-      c.playFree(u, { reduceEnergy: 5, to: 'base' });
+      c.playFree(u, { reduceEnergy: 5 });
     }] });
 
   define('ogn-063', { textDe: 'Wenn du dies spielst: buffe eine eigene Einheit. Eigene gebuffte Einheiten haben Deflect.',
     triggers: [{ on: 'play', text: 'Buff a friendly unit.', targets: [friendlyUnit], resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.buffCard(c.state, u, c.controller); } }],
-    grants: (state, src, t) => (t.controller === src.controller && t.buffed && isUnitC(t) && !defs[t.defId].keywords.Deflect ? ['Deflect'] : []) });
+    grants: (state, src, t) => (RB.ally(t.controller, src.controller) && t.buffed && isUnitC(t) && !defs[t.defId].keywords.Deflect ? ['Deflect'] : []) });
 
   define('ogn-065', { textDe: 'Solange ich gebufft bin, habe ich zusätzlich +1 Macht.',
     mightMod: (state, src, t) => (t === src && t.buffed ? 1 : 0) });
@@ -116,11 +116,11 @@
 
   define('ogn-070', { textDe: 'Solange ich auf einem Battlefield bin: Gegner spielen Einheiten nur in ihre Basis; Zauber und Fähigkeiten können gegnerische Einheiten und Gear nicht bereit machen.',
     playRestrict: (state, src, p, card, to) => src.zone !== 'base' && to !== 'base',
-    cantReady: (state, src, card, by) => src.zone !== 'base' && card.controller !== src.controller });
+    cantReady: (state, src, card, by) => src.zone !== 'base' && RB.foe(card.controller, src.controller) });
 
   define('ogn-071', { textDe: 'Jeder andere Spieler wählt Karten oder Runen. Karten: du und er ziehen 1. Runen: du und er channeln 1 Rune erschöpft.',
-    steps: [c => c.askOption({ key: 'ch', player: c.oppIdx, prompt: 'Party Favors: Cards (both draw 1) or Runes (both channel 1 exhausted)?', options: ['Cards', 'Runes'] }),
-      c => { if (c.mem.ch === 0) { c.draw(1); c.E.draw(c.state, c.oppIdx, 1); } else { c.E.channel(c.state, c.controller, 1, true); c.E.channel(c.state, c.oppIdx, 1, true); } }] });
+    steps: [].concat(...[1, 2, 3].map(k => [c => { if (k < c.state.players.length) c.askOption({ key: k === 1 ? 'ch' : 'ch' + k, player: (c.controller + k) % c.state.players.length, prompt: 'Party Favors: Cards (both draw 1) or Runes (both channel 1 exhausted)?', options: ['Cards', 'Runes'] }); },
+      c => { if (k >= c.state.players.length) return; const o = (c.controller + k) % c.state.players.length; if (c.mem[k === 1 ? 'ch' : 'ch' + k] === 0) { c.draw(1); c.E.draw(c.state, o, 1); } else { c.E.channel(c.state, c.controller, 1, true); c.E.channel(c.state, o, 1, true); } }])) });
 
   define('ogn-073', { textDe: 'Am Ende deines Zuges, wenn ich auf einem Battlefield bin: mache bis zu 4 eigene Runen bereit.',
     triggers: [{ on: 'endOfTurn', text: 'Ready up to 4 Runes.', condition: c => !!c.card && c.card.zone !== 'base',
@@ -135,7 +135,7 @@
 
   define('ogn-077', { textDe: 'Hidden. Würde eine eigene Einheit sterben: töte stattdessen dies. Heile die Einheit, erschöpfe sie und rufe sie zurück.',
     replaceDeath(state, src, card) {
-      if (src.zone !== 'base' || src.controller !== card.controller) return false;
+      if (src.zone !== 'base' || RB.foe(src.controller, card.controller)) return false;
       const E = RB.Engine._.E; E.kill(state, src); E.saveFromDeath(state, card, "Zhonya's Hourglass"); return true;
     } });
 
@@ -144,7 +144,7 @@
 
   define('ogn-079', { textDe: 'Ich komme bereit, wenn ein Gegner höchstens 3 Punkte vom Sieg entfernt ist. Betäubte gegnerische Einheiten hier haben -8 Macht (min. 1).',
     entersReady: (state, p, card) => oppNear(state, p),
-    mightMod: (state, src, t) => (t.stunned && t.controller !== src.controller && t.zone === src.zone && src.zone !== 'base' ? { delta: -8, floor: 1 } : 0) });
+    mightMod: (state, src, t) => (t.stunned && RB.foe(t.controller, src.controller) && t.zone === src.zone && src.zone !== 'base' ? { delta: -8, floor: 1 } : 0) });
 
   // Mystic Reversal: Kontrolle uebernehmen; du darfst fuer den Zauber neue Ziele waehlen (je Ziel-Spec ein Schritt).
   define('ogn-080', { textDe: 'Reaction: Übernimm die Kontrolle über einen Zauber. Du darfst neue Wahlen für ihn treffen.',

@@ -38,8 +38,8 @@
       steps: [c => { if (!c.me.championZone && c.me.trash.some(x => x.chosen)) c.askMay({ key: 'ret', prompt: 'Return the Chosen Champion to the Champion Zone?' }); },
         c => { if (c.yes('ret')) { const ch = c.me.trash.find(x => x.chosen); if (ch && c.E.toChampionZone(c.state, ch)) c.log('returns ' + c.E.cardName(ch) + ' to the Champion Zone.'); } }] }] });
   D('ogn-282', { id: 'bf_monastery', textDe: 'Wenn du hier eroberst: du darfst einen Buff ausgeben, um 1 Karte zu ziehen.',
-    triggers: [{ on: 'conquer', here: true, text: 'Conquer: spend a Buff to draw?', condition: c => friendly(c).some(u => u.buffed),
-      steps: [c => { const cands = ids(friendly(c).filter(u => u.buffed)); if (cands.length) c.askCards({ key: 'u', prompt: 'Which Buff do you spend (Draw 1)? (None = do nothing)', candidates: cands, min: 0, max: 1 }); },
+    triggers: [{ on: 'conquer', here: true, text: 'Conquer: spend a Buff to draw?', condition: c => H.mine(c).some(u => u.buffed),
+      steps: [c => { const cands = ids(H.mine(c).filter(u => u.buffed)); if (cands.length) c.askCards({ key: 'u', prompt: 'Which Buff do you spend (Draw 1)? (None = do nothing)', candidates: cands, min: 0, max: 1 }); },
         c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && c.E.spendBuff(c.state, u)) { c.log('spends the buff of ' + c.E.cardName(u) + '.'); c.draw(1); } }] }] });
   D('ogn-283', { id: 'bf_navori', textDe: 'Wenn du hier hältst: buffe eine Einheit hier.',
     triggers: [{ on: 'hold', here: true, text: 'Hold: Buff a unit here.',
@@ -49,7 +49,7 @@
     triggers: [{ on: 'beginning', text: 'First Beginning Phase: channel 1 Rune.', condition: c => !!c.ev.first, resolve(c) { c.E.channel(c.state, c.controller, 1, false); } }] });
   D('ogn-285', { id: 'bf_reavers_row', textDe: 'Wenn du hier verteidigst: du darfst eine eigene Einheit hier in die Basis bewegen.',
     triggers: [{ on: 'defendAt', here: true, text: 'Defend: move a unit to base?',
-      targets: [{ key: 'unit', prompt: 'Move a friendly unit here to base (optional).', min: 0, max: 1, cand: c => ids(hereUnits(c).filter(u => u.controller === c.controller && !c.E.blocksMoveToBase(c.state, u))) }],
+      targets: [{ key: 'unit', prompt: 'Move a friendly unit here to base (optional).', min: 0, max: 1, cand: c => ids(hereUnits(c).filter(u => RB.ally(u.controller, c.controller) && !c.E.blocksMoveToBase(c.state, u))) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.moveUnit(c.state, u, 'base', { effect: true }); } }] });
   D('ogn-286', { id: 'bf_reckoners_arena', textDe: 'Wenn du hier hältst: löse die Conquer-Effekte der Einheiten hier aus.',
     triggers: [{ on: 'hold', here: true, text: 'Hold: trigger the Conquer effects of the units here.', resolve(c) { c.E.fireConquerEffects(c.state, c.controller, c.ev.bf); } }] });
@@ -131,10 +131,10 @@
     hideCost: () => ({ energy: 1, any: 0 }),
     activated: [{ text: '[1], Exhaust: return a friendly Teemo unit to hand.', cost: { exhaust: true, energy: 1 },
       targets: [{ key: 'unit', prompt: 'Choose a Teemo unit (Champion Zone or board).', min: 1, max: 1,
-        cand: c => myTeemos(c).concat(friendly(c).filter(u => u.owner === c.controller && !u.token && RB.Engine._.E.cardTags(null, u).indexOf('Teemo') >= 0)).map(x => x.id) }],
+        cand: c => myTeemos(c).concat(H.mine(c).filter(u => u.owner === c.controller && !u.token && RB.Engine._.E.cardTags(null, u).indexOf('Teemo') >= 0)).map(x => x.id) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.moveToHand(c.state, u); c.log('takes ' + c.E.cardName(u) + ' to hand.'); } } }] });
   D('ogn-265', { id: 'legend_viktor', textDe: '[1], Erschöpfen: spiele einen Recruit-Token.',
-    activated: [{ text: '[1], Exhaust: play a Recruit token.', cost: { exhaust: true, energy: 1 }, resolve(c) { c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); } }] });
+    activated: [{ text: '[1], Exhaust: play a Recruit token.', cost: { exhaust: true, energy: 1 }, resolve(c) { c.playTokens('recruit', 1); } }] });
   D('ogn-267', { id: 'legend_missfortune', textDe: 'Erschöpfen: eine Einheit erhält in diesem Zug Ganking.',
     activated: [{ text: 'Exhaust: a unit gets Ganking (turn).', cost: { exhaust: true },
       targets: [{ key: 'unit', prompt: 'Choose a unit (Ganking).', min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state)) }],

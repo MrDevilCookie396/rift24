@@ -35,7 +35,7 @@
   // Tomb-Raider Barbara: Wenn du mich spielst und 7+ Runen kontrollierst, waehle ein gegnerisches Gear. Ist es Empowered, entempowere es, sonst toete es.
   define('ven-037', { textDe: 'Wenn du mich spielst und 7 oder mehr Runen kontrollierst: Wähle ein gegnerisches Gear. Ist es Empowered, entempowere es, sonst töte es.',
     triggers: [{ on: 'play', text: 'I am played (7+ Runes): disempower or kill an enemy gear.', condition: c => c.E.runeCount(c.state, c.controller) >= 7,
-      targets: [{ key: 'gear', prompt: 'Choose an enemy gear.', min: 1, max: 1, cand: c => c.E.gearOnBoard(c.state).filter(g => g.controller !== c.controller).map(g => g.id) }],
+      targets: [{ key: 'gear', prompt: 'Choose an enemy gear.', min: 1, max: 1, cand: c => c.E.gearOnBoard(c.state).filter(g => RB.foe(g.controller, c.controller)).map(g => g.id) }],
       resolve(c) { const g = c.tc('gear')[0]; if (!g) return;
         if (c.E.isEmpowered(g)) { c.E.disempower(c.state, g, c.controller); c.log('disempowers ' + c.E.cardName(g) + '.'); } else { c.log('kills ' + c.E.cardName(g) + '.'); c.E.kill(c.state, g); } } }] });
   // Akali, Silent: Gegnerische Zauber/Faehigkeiten koennen mich nur im Kampf waehlen. Wenn ich mich zu einem Battlefield bewege: +2 Macht (diesen Zug).
@@ -45,7 +45,7 @@
   // Riven, Shattered: Weaponmaster (aus dem Text). Wenn ich angreife, waehle eine gegnerische Einheit hier: 2 Schaden je angelegtem Equipment.
   define('ven-041', { textDe: 'Weaponmaster. Wenn ich angreife: Wähle eine gegnerische Einheit hier. Füge ihr 2 Schaden für jedes an mir angelegte Equipment zu.',
     triggers: [{ on: 'attack', text: 'I attack: 2 damage for each Equipment to an enemy unit here.',
-      targets: [{ key: 'unit', prompt: 'Riven: choose an enemy unit here.', min: 1, max: 1, cand: c => c.E.unitsAtZone(c.state, c.ev.bf || (c.card && c.card.zone)).filter(u => u.controller !== c.controller).map(u => u.id) }],
+      targets: [{ key: 'unit', prompt: 'Riven: choose an enemy unit here.', min: 1, max: 1, cand: c => c.E.unitsAtZone(c.state, c.ev.bf || (c.card && c.card.zone)).filter(u => RB.foe(u.controller, c.controller)).map(u => u.id) }],
       resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.equipmentOf(c.state, c.card).length; if (n > 0) c.damage(u, 2 * n); } }] });
   // Shen, Scourge of Shadows: Wenn ich halte und genau eine andere eigene Einheit hier ist, ziehe 1.
   define('ven-042', { textDe: 'Wenn ich halte und genau eine andere Einheit von dir hier ist: Ziehe 1 Karte.',
@@ -68,15 +68,15 @@
   define('ven-039', { textDe: 'Reaction. Kontere einen Zauber, wenn ein Gegner in diesem Zug einen anderen Zauber gespielt hat.',
     targets: [{ key: 'spell', prompt: 'Choose a spell on the chain.', min: 1, max: 1, cand: c => c.E.spellItems(c.state).filter(it => it.cardId !== c.cardId).map(it => it.cardId) }],
     resolve(c) { const id = c.t('spell')[0]; if (!id) return;
-      const it = c.E.chainItems(c.state).find(x => x.cardId === id), own = it && it.controller === c.oppIdx ? 1 : 0;   // "anderer" Zauber: nicht der gekonterte selbst
-      if (((c.opp.playedBy || {}).spell || 0) - own < 1) { c.log('No other enemy spell this turn: nothing happens.'); return; }
+      const it = c.E.chainItems(c.state).find(x => x.cardId === id), own = it && RB.foe(it.controller, c.controller) ? 1 : 0;   // "anderer" Zauber: nicht der gekonterte selbst
+      if (c.E.foes(c.state, c.controller).reduce((a, o) => a + ((c.state.players[o].playedBy || {}).spell || 0), 0) - own < 1) { c.log('No other enemy spell this turn: nothing happens.'); return; }
       if (c.E.counterSpell(c.state, id)) c.log('counters a spell.'); } });
   // Decree of Focus: Eine eigene Einheit im Kampf mit einer gegnerischen Fury-Einheit oder die ein gegnerischer Fury-Zauber waehlt: +4 Macht (diesen Zug).
   const focusCand = c => {
     const sd = c.state.showdown, chain = c.E.chainItems(c.state);
     return ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller && (
-      (sd && sd.combat && u.zone === sd.bf && c.E.unitsAtZone(c.state, sd.bf).some(e => e.controller !== c.controller && hasDomain(e.defId, 'Fury'))) ||
-      chain.some(it => it.kind === 'spell' && it.controller !== c.controller && it.defId && hasDomain(it.defId, 'Fury') && it.targets.indexOf(u.id) >= 0))));
+      (sd && sd.combat && u.zone === sd.bf && c.E.unitsAtZone(c.state, sd.bf).some(e => RB.foe(e.controller, c.controller) && hasDomain(e.defId, 'Fury'))) ||
+      chain.some(it => it.kind === 'spell' && RB.foe(it.controller, c.controller) && it.defId && hasDomain(it.defId, 'Fury') && it.targets.indexOf(u.id) >= 0))));
   };
   define('ven-040', { textDe: 'Reaction. Wähle eine eigene Einheit im Kampf mit einer gegnerischen Fury-Einheit oder die von einem gegnerischen Fury-Zauber gewählt wird. Sie erhält +4 Macht in diesem Zug.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit in combat with an enemy Fury unit or chosen by a Fury spell.', min: 1, max: 1, cand: focusCand }],

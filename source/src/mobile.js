@@ -195,7 +195,7 @@ const FAN_THR = 0.15, FAN_VIS = 42;   // FAN_THR: Anteil der Bildschirmhoehe (mi
 const F = { chips: null, cancel: null, sticky: null, idx: -1, g: null, css: null, line: null, pill: null, up: 0, upT: 0, ux: 0, uy: 0, ptr: null, key: '' };
 function fanCards() { const s = S(); const row = s && s.el && s.el.table && s.el.table.querySelector('.hand-me .handrow'); return row ? [...row.children].filter(c => c.querySelector('[data-card-id]')) : []; }
 function fanIds() { return fanCards().map(c => c.querySelector('[data-card-id]').getAttribute('data-card-id')); }
-function fanActive() { const s = S(); if (!M.on || M.up || !s || !s.inGame || !s.view || s.modal || s.drawer || s.settingsEl) return false; if (s.el.start && s.el.start.style.display !== 'none') return false; if (s.el.stage && s.el.stage.style.display !== 'none') return false; return true; }
+function fanActive() { const s = S(); if (!M.on || M.up || !s || !s.inGame || !s.view || s.modal || s.drawer || s.settingsEl) return false; if (s.el.start && s.el.start.style.display !== 'none') return false; if (s.el.stage && s.el.stage.style.display !== 'none' && !s.el.stage.classList.contains('docked')) return false; return true; }
 function fanGeo() {
   const s = S(), hm = s && s.el.table && s.el.table.querySelector('.hand-me'); if (!hm) return null; const cws = fanCards(); const n = cws.length; if (!n) return null;
   const hr = hm.getBoundingClientRect(); if (!hr.width) return null; const H = innerHeight, W = innerWidth;

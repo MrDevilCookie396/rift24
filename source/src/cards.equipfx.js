@@ -2,9 +2,9 @@
   // Equipment-Effekte (gedruckte Effektzeilen nach der Equip-Zeile). Pro Karten-Code ein Objekt, das cards.<set>.*.js per define(code, Object.assign({ textDe }, RB.EquipFx[code])) einbindet.
   // Regel: Effekte eines angelegten Equipments beziehen sich mit "ich/me" auf die angelegte Einheit (equipTriggers, equipMightExtra, equipBonusDamage, swapHoldConquer, cantBeMovedByEnemy).
   const H = RB.Cards.H, defs = RB.Cards.defs, { enemy, ids } = H;
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
   const gearOf = (c, code) => c.card ? c.E.equipmentOf(c.state, c.card).find(g => defs[g.defId].code === code) : null;
-  const hereEnemies = c => (c.card && isBf(c.card.zone) ? c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller) : []);
+  const hereEnemies = c => (c.card && isBf(c.card.zone) ? c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller)) : []);
   const self = (on, text, o) => Object.assign({ on, who: 'self', text }, o);
   const atkDef = (text, o) => [self('attack', text, o), self('defend', text, o)];
   const tok = (c, id, loc, o) => c.E.createToken(c.state, c.controller, id, loc, o);
@@ -21,8 +21,8 @@
     'sfd-134': { equipTriggers: [self('conquer', 'Cull: I conquer - play a Gold gear token exhausted.', { resolve(c) { tok(c, 'gold', 'base', { exhausted: true }); } })] },
     // Last Rites
     'sfd-150': { equipTriggers: ['conquer', 'hold'].map(on => self(on, 'Last Rites: I ' + on + ' - you may play a unit from your trash.', {
-      steps: [c => { const cands = c.me.trash.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, { to: 'base' })); if (cands.length) c.askCards({ key: 'u', prompt: 'Last Rites: you may play a unit from your trash (pay its costs).', candidates: ids(cands), min: 0, max: 1 }); },
-        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { to: 'base' }); }] })) },
+      steps: [c => { const cands = c.me.trash.filter(x => defs[x.defId].type === 'unit' && c.canPlay(x, {})); if (cands.length) c.askCards({ key: 'u', prompt: 'Last Rites: you may play a unit from your trash (pay its costs).', candidates: ids(cands), min: 0, max: 1 }); },
+        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, {}); }] })) },
     // Recurve Bow
     'sfd-016': { equipTriggers: atkDef('Recurve Bow: deal 2 to an enemy unit here.', { condition: c => hereEnemies(c).length > 0,
       targets: [{ key: 'u', prompt: 'Recurve Bow: choose an enemy unit here (2 damage).', min: 1, max: 1, cand: c => ids(hereEnemies(c)) }],

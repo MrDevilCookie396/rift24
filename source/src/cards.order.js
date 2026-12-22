@@ -17,13 +17,13 @@
 
   // ================= Phase B: Order =================
   const unitsHere = (c, zone) => c.E.unitsAtZone(c.state, zone);
-  const isBf = z => z === 'bf0' || z === 'bf1';
+  const isBf = z => /^bf\d$/.test(z);
   const buffOne = (c, u) => { if (u) c.E.buffCard(c.state, u, c.controller); };
   const killIt = (c, u) => { if (u) { c.log('kills ' + c.E.cardName(u) + '.'); c.E.kill(c.state, u); } };
 
   // Call to Glory: Zusatzkosten (optional) = Buff ausgeben -> Kosten ignorieren; +3 Macht auf eine Einheit.
   define('ogn-207', { textDe: 'Reaction. Zusätzliche Kosten (optional): gib einen Buff aus; dann ignoriere die Kosten. Eine Einheit erhält +3 Macht in diesem Zug.',
-    targets: [{ key: 'buff', cost: true, costAction: 'spendBuff', free: true, prompt: 'Additional cost: spend a Buff (ignore the cost)? (None = pay normally)', min: 0, max: 1, cand: c => ids(friendly(c).filter(u => u.buffed)) },
+    targets: [{ key: 'buff', cost: true, costAction: 'spendBuff', free: true, prompt: 'Additional cost: spend a Buff (ignore the cost)? (None = pay normally)', min: 0, max: 1, cand: c => ids(H.mine(c).filter(u => u.buffed)) },
       { key: 'unit', prompt: 'Choose a unit (+3 Might).', min: 1, max: 1, cand: c => ids(c.E.unitsOnBoard(c.state)) }],
     resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.addMod(u, { might: 3, until: 'endOfTurn' }); } });
 
@@ -33,15 +33,14 @@
 
   // Cull the Weak: jeder Spieler toetet eine eigene Einheit (Kontrolleur waehlt zuerst).
   define('ogn-209', { textDe: 'Jeder Spieler tötet eine seiner Einheiten.',
-    steps: [c => c.askCards({ key: 'k0', prompt: 'Choose one of your units (it will be killed).', candidates: ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller)), min: 1, max: 1 }),
-      c => c.askCards({ key: 'k1', player: c.oppIdx, prompt: 'Choose one of your units (it will be killed).', candidates: ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === c.oppIdx)), min: 1, max: 1 }),
-      c => { for (const k of ['k0', 'k1']) { const u = c.E.getCard(c.state, (c.mem[k] || [])[0]); killIt(c, u); } }] });
+    steps: [...H.eachSeat((c, p, k) => c.askCards({ key: 'k' + k, player: p, prompt: 'Choose one of your units (it will be killed).', candidates: ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === p)), min: 1, max: 1 })),
+      c => { for (const k of ['k0', 'k1', 'k2', 'k3']) { const u = c.E.getCard(c.state, (c.mem[k] || [])[0]); killIt(c, u); } }] });
 
   // Forge of the Future
   define('ogn-212', { textDe: 'Wenn du dies spielst: spiele einen Recruit-Token (1 Macht) in deine Basis. Töte dies: recycle bis zu 4 Karten aus Trashes.',
     triggers: [{ on: 'play', text: 'Recruit token to base.', resolve(c) { c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); } }],
     activated: [{ text: 'Kill this: recycle up to 4 cards from trashes.', cost: { killSelf: true },
-      steps: [c => c.askCards({ key: 'r', prompt: 'Choose up to 4 cards from the trashes (recycle).', candidates: c.state.players[0].trash.concat(c.state.players[1].trash).map(x => x.id), min: 0, max: 4 }),
+      steps: [c => c.askCards({ key: 'r', prompt: 'Choose up to 4 cards from the trashes (recycle).', candidates: [].concat(...c.state.players.map(q => q.trash)).map(x => x.id), min: 0, max: 4 }),
         c => { let n = 0; for (const id of (c.mem.r || [])) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'trash') { c.E.recycleCard(c.state, x); n++; } } if (n) c.log('recycles ' + n + ' card(s) from trashes.'); }] }] });
 
   // Hidden Blade
@@ -57,7 +56,7 @@
     triggers: [{ on: 'play', text: 'Legion: Buff me.', condition: c => c.legion(), resolve(c) { if (c.card) buffOne(c, c.card); } }] });
 
   // Facebreaker: betaeubt eine eigene und eine gegnerische Einheit am selben Battlefield.
-  const fbMine = c => ids(friendly(c).filter(u => isBf(u.zone) && unitsHere(c, u.zone).some(x => x.controller !== c.controller)));
+  const fbMine = c => ids(H.mine(c).filter(u => isBf(u.zone) && unitsHere(c, u.zone).some(x => RB.foe(x.controller, c.controller))));
   define('ogn-220', { textDe: 'Hidden, Action. Betäube eine eigene und eine gegnerische Einheit am selben Battlefield.',
     targets: [{ key: 'mine', prompt: 'Choose a friendly unit at a battlefield (Stun).', min: 1, max: 1, cand: fbMine },
       { key: 'theirs', prompt: 'Choose an enemy unit at the same battlefield (Stun).', min: 1, max: 1,
@@ -71,7 +70,7 @@
   // Peak Guardian
   define('ogn-223', { textDe: 'Wenn du mich spielst: buffe mich. Dann, falls ich an einem Battlefield bin, buffe alle anderen eigenen Einheiten dort.',
     triggers: [{ on: 'play', text: 'Buff me and the other friendly units here.',
-      resolve(c) { const me = c.card; if (!me) return; buffOne(c, me); if (isBf(me.zone)) for (const u of unitsHere(c, me.zone)) if (u !== me && u.controller === c.controller) buffOne(c, u); } }] });
+      resolve(c) { const me = c.card; if (!me) return; buffOne(c, me); if (isBf(me.zone)) for (const u of unitsHere(c, me.zone)) if (u !== me && RB.ally(u.controller, c.controller)) buffOne(c, u); } }] });
 
   // Salvage
   define('ogn-224', { textDe: 'Action. Du darfst bis zu ein Gear töten. Ziehe 1.',
@@ -89,8 +88,8 @@
   define('ogn-226', { textDe: 'Wenn du mich spielst: du darfst eine Einheit mit Kosten höchstens 3 Energie und 1 Power aus deinem Trash spielen, ohne Kosten.',
     triggers: [{ on: 'play', text: 'Play a unit (Energy <= 3, Power <= 1) from your trash?',
       steps: [c => c.askCards({ key: 'u', prompt: 'Choose a unit from your trash (optional).', min: 0, max: 1,
-        candidates: ids(c.me.trash.filter(x => defs[x.defId].type === 'unit' && (defs[x.defId].energy || 0) <= 3 && (defs[x.defId].power || 0) <= 1 && c.canPlay(x, { ignoreEnergy: true, ignorePower: true, to: 'base' }))) }),
-      c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, ignorePower: true, to: 'base' }); }] }] });
+        candidates: ids(c.me.trash.filter(x => defs[x.defId].type === 'unit' && (defs[x.defId].energy || 0) <= 3 && (defs[x.defId].power || 0) <= 1 && c.canPlay(x, { ignoreEnergy: true, ignorePower: true }))) }),
+      c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, ignorePower: true }); }] }] });
 
   // Symbol of the Solari
   define('ogn-227', { textDe: 'Endet ein Kampf, in dem du Angreifer bist, unentschieden: rufe ALLE Einheiten zurück.', recallAllOnTie: (state, src, attacker) => src.controller === attacker });
@@ -107,7 +106,7 @@
   // Albus Ferros
   define('ogn-230', { textDe: 'Wenn du mich spielst: gib beliebig viele Buffs aus. Für jeden ausgegebenen Buff channele 1 Rune erschöpft.',
     triggers: [{ on: 'play', text: 'Spend Buffs: channel 1 Rune exhausted for each.',
-      steps: [c => c.askCards({ key: 'b', prompt: 'Choose units whose Buff you spend (1 Rune exhausted each).', candidates: ids(friendly(c).filter(u => u.buffed)), min: 0, max: 99 }),
+      steps: [c => c.askCards({ key: 'b', prompt: 'Choose units whose Buff you spend (1 Rune exhausted each).', candidates: ids(H.mine(c).filter(u => u.buffed)), min: 0, max: 99 }),
         c => { let n = 0; for (const id of (c.mem.b || [])) { const u = c.E.getCard(c.state, id); if (u && c.E.spendBuff(c.state, u)) n++; } if (n) { c.log('gives ' + n + ' buff(s).'); c.E.channel(c.state, c.controller, n, true); } }] }] });
 
   // Commander Ledros: Zusatzkosten beliebig viele eigene Einheiten toeten, je -1 Power.
@@ -136,20 +135,21 @@
 
   // King's Edict (2 Spieler): der Gegner waehlt eine seiner Einheiten, sie wird getoetet.
   define('ogn-237', { textDe: 'Beginnend beim nächsten Spieler wählt jeder andere Spieler eine Einheit, die du nicht kontrollierst. Töte diese Einheiten.',
-    steps: [c => c.askCards({ key: 'k', player: c.oppIdx, prompt: 'King\'s Edict: choose one of your units (it will be killed).', candidates: ids(enemy(c)), min: 1, max: 1 }),
-      c => killIt(c, c.E.getCard(c.state, (c.mem.k || [])[0]))] });
+    steps: [...[1, 2, 3].map(k => c => { const n = c.state.players.length; if (k >= n) return; const taken = [1, 2, 3].reduce((a, j) => a.concat(c.mem[j === 1 ? 'k' : 'k' + j] || []), []);
+        c.askCards({ key: k === 1 ? 'k' : 'k' + k, player: (c.controller + k) % n, prompt: 'King\'s Edict: choose a unit its caster does not control (it will be killed).', candidates: ids(c.E.unitsOnBoard(c.state).filter(u => u.controller !== c.controller && taken.indexOf(u.id) < 0)), min: 1, max: 1 }); }),
+      c => { for (const k of ['k', 'k2', 'k3']) killIt(c, c.E.getCard(c.state, (c.mem[k] || [])[0])); }] });
 
   // Leona, Determined
   define('ogn-238', { textDe: 'Shield. Wenn ich angreife: betäube eine gegnerische Einheit hier.',
     triggers: [{ on: 'attack', text: 'Stun an enemy unit here.',
-      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => c.card ? ids(unitsHere(c, c.card.zone).filter(u => u.controller !== c.controller)) : [] }],
+      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => c.card ? ids(unitsHere(c, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : [] }],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.stunCard(c.state, u, c.controller); } }] });
 
   // Sett, Kingpin
   define('ogn-240', { textDe: 'Tank. Ich erhalte +1 Macht für jede gebuffte eigene Einheit an meinem Battlefield.',
     mightMod(state, src, t) {
       if (t !== src || !isBf(src.zone)) return 0;
-      const b = state.battlefields.find(x => x.id === src.zone); return b ? b.units.filter(u => u.controller === src.controller && u.buffed).length : 0;
+      const b = state.battlefields.find(x => x.id === src.zone); return b ? b.units.filter(u => RB.ally(u.controller, src.controller) && u.buffed).length : 0;
     } });
 
   // Shen, Kinkou: nur Schluesselwoerter
@@ -168,7 +168,7 @@
         c.askCards({ key: 'pick', prompt: 'Choose a unit to banish and play (optional).', candidates: ids(cands), min: 0, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
       }, c => {
         const x = c.E.getCard(c.state, (c.mem.pick || [])[0]);
-        if (x && x.zone === 'deck') { c.E.banish(c.state, x); c.playFree(x, { ignoreEnergy: true, ignorePower: true, to: 'base' }); }
+        if (x && x.zone === 'deck') { c.E.banish(c.state, x); c.playFree(x, { ignoreEnergy: true, ignorePower: true }); }
       }, c => {
         for (const id of (c.mem.top || [])) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'deck') c.E.recycleCard(c.state, x); }
       }] }] });
@@ -176,7 +176,7 @@
   // Darius, Executioner
   define('ogn-243', { textDe: 'Legion: Wenn du mich spielst, mache mich bereit. Andere eigene Einheiten haben hier +1 Macht.',
     triggers: [{ on: 'play', text: 'Legion: Ready me.', condition: c => c.legion(), resolve(c) { if (c.card) c.E.readyCard(c.state, c.card, c.controller); } }],
-    mightMod(state, src, t) { return (t !== src && t.controller === src.controller && src.zone !== 'hand' && t.zone === src.zone && defs[t.defId].type === 'unit') ? 1 : 0; } });
+    mightMod(state, src, t) { return (t !== src && RB.ally(t.controller, src.controller) && src.zone !== 'hand' && t.zone === src.zone && defs[t.defId].type === 'unit') ? 1 : 0; } });
 
   // Seal of Unity
   define('ogn-245', { textDe: 'Erschöpfen, Reaction: +1 Power (Order).', activated: [{ text: 'Exhaust: +1 Power.', timing: 'reaction', cost: { exhaust: true }, mana: { power: 1 } }] });
@@ -195,12 +195,12 @@
       { k: 'rune', n: 'Runes', list: (c, p) => c.state.players[p].runes.slice() },
       { k: 'hand', n: 'hand cards', list: (c, p) => c.state.players[p].hand.slice() }];
     const steps = [];
-    for (const who of [0, 1]) for (const cat of CATS) {
+    for (const who of [0, 1, 2, 3]) for (const cat of CATS) {
       const key = cat.k + who;
-      steps.push(c => { const p = who === 0 ? c.controller : c.oppIdx, l = cat.list(c, p); c.mem['l' + key] = ids(l); if (l.length > 2) c.askCards({ key, player: p, prompt: 'Divine Judgment: Choose 2 ' + cat.n + ' to keep (the rest are recycled).', candidates: ids(l), min: 2, max: 2 }); else c.mem[key] = ids(l); });
+      steps.push(c => { if (who >= c.state.players.length) return; const p = (c.controller + who) % c.state.players.length, l = cat.list(c, p); c.mem['l' + key] = ids(l); if (l.length > 2) c.askCards({ key, player: p, prompt: 'Divine Judgment: Choose 2 ' + cat.n + ' to keep (the rest are recycled).', candidates: ids(l), min: 2, max: 2 }); else c.mem[key] = ids(l); });
     }
     steps.push(c => {
-      for (const who of [0, 1]) for (const cat of CATS) {
+      for (const who of [0, 1, 2, 3]) for (const cat of CATS) {
         const key = cat.k + who, keep = c.mem[key] || [];
         for (const id of (c.mem['l' + key] || [])) { if (keep.indexOf(id) >= 0) continue; const x = c.E.getCard(c.state, id); if (!x) continue; if (cat.k === 'rune') c.E.recycleRuneCard(c.state, x); else c.E.recycleCard(c.state, x); }
       }

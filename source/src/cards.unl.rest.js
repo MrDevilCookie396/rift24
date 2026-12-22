@@ -7,7 +7,7 @@
   const isBf = z => /^bf/.test(z || '');
   const TAGS4 = ['Bird', 'Cat', 'Dog', 'Poro'];
   const anyTag = (E, state, u, tags) => E.cardTags(state, u).some(t => tags.indexOf(t) >= 0);
-  const enemyUnits = c => c.E.unitsOnBoard(c.state).filter(u => u.controller !== c.controller);
+  const enemyUnits = c => c.E.unitsOnBoard(c.state).filter(u => RB.foe(u.controller, c.controller));
   const zoneName = (c, z) => z === 'base' ? 'Base' : c.E.bfName(c.state, z);
   const bfIds = c => c.state.battlefields.map(b => b.id);
 
@@ -64,7 +64,7 @@
     grants: (state, src, t) => (t.token && t.controller === src.controller && (t.zone === 'base' || /^bf/.test(t.zone)) ? ['Tank'] : []),
     triggers: [{ on: 'tokenPlayed', who: 'you', text: 'Token unit played: +1 Might.', condition: c => !!c.card, resolve(c) { if (c.card) c.E.addMod(c.card, { might: 1, until: 'endOfTurn' }); } }] });
   define('unl-060', { textDe: 'Ambush. Gegnerische Einheiten hier mit weniger Macht als ich verursachen keinen Kampfschaden. Wenn ich halte, ziehe 1.',
-    suppressCombatDamage: (state, src, u) => isBf(src.zone) && u.zone === src.zone && u.controller !== src.controller && EE().getMight(state, u) < EE().getMight(state, src),
+    suppressCombatDamage: (state, src, u) => isBf(src.zone) && u.zone === src.zone && RB.foe(u.controller, src.controller) && EE().getMight(state, u) < EE().getMight(state, src),
     triggers: [{ on: 'hold', who: 'self', text: 'I hold: Draw 1.', resolve(c) { c.draw(1); } }] });
 
   // ---------------- Mind ----------------
@@ -99,13 +99,13 @@
 
   // ---------------- Body ----------------
   define('unl-111', { textDe: 'Ich kann nicht in die Basis ziehen.', cantMoveToBase: true });
-  const loneEnemyBfs = (state, p) => state.battlefields.filter(b => b.units.length === 1 && b.units[0].controller !== p).map(b => b.id);
+  const loneEnemyBfs = (state, p) => state.battlefields.filter(b => b.units.length === 1 && RB.foe(b.units[0].controller, p)).map(b => b.id);
   define('unl-117', { textDe: 'Hunt 2. Ich kann auf ein besetztes Battlefield gespielt werden, wenn dort eine gegnerische Einheit allein ist. Das gilt auch für deine anderen Einheiten.',
     extraDest: (state, p) => loneEnemyBfs(state, p), playDestAura: (state, src, p) => loneEnemyBfs(state, p) });
   define('unl-118', { textDe: 'Jeder Schaden von dir reicht, um gegnerische Einheiten zu töten. Wenn du mich spielst, wähle bis zu eine gegnerische Einheit an jedem Ort: 1 Schaden.',
-    damageKills: (state, src, target, o) => o.controller === src.controller && target.controller !== src.controller,
+    damageKills: (state, src, target, o) => o.controller === src.controller && RB.foe(target.controller, src.controller),
     triggers: [{ on: 'play', text: 'I am played: 1 damage to up to one enemy unit at each location.',
-      targets: ['bf0', 'bf1', 'bf2', 'base'].map(z => ({ key: 'z_' + z, prompt: 'Choose up to one enemy unit at ' + (z === 'base' ? 'the base' : 'Battlefield ' + z) + ' (1 damage).', min: 0, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, z).filter(u => u.controller !== c.controller)) })),
+      targets: ['bf0', 'bf1', 'bf2', 'base'].map(z => ({ key: 'z_' + z, prompt: 'Choose up to one enemy unit at ' + (z === 'base' ? 'the base' : 'Battlefield ' + z) + ' (1 damage).', min: 0, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, z).filter(u => RB.foe(u.controller, c.controller))) })),
       resolve(c) { for (const z of ['bf0', 'bf1', 'bf2', 'base']) for (const u of c.tc('z_' + z)) c.damage(u, 1); } }] });
 
   // ---------------- Chaos ----------------
@@ -134,7 +134,7 @@
       steps: [
         c => { const b = H.chosenBf(c, '_bf'); if (b && c.card && maduliBfs(c).indexOf(b) >= 0 && c.E.moveUnit(c.state, c.card, b, {})) c.log('moves to ' + c.E.bfName(c.state, b) + '.'); }] }] });
   function maduliBfs(c) { const u = c.card; if (!u) return []; const m = c.E.getMight(c.state, u);
-    return c.state.battlefields.filter(b => b.id !== u.zone && b.units.some(x => x.controller !== c.controller) && m > b.units.filter(x => x.controller !== c.controller).reduce((s, x) => s + c.E.getMight(c.state, x), 0)).map(b => b.id); }
+    return c.state.battlefields.filter(b => b.id !== u.zone && b.units.some(x => RB.foe(x.controller, c.controller)) && m > b.units.filter(x => RB.foe(x.controller, c.controller)).reduce((s, x) => s + c.E.getMight(c.state, x), 0)).map(b => b.id); }
   define('unl-146', { textDe: 'Solange ich in einem Showdown bin, haben deine Zauber Repeat [2][C].',
     grantsRepeat: (state, src) => (state.showdown && src.zone === state.showdown.bf ? { energy: 2, power: 1 } : null) });
   define('unl-150', { textDe: 'Deflect. Spielt ein Gegner eine Einheit, während ich an einem Battlefield bin, betäube sie. Er kann sie in diesem Zug nicht bewegen.',
@@ -143,20 +143,18 @@
 
   // ---------------- Order ----------------
   define('unl-163', { textDe: 'Gegner müssen [A] für jede Einheit nach der ersten zahlen, um mehrere Einheiten gleichzeitig zu meinem Battlefield zu bewegen.',
-    moveCostAura: (state, src, p, unitIds, to) => (src.controller !== p && isBf(src.zone) && to === src.zone && unitIds.length > 1 ? { any: unitIds.length - 1 } : null) });
-  const sacTags = (c) => ids(friendly(c).filter(u => anyTag(c.E, c.state, u, TAGS4)));
+    moveCostAura: (state, src, p, unitIds, to) => (RB.foe(src.controller, p) && isBf(src.zone) && to === src.zone && unitIds.length > 1 ? { any: unitIds.length - 1 } : null) });
+  const sacTags = (c) => ids(H.mine(c).filter(u => anyTag(c.E, c.state, u, TAGS4)));
   define('unl-166', { textDe: 'Ambush. Zusatzkosten: töte einen Bird, Cat, Dog oder Poro, den du kontrollierst. Du darfst mich zu dessen Battlefield spielen (auch ohne andere Einheiten dort).',
     extraDest: (state, p) => state.battlefields.filter(b => b.units.some(u => u.controller === p && anyTag(EE(), state, u, TAGS4))).map(b => b.id),
     targets: [{ key: 'sac', cost: true, costAction: 'kill', prompt: 'Stalking Wolf: kill a friendly Bird, Cat, Dog or Poro.', min: 1, max: 1,
       cand: c => { const bf = c.to && isBf(c.to) ? c.E.getBf(c.state, c.to) : null;
-        return ids(friendly(c).filter(u => anyTag(c.E, c.state, u, TAGS4)).filter(u => !bf || bf.controller === c.controller || u.zone === c.to || bf.units.some(x => x.controller === c.controller && x !== u))); } }] });
+        return ids(H.mine(c).filter(u => anyTag(c.E, c.state, u, TAGS4)).filter(u => !bf || bf.controller === c.controller || u.zone === c.to || bf.units.some(x => x.controller === c.controller && x !== u))); } }] });
   define('unl-168', { textDe: 'Kostet [2] weniger, wenn du einen Bird, Cat, Dog oder Poro wählst. Spiele eine Einheit mit Kosten höchstens [2] und höchstens [A] aus deinem Trash, ihre Kosten ignorierend.',
     targetCostMod: (state, p, card, targets) => { const u = EE().getCard(state, targets[0]); return u && anyTag(EE(), state, u, TAGS4) ? { energy: -2 } : null; },
     targets: [{ key: 'unit', prompt: 'Choose a unit in your trash (cost [2] and [A] or less).', min: 1, max: 1,
       cand: c => ids(c.me.trash.filter(u => { const d = defs[u.defId]; return d.type === 'unit' && (d.energy || 0) <= 2 && (d.power || 0) <= 1; })) }],
-    steps: [c => { const u = c.tc('unit')[0]; if (!u || u.zone !== 'trash') return; const ds = c.E.unitDestinations(c.state, c.controller, u); c.mem.ds = ds;
-        c.askOption({ key: 'd', prompt: 'Undying Loyalty: Where is ' + nm(c, u) + ' played?', options: ds.map(z => z === 'base' ? 'Base' : c.E.bfName(c.state, z)) }); },
-      c => { const u = c.tc('unit')[0], to = (c.mem.ds || [])[c.mem.d || 0]; if (u && u.zone === 'trash' && to) c.playFree(u, { to, ignoreEnergy: true, ignorePower: true }); }] });
+    steps: [c => { const u = c.tc('unit')[0]; if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, ignorePower: true }); }] });
   define('unl-169', { textDe: 'Wenn du mich spielst, wähle einen Gegner. Er zeigt seine Hand; wähle eine gezeigte Karte und verbanne sie. Wenn er hält, kehrt sie auf seine Hand zurück (auch wenn ich nicht mehr im Spiel bin).',
     triggers: [{ on: 'play', text: 'I am played: the opponent shows their hand; banish a card.',
       steps: [c => { const hand = c.E.revealHand(c.state, c.controller, c.oppIdx); if (!hand.length) return;
@@ -166,20 +164,20 @@
     targets: [{ key: 'sac', cost: true, costAction: 'kill', prompt: 'Atakhan: kill a friendly unit (cost goes down)?', min: 0, max: 1, reduce: card => (card ? { energy: defs[card.defId].energy || 0, power: defs[card.defId].power || 0 } : null),
       cand: c => ids(friendly(c)) }],
     triggers: [{ on: 'attack', who: 'self', text: 'I attack: the defender must kill a unit here.',
-      steps: [c => { const l = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller !== c.controller); c.askCards({ key: 'k', player: c.oppIdx, prompt: 'Atakhan attacks: kill one of your units here.', candidates: l.map(u => u.id), min: 1, max: 1 }); },
+      steps: [c => { const l = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.foe(u.controller, c.controller)); c.askCards({ key: 'k', player: c.oppIdx, prompt: 'Atakhan attacks: kill one of your units here.', candidates: l.map(u => u.id), min: 1, max: 1 }); },
         c => { const u = c.E.getCard(c.state, (c.mem.k || [])[0]); if (u) { c.E.kill(c.state, u); c.log('forces the defender to kill ' + nm(c, u) + '.'); } }] }] });
   define('unl-172', { textDe: 'Assault. Deathknell: Ziehe 1. Ist es deine Beginning-Phase, ziehe stattdessen 2.',
     triggers: [{ on: 'death', deathknell: true, text: 'I die: Draw 1 (2 in the Beginning Phase).', resolve(c) { c.draw(c.ev.beginning ? 2 : 1); } }] });
   define('unl-174', { textDe: 'Das erste Mal je Zug, dass während deiner Beginning-Phase eine eigene Einheit stirbt, muss jeder Gegner eine seiner Einheiten töten.',
-    triggers: [{ on: 'death', who: 'you', oncePerTurn: true, text: 'Friendly unit dies in the Beginning Phase: the opponent kills a unit.', condition: c => !!c.ev.beginning && (c.ev.ctype === 'unit' || c.ev.ctype === 'token'),
-      steps: [c => { const l = c.E.unitsOnBoard(c.state).filter(u => u.controller === c.oppIdx); c.askCards({ key: 'k', player: c.oppIdx, prompt: 'Shard of Undoing: kill one of your units.', candidates: l.map(u => u.id), min: 1, max: 1 }); },
-        c => { const u = c.E.getCard(c.state, (c.mem.k || [])[0]); if (u) { c.E.kill(c.state, u); c.log('forces the opponent to move ' + nm(c, u) + '.'); } }] }] });
+    triggers: [{ on: 'death', who: 'you', oncePerTurn: true, text: 'Friendly unit dies in the Beginning Phase: the opponent kills a unit.', condition: c => !!c.ev.beginning && c.state.active === c.controller && (c.ev.ctype === 'unit' || c.ev.ctype === 'token'),
+      steps: [...[1, 3].map(k => c => { const n = c.state.players.length; if (k >= n) return; const p = (c.controller + k) % n; const l = c.E.unitsOnBoard(c.state).filter(u => u.controller === p); c.askCards({ key: k === 1 ? 'k' : 'k' + k, player: p, prompt: 'Shard of Undoing: kill one of your units.', candidates: l.map(u => u.id), min: 1, max: 1 }); }),
+        c => { for (const k of ['k', 'k3']) { const u = c.E.getCard(c.state, (c.mem[k] || [])[0]); if (u) { c.E.kill(c.state, u); c.log('forces the opponent to move ' + nm(c, u) + '.'); } } }] }] });
   define('unl-177', { textDe: 'Wenn du mich spielst, wähle Bird, Cat, Dog oder Poro: ich erhalte diesen Tag. Wenn ich erobere oder halte, erhalte 1 Punkt, wenn deine Einheiten zusammen alle Tags Bird, Cat, Dog und Poro haben.',
     triggers: [
       { on: 'play', text: 'I am played: choose a tag.', condition: c => !!c.card, steps: [c => c.askOption({ key: 't', prompt: 'Ivern: choose a tag.', options: TAGS4 }), c => { if (c.card) { c.E.addMod(c.card, { tag: TAGS4[c.mem.t || 0], until: 'permanent' }); c.log('gains the tag ' + TAGS4[c.mem.t || 0] + '.'); } }] },
       { on: 'conquer', who: 'self', text: 'I conquer: 1 point with all four tags.', condition: c => ivernAll(c), resolve(c) { if (ivernAll(c)) c.E.addPoints(c.state, c.controller, 1, 'Ivern'); } },
       { on: 'hold', who: 'self', text: 'I hold: 1 point with all four tags.', condition: c => ivernAll(c), resolve(c) { if (ivernAll(c)) c.E.addPoints(c.state, c.controller, 1, 'Ivern'); } }] });
-  function ivernAll(c) { const tags = {}; for (const u of friendly(c)) for (const t of c.E.cardTags(c.state, u)) tags[t] = 1; return TAGS4.every(t => tags[t]); }
+  function ivernAll(c) { const tags = {}; for (const u of H.mine(c)) for (const t of c.E.cardTags(c.state, u)) tags[t] = 1; return TAGS4.every(t => tags[t]); }
 
   // ---------------- Signature / Legende ----------------
   define('unl-186', { textDe: 'Töte eine Einheit auf einem Battlefield. Hatte sie Macht 3 oder weniger, darfst du dies für [A] aus deinem Trash spielen.', targets: [unitAtBf],

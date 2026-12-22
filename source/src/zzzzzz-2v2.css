@@ -1,0 +1,44 @@
+/* 2 vs 2: two half-width seats per side (Arena 2 look). Teammate = teal, opponents = red. Everything is scoped to .t2 / 2v2-only classes. */
+.ntag.mate, .brow.mate, .rlane.mate, .rcnt.mate { --pc: #45d6b4; }
+.brow.mate .base { border-color: rgba(69, 214, 180, .30); background: linear-gradient(0deg, rgba(69, 214, 180, .10), rgba(69, 214, 180, .015)), rgba(5, 10, 20, .38); }
+.t2-pair { display: flex; gap: 8px; min-width: 0; flex: none; }
+.t2-pair > * { flex: 1 1 0; min-width: 0; }
+.table.t2 .t2-pair .brow { margin: 0 !important; gap: 5px; --cu: calc(var(--cw, 90px) * .82); }
+.table.t2 .t2-pair .rrow { margin: 0 !important; }
+html:not(.is-mobile) .table.t2 .t2-bases .zones.hrz { position: static; transform: none; top: auto !important; bottom: auto !important; flex: none; }
+html:not(.is-mobile) .table.t2 .t2-bases .zones.hrz .hero-cap { display: none; }
+html:not(.is-mobile) .table.t2 .t2-bases .zones.hrz .cw { font-size: .7em; }
+.table.t2 .ohand.t2-o1 { left: 25%; } .table.t2 .ohand.t2-o2 { left: 75%; }
+.table.t2 .ntag.prio { box-shadow: 0 0 0 2px var(--pc), 0 0 14px var(--pc); }
+/* score + turn order */
+.t2-order { display: flex; align-items: center; gap: 3px; margin-left: 10px; font-size: 11px; white-space: nowrap; }
+.t2-order .t2-seat { padding: 1px 6px; border-radius: 9px; border: 1px solid transparent; color: #ff9b92; max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+.t2-order .t2-seat.me { color: #7fc0ff; } .t2-order .t2-seat.mate { color: #6fe6c9; }
+.t2-order .t2-seat.act { text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
+.t2-order .t2-seat.prio { border-color: currentColor; background: rgba(255, 255, 255, .10); }
+.t2-order .t2-seat + .t2-seat::before { content: '› '; opacity: .45; }
+/* teammate tools (invite, show hand) */
+.t2-tools { position: absolute; left: 10px; bottom: 52px; z-index: 31; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-width: 240px; }
+.t2-tools .btn.on { border-color: #45d6b4; color: #8ff0d8; }
+.t2-mhand { background: rgba(8, 14, 28, .88); border: 1px solid rgba(69, 214, 180, .35); border-radius: 8px; padding: 4px 6px; font-size: 11px; }
+.t2-mcards { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; font-size: .68em; }
+.vs-box.t2 .vs-row { gap: 10px; } .vs-box.t2 .vs-side { zoom: .66; }
+.t2-modes { margin-top: 14px; }
+.t2-lseats { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.t2-lseat { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 8px; border: 1px solid rgba(255, 107, 95, .35); }
+.t2-lseat.team-A { border-color: rgba(69, 214, 180, .45); }
+.t2-lseat select, .t2-lseat input { width: 100%; min-width: 0; }
+html.is-mobile .t2-pair { gap: 3px; }
+html.is-mobile .t2-pair.t2-bases .brow:not(.me) .zones.hrz, html.is-mobile .t2-pair.t2-bases .brow:not(.me) .piles { display: none; }
+html.is-mobile .t2-pair .brow .base { margin: 0 !important; }
+html.is-mobile .t2-tools { left: 2px; bottom: calc(var(--m-hh, 90px) + 4px); max-width: 118px; }
+html.is-mobile .t2-tools .btn { font-size: 10px; padding: 3px 6px; white-space: normal; min-height: 0; line-height: 1.2; }
+html.is-mobile .t2-mcards { display: none; }
+html.is-mobile .t2-order { display: none; }
+/* smaller opponent fans (two of them) and a compact header so the turn/phase pill still fits */
+html:not(.is-mobile) .table.t2 .ohand { scale: .6; transform-origin: top center; }
+.scol .t2-order, .t2-order { font-size: 10.5px; margin-left: 4px; }
+.t2-order .t2-seat { max-width: 70px; padding: 1px 4px; }
+/* phones: keep the left rail for your own legend / champion / deck; ally tools sit above it */
+html.is-mobile .table.t2 .t2-bases.me > .brow.me { margin-left: calc(var(--m-rail) + 4px) !important; }
+html.is-mobile .table.t2 .t2-tools { top: 104px; bottom: auto; gap: 3px; }

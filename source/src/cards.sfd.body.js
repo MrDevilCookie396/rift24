@@ -54,7 +54,7 @@
 
   // Petricite Monument: Temporary (Rohtext). Eigene Einheiten haben Deflect.
   define('sfd-104', { textDe: 'Temporary. Deine Einheiten haben Deflect.',
-    grants: (state, src, t) => (t.controller === src.controller && defs[t.defId].type === 'unit' ? ['Deflect'] : []) });
+    grants: (state, src, t) => (RB.ally(t.controller, src.controller) && defs[t.defId].type === 'unit' ? ['Deflect'] : []) });
 
   // Punch First: Eine Einheit erhaelt +5 Macht in diesem Zug.
   define('sfd-097', { textDe: 'Action. Eine Einheit erhält in diesem Zug +5 Macht.', targets: [unitAny(1)],
@@ -141,7 +141,7 @@
   define('sfd-109', { textDe: 'Weaponmaster. Zusatzkosten [C][C] (optional). Wenn du mich spielst und bezahlt hast: Bewege ein gegnerisches Gear in deine Basis. Du kontrollierst es, bis ich das Brett verlasse. Ist es ein Equipment, lege es an mich an.',
     extraCost: { power: 2 },
     triggers: [{ on: 'play', text: 'I am played (additional cost paid): take control of an enemy gear.', condition: c => !!c.ev.extra || c.paid,
-      targets: [{ key: 'gear', prompt: 'Akshan: choose an enemy gear.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller !== c.controller)) }],
+      targets: [{ key: 'gear', prompt: 'Akshan: choose an enemy gear.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.foe(g.controller, c.controller))) }],
       resolve(c) { const g = c.tc('gear')[0], me = c.card; if (!g || !me || me.zone === 'hand') return;
         if (!c.E.controlUntilLeave(c.state, g, me, c.controller)) return;
         c.log('takes control of ' + c.E.cardName(g) + ' (until ' + c.E.cardName(me) + ' leaves the board).');
@@ -150,6 +150,6 @@
   // Yone, Blademaster: Weaponmaster. Wenn ich ein offenes Battlefield erobere (ohne Kampf): Schaden in Hoehe meiner Macht an eine gegnerische Einheit in einer Basis.
   define('sfd-116', { textDe: 'Weaponmaster. Wenn ich ein offenes Battlefield erobere: Verursache Schaden in Höhe meiner Macht an eine gegnerische Einheit in einer Basis.',
     triggers: [{ on: 'conquer', who: 'self', text: 'I conquer an open battlefield: deal damage equal to my Might to an enemy unit in a base.', condition: c => !!c.ev.open && !!c.card,
-      targets: [{ key: 'unit', prompt: 'Yone: choose an enemy unit in a base.', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, 'base').filter(u => u.controller !== c.controller)) }],
+      targets: [{ key: 'unit', prompt: 'Yone: choose an enemy unit in a base.', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, 'base').filter(u => RB.foe(u.controller, c.controller))) }],
       resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.getMight(c.state, c.card); if (n > 0) c.damage(u, n); } }] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

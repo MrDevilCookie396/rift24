@@ -80,10 +80,14 @@
       onUpdate: null, onError: null, onChat: null, onStatus: null };
     // confirmAlways (Standard an; Hotseat aus, damit nicht jede Bestaetigung eine Geraeteuebergabe ausloest): Spieler bestaetigt Fenster auch ohne spielbare Karte
     const dflt = opts.confirmAlways === undefined ? mode !== 'hotseat' : !!opts.confirmAlways;
-    const confirm = mode === 'guest' ? [false, dflt] : mode === 'host' ? [dflt, true] : mode === 'hotseat' ? [dflt, dflt] : [dflt, false];
+    const team = !!opts.team && (mode === 'ai' || mode === 'hotseat');   // 2 vs 2: seats 0..3 in turn order, seats 0+2 vs 1+3 (online is 1 vs 1 only)
+    const N = team ? 4 : 2;
+    s.team = team;
+    const confirm = mode === 'guest' ? [false, dflt] : mode === 'host' ? [dflt, true] : mode === 'hotseat' ? (team ? [dflt, dflt, dflt, dflt] : [dflt, dflt]) : (team ? [dflt, false, false, false] : [dflt, false]);
     const myIdx = mode === 'guest' ? 1 : 0;
     // manualPay (Standard aus): beim Bezahlen waehlt der Spieler selbst Runen/Quellen (Entscheidung kind 'pay'); KI und Auto-Pay unveraendert
-    const goldPay = [opts.goldPay !== false, opts.goldPay !== false]; const manual = [false, false]; manual[myIdx] = !!opts.manualPay; if (mode === 'hotseat') manual[1] = !!opts.manualPay;
+    const goldPay = confirm.map(() => opts.goldPay !== false); const manual = confirm.map(() => false); manual[myIdx] = !!opts.manualPay; if (mode === 'hotseat') manual.fill(!!opts.manualPay);
+    const seats = confirm.map((_, i) => i);
     let state = null, destroyed = false, busy = false, aiTimer = null, aiFails = 0, lastDecider = null, firstGame = true;
     const queue = [], timers = []; let actionWatch = null;
     const emit = (fn, a, b) => { if (destroyed) return; try { if (typeof s[fn] === 'function') s[fn](a, b); } catch (e) { log(e); } };
@@ -92,15 +96,16 @@
     s._state = () => state;
 
     // ------------------------------------------------------------ Spielzustand
-    const names = [cleanName(opts.myName, 'Player'), 'Computer'];
-    const decks = [null, null];
+    const names = team ? [cleanName(opts.myName, 'Player'), 'Rival AI 1', 'Ally AI', 'Rival AI 2'] : [cleanName(opts.myName, 'Player'), 'Computer'];
+    const decks = confirm.map(() => null);
     function newGame() {
-      const o = { players: [deckSpec(names[0], decks[0]), deckSpec(names[1], decks[1])], seed: firstGame && opts.seed != null ? opts.seed : randomSeed() };
-      if (firstGame && (opts.firstPlayer === 0 || opts.firstPlayer === 1)) o.firstPlayer = opts.firstPlayer;
+      const o = { players: names.map((n, i) => deckSpec(n, decks[i])), seed: firstGame && opts.seed != null ? opts.seed : randomSeed() };
+      if (firstGame && seats.indexOf(opts.firstPlayer) >= 0) o.firstPlayer = opts.firstPlayer;
       if (opts.quickStart) o.quickStart = true;   // Schnellstart: zufaellige Battlefields und zufaelliger Startspieler (Standard: Wuerfeln, Entscheidung, Battlefield-Wahl)
       o.confirmAlways = confirm.slice(); o.manualPay = manual.slice(); o.goldPay = goldPay.slice();
       firstGame = false;
       state = E().createGame(o);
+      if (team && mode === 'ai') E().setShareHand(state, 2, true);   // the AI teammate shows you its hand (CR 491.8.f allows it)
       lastDecider = null; s.handover = false; s.handoverTo = null; s.me = 0;
     }
     function refreshView() {
@@ -153,7 +158,7 @@
             continue;
           }
           let p;
-          if (it.who === 'guest') p = 1; else if (it.who === 'ai') p = 1; else p = mode === 'hotseat' ? s.me : 0;
+          if (it.who === 'guest') p = 1; else if (it.who === 'ai') p = team ? it.p : 1; else p = mode === 'hotseat' ? s.me : 0;
           if (mode === 'hotseat' && s.handover && it.who === 'local') { emit('onError', 'Please hand over the device first.'); continue; }
           let r;
           const d0 = dk();
@@ -161,7 +166,7 @@
           TR('apply', { who: it.who, p, a: JSON.stringify(it.action).slice(0, 120), ok: !!(r && r.ok), err: r && r.error, d0, d1: dk() });
           if (!r.ok) {
             if (it.who === 'guest') guestSend({ t: 'error', text: String(r.error || 'Action rejected.').slice(0, 300) });
-            else if (it.who === 'ai') { aiFails++; if (aiFails >= 3 && state.phase !== 'gameover') { try { E().applyAction(state, 1, { type: 'concede' }); afterChange(); } catch (e) { log(e); } } else scheduleAI(); }
+            else if (it.who === 'ai') { aiFails++; if (team && aiFails >= 3) { const d = state.decision; queue.push({ who: 'ai', p: it.p, action: { type: d && d.kind === 'main' ? 'endTurn' : 'pass' } }); if (aiFails > 4) emit('onError', 'The computer player is stuck.'); else continue; } else if (!team && aiFails >= 3 && state.phase !== 'gameover') { try { E().applyAction(state, 1, { type: 'concede' }); afterChange(); } catch (e) { log(e); } } else scheduleAI(); }
             else emit('onError', r.error || 'Action rejected.');
             continue;
           }
@@ -188,18 +193,19 @@
     s.setConfirmAlways = function (v) {
       if (destroyed) return; v = !!v; confirm[myIdx] = v;
       if (mode === 'guest') { peerSend({ t: 'settings', confirmAlways: v }); return; }
-      if (state && s.status === 'playing') { try { E().setConfirmAlways(state, myIdx, v); } catch (e) { log(e); } afterChange(); }
+      if (mode === 'hotseat' && team) confirm.fill(v);
+      if (state && s.status === 'playing') { try { (mode === 'hotseat' && team ? seats : [myIdx]).forEach(i => E().setConfirmAlways(state, i, v)); } catch (e) { log(e); } afterChange(); }
     };
     s.setGoldPay = function (v) {
-      if (destroyed) return; v = !!v; goldPay[myIdx] = v; if (mode === 'hotseat') goldPay[1] = v;
+      if (destroyed) return; v = !!v; goldPay[myIdx] = v; if (mode === 'hotseat') goldPay.fill(v);
       if (mode === 'guest') { peerSend({ t: 'settings', goldPay: v }); return; }
-      if (state && s.status === 'playing') { try { E().setGoldPay(state, myIdx, v); if (mode === 'hotseat') E().setGoldPay(state, 1, v); } catch (e) { log(e); } afterChange(); }
+      if (state && s.status === 'playing') { try { (mode === 'hotseat' ? seats : [myIdx]).forEach(i => E().setGoldPay(state, i, v)); } catch (e) { log(e); } afterChange(); }
     };
     Object.defineProperty(s, 'manualPay', { get() { return manual[myIdx]; }, enumerable: true });
     s.setManualPay = function (v) {
-      if (destroyed) return; v = !!v; manual[myIdx] = v; if (mode === 'hotseat') manual[1] = v;
+      if (destroyed) return; v = !!v; manual[myIdx] = v; if (mode === 'hotseat') manual.fill(v);
       if (mode === 'guest') { peerSend({ t: 'settings', manualPay: v }); return; }
-      if (state && s.status === 'playing') { try { E().setManualPay(state, myIdx, v); if (mode === 'hotseat') E().setManualPay(state, 1, v); } catch (e) { log(e); } afterChange(); }
+      if (state && s.status === 'playing') { try { (mode === 'hotseat' ? seats : [myIdx]).forEach(i => E().setManualPay(state, i, v)); } catch (e) { log(e); } afterChange(); }
     };
     Object.defineProperty(s, 'canUndo', { get() { return !!(s.view && s.view.canUndo) && !s.handover; }, enumerable: true });
     Object.defineProperty(s, 'decks', { get() { const src = state || s.view; return src && src.players ? src.players.map(summarize) : null; }, enumerable: true });
@@ -222,14 +228,15 @@
     s.aiLevel = normLevel(opts.aiLevel);      // aenderbar waehrend des Spiels (wirkt ab der naechsten KI-Entscheidung)
     function scheduleAI() {
       if (mode !== 'ai' || destroyed || aiTimer || !state || state.phase === 'gameover') return;
-      const d = state.decision; if (!d || d.player !== 1) return;
+      const d = state.decision; if (!d || d.player === 0) return;
+      const ap = d.player;
       const delay = typeof s.aiDelay === 'number' ? s.aiDelay : 500 + Math.floor(Math.random() * 400);
       aiTimer = setTimeout(() => {
         aiTimer = null; if (destroyed || !state || state.phase === 'gameover') return;
-        const d2 = state.decision; if (!d2 || d2.player !== 1) return;
+        const d2 = state.decision; if (!d2 || d2.player !== ap) return;
         let a;
-        try { a = RB.AI.chooseAction(state, 1, normLevel(s.aiLevel)); } catch (e) { log(e); a = { type: d2.kind === 'main' ? 'endTurn' : 'pass' }; }
-        queue.push({ who: 'ai', action: a }); drain();
+        try { a = RB.AI.chooseAction(state, ap, normLevel(s.aiLevel)); } catch (e) { log(e); a = { type: d2.kind === 'main' ? 'endTurn' : 'pass' }; }
+        queue.push({ who: 'ai', p: ap, action: a }); drain();
       }, delay);
     }
 
@@ -394,14 +401,15 @@
 
     // ------------------------------------------------------------ Konstruktion je Modus
     if (mode === 'ai') {
-      names[0] = cleanName(opts.myName, 'Player'); names[1] = cleanName(opts.aiName, 'Computer');
-      decks[0] = needDeck(opts.myDeck); decks[1] = needDeck(opts.aiDeck);
+      names[0] = cleanName(opts.myName, 'Player'); if (!team) names[1] = cleanName(opts.aiName, 'Computer');
+      decks[0] = needDeck(opts.myDeck);
+      if (team) { const ad = opts.aiDecks || []; [1, 2, 3].forEach(i => { decks[i] = needDeck(ad[i - 1]); }); }   // aiDecks: [rival (seat 1), ally (seat 2), rival (seat 3)]
+      else decks[1] = needDeck(opts.aiDeck);
       s.status = 'playing'; s._overSent = false; newGame(); refreshView();
       later(() => { emit('onStatus', 'playing', null); emit('onUpdate', s.view); scheduleAI(); }, 0);
     } else if (mode === 'hotseat') {
       const nm = opts.names || [], dk = opts.decks || [];
-      names[0] = cleanName(nm[0], 'Player 1'); names[1] = cleanName(nm[1], 'Player 2');
-      decks[0] = needDeck(dk[0]); decks[1] = needDeck(dk[1]);
+      seats.forEach(i => { names[i] = cleanName(nm[i], 'Player ' + (i + 1)); decks[i] = needDeck(dk[i]); });
       s.status = 'playing'; s._overSent = false; newGame(); refreshView();
       later(() => { emit('onStatus', 'playing', null); emit('onUpdate', s.view); }, 0);
     } else if (mode === 'host') {

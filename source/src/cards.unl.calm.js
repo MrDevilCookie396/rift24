@@ -41,7 +41,7 @@
           cand: c => c.E.spellItems(c.state).filter(it => it.cardId !== c.cardId).map(it => it.cardId) }],
         resolve(c) { const id = c.t('spell')[0]; if (id && c.E.counterSpell(c.state, id)) c.log('counters a spell.'); } },
       { text: 'Play four Bird tokens (1 Might, Deflect)',
-        resolve(c) { for (let i = 0; i < 4; i++) c.E.createToken(c.state, c.controller, 'bird', 'base', { played: true }); c.log('plays four Bird tokens.'); } }] });
+        resolve(c) { c.playTokens('bird', 4); } }] });
   // Friendship: Reaction. Waehle eine Einheit. +1 Macht (diesen Zug) fuer jeden der Tags Bird, Cat, Dog, Poro unter deinen Einheiten.
   define('unl-046', { textDe: 'Reaction. Wähle eine Einheit. Sie erhält +1 Macht in diesem Zug für jeden der Tags Bird, Cat, Dog und Poro unter deinen Einheiten.', targets: [unitAny(1)],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const mine = c.E.unitsOnBoard(c.state).filter(x => x.controller === c.controller);
@@ -50,7 +50,7 @@
 
   // ---- Einheiten ----
   // Monch: Wenn ein Gegner eine betaeubte Einheit kontrolliert, koste ich [2] weniger und komme bereit ins Spiel.
-  const foeStunned = (state, p) => EE().unitsOnBoard(state).some(u => u.controller !== p && u.stunned);
+  const foeStunned = (state, p) => EE().unitsOnBoard(state).some(u => RB.foe(u.controller, p) && u.stunned);
   define('unl-035', { textDe: 'Kontrolliert ein Gegner eine betäubte Einheit, koste ich [2] weniger und komme bereit ins Spiel.',
     costMod: c => (foeStunned(c.state, c.controller) ? { energy: -2 } : null), entersReady: (state, p) => foeStunned(state, p) });
   // Mutated Mouser: Shield 2, Tank (reine Schluesselwoerter)
@@ -66,8 +66,8 @@
   // Forgotten Signpost: [Action][>] Erschoepfe eine Einheit, die du kontrollierst, [T]: Bewege eine andere eigene Einheit an den Ort der erschoepften Einheit.
   define('unl-045', { textDe: 'Aktion, Erschöpfen: Erschöpfe eine eigene Einheit; bewege eine andere eigene Einheit an den Ort der erschöpften Einheit.',
     activated: [{ text: 'Exhaust + exhaust a friendly unit: move another friendly unit to this unit\'s location.', cost: { exhaust: true },
-      targets: [{ key: 'ex', prompt: 'Signpost: exhaust a friendly unit (cost).', cost: true, costAction: 'exhaust', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !u.exhausted)) },
-        { key: 'mv', prompt: 'Signpost: choose another friendly unit to move.', min: 1, max: 1, cand: c => ids(friendly(c)).filter(id => id !== (c.choices.ex || [])[0]) }],
+      targets: [{ key: 'ex', prompt: 'Signpost: exhaust a friendly unit (cost).', cost: true, costAction: 'exhaust', min: 1, max: 1, cand: c => ids(H.mine(c).filter(u => !u.exhausted)) },
+        { key: 'mv', prompt: 'Signpost: choose another friendly unit to move.', min: 1, max: 1, cand: c => ids(H.mine(c)).filter(id => id !== (c.choices.ex || [])[0]) }],
       resolve(c) { const a = c.tc('ex')[0], u = c.tc('mv')[0]; if (!a || !u || a === u || !onBoard(a) || !onBoard(u) || u.zone === a.zone) return;
         if (c.E.moveUnit(c.state, u, a.zone, { effect: true })) c.log('moves ' + c.E.cardName(u) + ' to ' + (a.zone === 'base' ? 'to base' : c.E.bfName(c.state, a.zone)) + '.'); } }] });
   // Mosstomper: Hunt 2. Level 3: +1 Macht und Deflect.

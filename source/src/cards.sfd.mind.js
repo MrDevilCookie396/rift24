@@ -104,13 +104,13 @@
   define('sfd-081', { textDe: 'Wenn du mich spielst, dürfen du und jeder Gegner ein Gold-Token (erschöpft) spielen. Für jeden Gegner, der es tat, spielst du ein weiteres Gold-Token (erschöpft).',
     triggers: [{ on: 'play', text: 'I am played: Gold token for you and the opponent.',
       steps: [c => c.askMay({ key: 'me', prompt: 'Card Sharp: play a Gold token (exhausted)?' }),
-        c => c.askMay({ key: 'op', player: c.oppIdx, prompt: 'Card Sharp: play a Gold token (exhausted)?' }),
+        ...[1, 3].map(k => c => { if (k < c.state.players.length) c.askMay({ key: k === 1 ? 'op' : 'op' + k, player: (c.controller + k) % c.state.players.length, prompt: 'Card Sharp: play a Gold token (exhausted)?' }); }),
         c => { if (c.yes('me')) { c.E.playGold(c.state, c.controller, 1); c.log('plays a Gold (exhausted).'); }
-          if (c.mem.op === 0) { c.E.playGold(c.state, c.oppIdx, 1); c.log('The opponent plays a Gold (exhausted); you play another Gold (exhausted).'); c.E.playGold(c.state, c.controller, 1); } }] }] });
+          for (const k of [1, 3]) if (k < c.state.players.length && c.mem[k === 1 ? 'op' : 'op' + k] === 0) { c.E.playGold(c.state, (c.controller + k) % c.state.players.length, 1); c.log('The opponent plays a Gold (exhausted); you play another Gold (exhausted).'); c.E.playGold(c.state, c.controller, 1); } }] }] });
 
   // Ezreal, Dashing: Wenn ich angreife oder verteidige, verursache Schaden in Hoehe meiner Macht an einer gegnerischen Einheit hier. Ich verursache keinen Kampfschaden. [C]: [Action] Bewege mich in deine Basis.
   const ezShot = on => ({ on, who: 'self', text: 'I ' + (on === 'attack' ? 'attack' : 'defend') + ': Damage equal to my Might to an enemy unit here.',
-    targets: [{ key: 'foe', prompt: 'Ezreal, Dashing: choose an enemy unit here (damage = Might).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller !== c.controller)) }],
+    targets: [{ key: 'foe', prompt: 'Ezreal, Dashing: choose an enemy unit here (damage = Might).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.foe(u.controller, c.controller))) }],
     resolve(c) { const t = c.tc('foe')[0]; if (t && c.card) { const n = c.E.getMight(c.state, c.card); if (n > 0) c.damage(t, n); } } });
   define('sfd-082', { textDe: 'Wenn ich angreife oder verteidige, verursache Schaden in Höhe meiner Macht an einer gegnerischen Einheit hier. Ich verursache keinen Kampfschaden. [C]: Bewege mich in deine Basis.',
     noCombatDamage: true, triggers: [ezShot('attack'), ezShot('defend')],
@@ -159,7 +159,7 @@
       targets: [H.pickBf({ prompt: 'Bard: to which open battlefield?', verb: 'Move units to', cands: c => c.state.battlefields.filter(b => b.controller === null && !b.units.length).map(b => b.id) })],
       steps: [
         c => { const to = H.chosenBf(c, '_bf'); if (!to) return; c.mem.to = to;
-          c.askCards({ key: 'u', prompt: 'Bard: choose any number of friendly units (' + c.E.bfName(c.state, to) + ').', candidates: ids(friendly(c)), min: 0, max: 99 }); },
+          c.askCards({ key: 'u', prompt: 'Bard: choose any number of friendly units (' + c.E.bfName(c.state, to) + ').', candidates: ids(H.mine(c)), min: 0, max: 99 }); },
         c => { const to = c.mem.to; if (!to) return; 
           for (const id of c.mem.u || []) { const u = c.E.getCard(c.state, id); if (!u || u.zone === to) continue;   // Showdown fuer alle bewegten Einheiten: zentrale Regel (Engine)
             if (c.E.moveUnit(c.state, u, to, { effect: true })) { c.log('moves ' + c.E.cardName(u) + ' to ' + c.E.bfName(c.state, to) + '.'); } } }] }] });
@@ -168,7 +168,7 @@
   define('sfd-084', { textDe: 'Wenn du mich spielst, darfst du ein eigenes Gear töten. Wenn du das tust: Spiele in diesem Zug ein Gear mit Energiekosten höchstens 7 aus der Hand, ohne die Energiekosten.',
     triggers: [{ on: 'play', text: 'I am played: kill a friendly gear?',
       steps: [
-        c => c.askCards({ key: 'g', prompt: 'Jayce: kill a friendly gear (optional)?', candidates: ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)), min: 0, max: 1 }),
+        c => c.askCards({ key: 'g', prompt: 'Jayce: kill a friendly gear (optional)?', candidates: ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))), min: 0, max: 1 }),
         c => { const g = c.E.getCard(c.state, (c.mem.g || [])[0]); if (!g || !c.E.isGear(g)) return;
           c.E.kill(c.state, g); c.E.addPlMod(c.state, c.controller, { type: 'playDiscount', ctype: 'gear', maxEnergy: 7, ignoreEnergy: true, zone: 'hand' });
           c.log('kills ' + c.E.cardName(g) + ': this turn, a Gear (Energy <= 7) from hand without Energy cost.'); }] }] });

@@ -9,7 +9,7 @@
   define('ogn-106', { textDe: 'Wenn du mich spielst: spiele einen bereiten Sprite-Token (3 Macht, Temporary) hier.',
     triggers: [{ on: 'play', text: 'Play a ready Sprite token here.', resolve(c) { if (c.card) c.E.createToken(c.state, c.controller, 'sprite', c.card.zone, { ready: true }); } }] });
   // Sprite Call: Hidden + Action; spielt einen bereiten Sprite in die Basis.
-  define('ogn-094', { textDe: 'Hidden. Action: Spiele einen bereiten Sprite-Token (3 Macht, Temporary).', resolve(c) { c.E.createToken(c.state, c.controller, 'sprite', 'base', { ready: true }); } });
+  define('ogn-094', { textDe: 'Hidden. Action: Spiele einen bereiten Sprite-Token (3 Macht, Temporary).', resolve(c) { c.playTokens('sprite', 1, { ready: true }); } });
   // Time Warp: zusaetzlicher Zug nach diesem; "Banish this" = c.task.toZone.
   define('ogn-122', { textDe: 'Nimm nach diesem einen weiteren Zug. Verbanne diesen Zauber.', resolve(c) { c.E.extraTurn(c.state, c.controller); c.task.toZone = 'banished'; c.log('takes an extra turn after this one.'); } });
 
@@ -18,7 +18,7 @@
   const unitsOf = c => c.E.unitsOnBoard(c.state);
   const debuff = (c, u, n) => c.E.addMod(u, { might: -n, floor: 1, until: 'endOfTurn' });
   const hereOf = c => (c.card && c.card.zone) || (c.ev && c.ev.bf) || null;
-  const enemiesHere = c => { const z = hereOf(c); return z && z !== 'base' ? ids(c.E.unitsAtZone(c.state, z).filter(u => u.controller !== c.controller)) : []; };
+  const enemiesHere = c => { const z = hereOf(c); return z && z !== 'base' ? ids(c.E.unitsAtZone(c.state, z).filter(u => RB.foe(u.controller, c.controller))) : []; };
   const PE = () => RB.Engine._;
 
   define('ogn-083', { textDe: 'Hidden, Reaction: Ziehe 2 Karten.', resolve(c) { c.draw(2); } });
@@ -42,7 +42,7 @@
   define('ogn-099', { textDe: 'Recycle 3 aus deinem Trash, [1], erschöpfen: Ziehe 1 Karte.',
     activated: [{ text: 'Recycle 3 from your trash, [1], Exhaust: Draw 1.', cost: { exhaust: true, energy: 1, recycleTrash: 3 }, resolve(c) { c.draw(1); } }] });
   define('ogn-100', { textDe: 'Vision. Andere eigene Einheiten haben Vision.',
-    grants: (state, src, t) => (t !== src && t.controller === src.controller && isU(defs[t.defId]) ? ['Vision'] : []) });
+    grants: (state, src, t) => (t !== src && RB.ally(t.controller, src.controller) && isU(defs[t.defId]) ? ['Vision'] : []) });
   define('ogn-101', { textDe: 'Zu Beginn deiner Beginning-Phase: Falls du eine verdeckte Karte an einem Battlefield kontrollierst, ziehe 1.',
     triggers: [{ on: 'beginning', text: 'Hidden card at a battlefield: Draw 1.',
       condition: c => c.E.hiddenCards(c.state).some(h => h.owner === c.controller),
@@ -98,30 +98,22 @@
   define('ogn-113', { textDe: 'Töte eine eigene Einheit oder ein eigenes Gear, erschöpfen, Action: Füge [A][A] hinzu.',
     activated: [{ text: 'Kill a friendly unit/gear, exhaust: +2 Power (any domain).', cost: { exhaust: true }, mana: { any: 2, noAuto: true },
       targets: [{ key: 'sac', cost: true, costAction: 'kill', prompt: 'Kill a friendly unit or gear.', min: 1, max: 1,
-        cand: c => ids(friendly(c).concat(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller))) }] }] });
+        cand: c => ids(friendly(c).concat(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller)))) }] }] });
   define('ogn-114', { textDe: 'Ziehe 4 Karten.', resolve(c) { c.draw(4); } });
   define('ogn-115', { textDe: 'Jeder Spieler sieht die obersten 5 Karten seines Decks an, verbannt eine, recycelt den Rest. Beginnend mit dem nächsten Spieler spielt jeder die verbannte Karte ohne Energiekosten (Power zahlen).',
-    steps: [c => {
-      const top = c.E.lookTop(c.state, c.controller, 5); c.mem.t0 = ids(top);
-      c.askCards({ key: 'b0', player: c.controller, prompt: 'Choose a card to banish (the rest is recycled).', candidates: c.mem.t0, min: 1, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
-    }, c => {
-      const top = c.E.lookTop(c.state, c.oppIdx, 5); c.mem.t1 = ids(top);
-      c.askCards({ key: 'b1', player: c.oppIdx, prompt: 'Choose a card to banish (the rest is recycled).', candidates: c.mem.t1, min: 1, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) });
-    }, c => {
-      for (const [t, b] of [['t0', 'b0'], ['t1', 'b1']]) for (const id of (c.mem[t] || [])) {
+    steps: [...H.eachSeat((c, p, k) => { const top = c.E.lookTop(c.state, p, 5); c.mem['t' + k] = ids(top);
+      c.askCards({ key: 'b' + k, player: p, prompt: 'Choose a card to banish (the rest is recycled).', candidates: c.mem['t' + k], min: 1, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) }); }),
+    c => {
+      for (let k = 0; k < c.state.players.length; k++) for (const id of (c.mem['t' + k] || [])) {
         const x = c.E.getCard(c.state, id); if (!x || x.zone !== 'deck') continue;
-        if ((c.mem[b] || []).indexOf(id) >= 0) c.E.banish(c.state, x); else c.E.recycleCard(c.state, x);
+        if ((c.mem['b' + k] || []).indexOf(id) >= 0) c.E.banish(c.state, x); else c.E.recycleCard(c.state, x);
       }
-      const x = c.E.getCard(c.state, (c.mem.b1 || [])[0]);
-      if (x && x.zone === 'banished') c.playFree(x, { player: c.oppIdx, to: 'base', ignoreEnergy: true });
-    }, c => {
-      const x = c.E.getCard(c.state, (c.mem.b0 || [])[0]);
-      if (x && x.zone === 'banished') c.playFree(x, { to: 'base', ignoreEnergy: true });
-    }] });
+    }, ...H.eachSeat((c, p, k) => { const x = c.E.getCard(c.state, (c.mem['b' + k] || [])[0]);   // starting with the next player
+      if (x && x.zone === 'banished') c.playFree(x, p === c.controller ? { ignoreEnergy: true } : { player: p, ignoreEnergy: true }); }, 1)] });
   define('ogn-116', { textDe: 'Accelerate. Wenn du mich spielst: gegnerische Einheiten erhalten in diesem Zug -3 Macht (mindestens 1).',
     triggers: [{ on: 'play', text: 'Enemy units get -3 Might.', resolve(c) { for (const u of enemy(c)) debuff(c, u, 3); } }] });
   define('ogn-117', { textDe: 'Wenn du in einem gegnerischen Zug eine Karte spielst: spiele einen Recruit-Token (1 Macht) in deiner Basis.',
-    triggers: [{ on: 'played', text: 'Card in the opponent\'s turn: Recruit token.', condition: c => c.state.active !== c.controller,
+    triggers: [{ on: 'played', text: 'Card in the opponent\'s turn: Recruit token.', condition: c => RB.foe(c.state.active, c.controller),
       resolve(c) { c.E.createToken(c.state, c.controller, 'recruit', 'base', { played: true }); } }] });
   define('ogn-118', { textDe: 'Wenn zum ersten Mal in diesem Zug eine eigene Einheit stirbt: ziehe 1 Karte.',
     triggers: [{ on: 'death', who: 'you', oncePerTurn: true, text: 'First friendly unit dies: Draw 1.', condition: c => c.ev.ctype === 'unit' || c.ev.ctype === 'token', resolve(c) { c.draw(1); } }] });
@@ -136,7 +128,8 @@
       targets: [{ key: 'unit', prompt: 'Choose an enemy unit here.', min: 1, max: 1, cand: enemiesHere }],
       resolve(c) {
         const u = c.tc('unit')[0]; const top = c.E.revealTop(c.state, c.controller, 5).slice();
-        const n = top.filter(x => defs[x.defId].keywords.Hidden).length;
+        const hits = top.filter(x => defs[x.defId].keywords.Hidden), n = hits.length;
+        c.E.tagReveal(c.state, { ids: hits.map(x => x.id), per: 1, label: 'Hidden', targetId: u ? u.id : null });   // UI: reveal -> count -> damage
         c.log('reveals ' + top.map(x => c.E.cardName(x)).join(', ') + ' on (' + n + ' Hidden).');
         if (u && n) c.damage(u, n);
         for (const x of top) if (x.zone === 'deck') c.E.recycleCard(c.state, x);

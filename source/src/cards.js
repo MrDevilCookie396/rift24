@@ -8,6 +8,9 @@
   //
   // ===== Hook-API (wird von engine.js aufgerufen; der Zustand enthaelt nur defIds) =====
   // Die vollstaendige, kommentierte Beschreibung steht in docs/CARD_AUTHORING.md.
+  // Teams (2v2): seats alternate, so team = seat % 2 (turn order A1, B1, A2, B2). In 1v1 ally(a, b) is exactly a === b.
+  RB.ally = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && ((a ^ b) & 1) === 0);
+  RB.foe = (a, b) => !RB.ally(a, b);
   const DOMAINS = ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order'];
   const TYPES = ['unit', 'spell', 'gear', 'legend', 'rune', 'battlefield', 'token'];
   const defs = {}, decks = {}, byCode = {}, bySlug = {};
@@ -278,7 +281,7 @@
       const targets = [];
       if (o.discard || o.discardSpell) targets.push({ key: 'empDisc', cost: true, costAction: 'discard', prompt: o.discardSpell ? 'Empower cost: discard a spell.' : 'Empower cost: Discard ' + o.discard + ' card(s).', min: o.discard || 1, max: o.discard || 1,
         cand: c => c.me.hand.filter(x => !o.discardSpell || defs[x.defId].type === 'spell').map(x => x.id) });
-      if (o.sacUnit) targets.push({ key: 'empSac', cost: true, costAction: 'kill', prompt: 'Empower cost: kill a friendly unit.', min: 1, max: 1, cand: c => c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller && u.id !== c.card.id).map(u => u.id) });
+      if (o.sacUnit) targets.push({ key: 'empSac', cost: true, costAction: 'kill', prompt: 'Empower cost: kill a friendly unit.', min: 1, max: 1, cand: c => c.E.unitsOnBoard(c.state).filter(u => RB.ally(u.controller, c.controller) && u.id !== c.card.id).map(u => u.id) });
       const ab = { text: 'Empower', empower: true, cost, targets,
         condition: c => !!c.card && (c.E.canEmpower(c.card) || (d.empowerMax > 1 && (c.card.zone === 'legend' || c.card.zone === 'base' || /^bf/.test(c.card.zone)))) && targets.every(sp => sp.cand(c).length >= sp.min) };
       if (o.dyn) ab.costDyn = (state, host) => { const n = host.controller === undefined ? 0 : state.players[host.controller].runes.length; return { energy: -(o.dyn.lessPerRune ? n * o.dyn.lessPerRune : (n <= o.dyn.lessIfRunesAtMost ? o.dyn.by : 0)) }; };
@@ -292,13 +295,18 @@
   const unit = (id, name, domains, energy, power, might, o) => addDef(Object.assign({ id, name, type: 'unit', domains, energy, power, might }, o));
   const spell = (id, name, domains, energy, power, o) => addDef(Object.assign({ id, name, type: 'spell', domains, energy, power, might: null }, o));
   const gear = (id, name, domains, energy, power, o) => addDef(Object.assign({ id, name, type: 'gear', domains, energy, power, might: null }, o));
-  const friendly = c => c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller);
-  const enemy = c => c.E.unitsOnBoard(c.state).filter(u => u.controller !== c.controller);
+  // friendly = own or teammate's (CR 740.1.a); mine = "you control" / "your" (2v2: never the teammate's). Identical in 1v1.
+  const friendly = c => c.E.unitsOnBoard(c.state).filter(u => RB.ally(u.controller, c.controller));
+  const mine = c => c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller);
+  const enemy = c => c.E.unitsOnBoard(c.state).filter(u => RB.foe(u.controller, c.controller));
   const atBf = list => list.filter(u => u.zone !== 'base');
   const ids = list => list.map(u => u.id);
   const unitAtBf = { key: 'unit', prompt: 'Choose a unit at a battlefield.', min: 1, max: 1, cand: c => ids(atBf(c.E.unitsOnBoard(c.state))) };
   const unitAny = (max, prompt) => ({ key: 'unit', prompt: prompt || 'Choose a unit.', min: 1, max: max || 1, cand: c => ids(c.E.unitsOnBoard(c.state)) });
   const friendlyUnit = { key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) };
+  const myUnit = { key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(mine(c)) };
+  // "Each player ..." (2v2: all four players, starting with the controller in turn order). 1v1: the extra steps do nothing.
+  const eachSeat = (fn, from) => [0, 1, 2, 3].map(k => c => { const n = c.state.players.length, o = k + (from || 0); if (k < n) return fn(c, (c.controller + o) % n, o % n); });
   // Neu fuer SFD: eigene Equipment (angelegt oder nicht), eigene Einheit mit Equipment, "Equipment with the same controller"
   const myEquipment = c => c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller && c.E.isEquipment(g));
   const equippedUnits = c => c.E.unitsOnBoard(c.state).filter(u => c.E.equipmentOf(c.state, u).length > 0);
@@ -330,7 +338,7 @@
   // Battlefield-Wahl beim Spielen: H.pickBf({key:'_bf', prompt, cands(c) -> [bfId], min}). Wert: c.choices[key][0].
   const pickBf = o => { o = o || {}; return { key: o.key || '_bf', option: true, indep: true, dest: true, min: o.min === undefined ? 1 : o.min, max: 1, prompt: o.prompt || 'Choose a battlefield.', cand: c => (o.cands ? o.cands(c) : c.state.battlefields.map(b => b.id)), label: (v, c) => 'Battlefield ' + c.E.bfName(c.state, v), describe: (c, v, l) => (o.verb ? o.verb + ' ' : '') + l }; };
   const chosenBf = (c, key) => ((c.choices || {})[key || '_bf'] || [])[0] || null;
-  const H = { pickBf, chosenBf, pickDest, unitWithDest, zoneLabel, hasLevel, predictSteps, add: addDef, unit, spell, gear, friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit, myEquipment, equippedUnits, friendlyEquipment };
+  const H = { pickBf, chosenBf, pickDest, unitWithDest, zoneLabel, hasLevel, predictSteps, add: addDef, unit, spell, gear, friendly, mine, myUnit, eachSeat, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit, myEquipment, equippedUnits, friendlyEquipment };
 
   // ================= Decks: Pruefung und Text-Parser =================
   const MAIN_SIZE = 40, MAX_COPIES = 3, MAX_SIGNATURE = 3, RUNES = 12, BATTLEFIELDS = 3;

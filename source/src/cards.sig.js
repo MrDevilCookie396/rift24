@@ -5,7 +5,7 @@
   const { friendly, enemy, atBf, ids, unitAtBf, unitAny, friendlyUnit } = H;
   const allBfs = c => c.state.battlefields.map(b => b.id);
   const bfWithUnits = c => c.state.battlefields.filter(b => b.units.length).map(b => b.id);
-  const bfWithEnemy = c => c.state.battlefields.filter(b => b.units.some(u => u.controller !== c.controller)).map(b => b.id);
+  const bfWithEnemy = c => c.state.battlefields.filter(b => b.units.some(u => RB.foe(u.controller, c.controller))).map(b => b.id);
   const bfSpec = (prompt, cand) => ({ key: 'bf', prompt, min: 1, max: 1, cand });
   const duel = (c, a, b) => {   // gegenseitiger Schaden durch Einheiten (kein Bonusschaden)
     const ma = c.E.getMight(c.state, a), mb = c.E.getMight(c.state, b);
@@ -20,7 +20,7 @@
     resolve(c) {
       const u = c.tc('unit')[0], bf = c.t('bf')[0]; if (!u || !bf || u.zone !== 'base') return;
       const n = c.E.getMight(c.state, u);
-      for (const e of c.E.unitsAtZone(c.state, bf).filter(x => x.controller !== c.controller)) c.damage(e, n);
+      for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller))) c.damage(e, n);
       c.log('Stormbringer: ' + n + ' damage to all enemy units there.');
       c.E.moveUnit(c.state, u, bf, { effect: true });
     } });
@@ -106,7 +106,7 @@
     resolve(c) {
       const bf = c.t('bf')[0]; if (!bf) return;
       for (const u of c.E.unitsAtZone(c.state, bf)) {
-        if (u.controller === c.controller) c.E.addMod(u, { might: 1, until: 'endOfTurn' });
+        if (RB.ally(u.controller, c.controller)) c.E.addMod(u, { might: 1, until: 'endOfTurn' });
         else if (c.E.getMight(c.state, u) >= 1) c.E.addMod(u, { might: -1, floor: 1, until: 'endOfTurn' });
       }
     } });
@@ -122,7 +122,7 @@
     }, c => {
       const n = c.mem.amt || 0, bf = c.t('bf')[0]; if (!n || !bf) return;
       if (!c.pay({ power: n, domains: c.def.domains.slice() })) return;
-      for (const u of c.E.unitsAtZone(c.state, bf).filter(x => x.controller !== c.controller)) c.damage(u, n);
+      for (const u of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, n);
       c.log('pays ' + n + ' Power: ' + n + ' damage to all enemy units there.');
     }] });
 

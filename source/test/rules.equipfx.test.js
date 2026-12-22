@@ -35,7 +35,7 @@ test('Cull: conquer plays an exhausted Gold gear token', () => {
 test('Last Rites: conquer and hold may play a unit from the trash (paying costs)', () => {
   for (const kind of ['conquer', 'hold']) {
     const { s, A } = rig('last_rites'); const v = U.put(s, A, 'mystic_poro', 'trash'); s.players[A].pool.energy = 10; for (const d of ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order']) s.players[A].pool.power[d] = 3;
-    I.fire(s, { type: kind, player: A, bf: 'bf0' }); go(s, (dd) => (dd.kind === 'targets' ? { type: 'choose', ids: [v.id] } : null));
+    I.fire(s, { type: kind, player: A, bf: 'bf0' }); go(s, (dd) => (dd.kind === 'targets' && (dd.candidates || []).indexOf(v.id) >= 0 ? { type: 'choose', ids: [v.id] } : (dd.key === '_to' ? { type: 'option', index: dd.options.indexOf('Base') } : null)));
     assert(v.zone === 'base', kind + ': unit played from trash, zone=' + v.zone);
   }
 });

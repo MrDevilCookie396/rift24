@@ -76,7 +76,7 @@
     triggers: [{ on: 'play', text: 'Played: choose a battlefield; with 4+ units, return an enemy unit.', targets: [H.pickBf({ key: '_bf', prompt: 'Bedeviling Stranger: choose a battlefield.', verb: 'Choose' })],
       steps: [c => { c.mem.stub = 1; },
         c => { const bf = H.chosenBf(c, '_bf'); if (!bf) return; const us = c.E.unitsAtZone(c.state, bf); c.mem.n = us.length; if (us.length < 4) return;
-          c.askCards({ key: 'r', prompt: 'Bedeviling Stranger: return an enemy unit there to its owner\'s hand (optional)?', candidates: ids(us.filter(u => u.controller !== c.controller)), min: 0, max: 1 }); },
+          c.askCards({ key: 'r', prompt: 'Bedeviling Stranger: return an enemy unit there to its owner\'s hand (optional)?', candidates: ids(us.filter(u => RB.foe(u.controller, c.controller))), min: 0, max: 1 }); },
         c => { const u = c.E.getCard(c.state, (c.mem.r || [])[0]); if (u && /^bf/.test(u.zone)) { c.E.returnToHand(c.state, u); c.log('returns ' + nm(c, u) + ' to hand.'); } }] }] });
 
   // Evelynn, In Control: Disarm. Wenn ich halte und du hier eine verdeckte Karte kontrollierst, punkte 1.
@@ -111,7 +111,7 @@
       condition: c => c.ev.cardId !== c.cardId && c.E.isUnit(c.E.getCard(c.state, c.ev.cardId)),
       resolve(c) { if (c.card) { c.E.addMod(c.card, { might: 1, until: 'endOfTurn' }); c.log('gets +1 Might this turn.'); } } }],
     activated: [{ text: 'Exhaust a friendly unit: Ready a unit.', cost: {}, oncePerTurn: true,
-      targets: [{ key: 'ex', cost: true, costAction: 'exhaust', prompt: 'Riven: exhaust a friendly unit.', min: 1, max: 1, cand: c => ids(myUnits(c).filter(u => !u.exhausted)) }, unitAny(1, 'Riven: choose a unit (Ready it).')],
+      targets: [{ key: 'ex', cost: true, costAction: 'exhaust', prompt: 'Riven: exhaust a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !u.exhausted)) }, unitAny(1, 'Riven: choose a unit (Ready it).')],
       resolve(c) { const u = c.tc('unit')[0]; if (u && c.E.readyCard(c.state, u, c.controller)) c.log('readies ' + nm(c, u) + ' ready.'); } }] });
 
   // Transpositionist: [C], Erschoepfen: Gib eine eigene Einheit auf die Hand zurueck. Du darfst eine Einheit mit weniger Macht (als diese hatte) ohne Kosten spielen.

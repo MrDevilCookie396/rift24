@@ -61,7 +61,7 @@
 
   // Up from the Deep: Spiele zwei 1-Macht-Tentacle-Token. Flow [3].
   define('ven-100', { textDe: 'Spiele zwei Tentacle-Token (1 Macht). Flow [3] (aus dem Trash spielbar, danach verbannt).',
-    resolve(c) { for (let i = 0; i < 2; i++) c.E.createToken(c.state, c.controller, 'tentacle', 'base', { played: true }); c.log('plays two Tentacle tokens.'); } });
+    resolve(c) { c.playTokens('tentacle', 2); } });
 
   // Gust Monk: Zusatzkosten [1]. Wenn du mich spielst und die Zusatzkosten bezahlt hast, verbanne eine Karte aus einem Trash, um einer Einheit Assault 2 (diesen Zug) zu geben.
   define('ven-101', { textDe: 'Du darfst [1] als Zusatzkosten zahlen. Wenn du mich spielst und die Zusatzkosten bezahlt hast, verbanne eine Karte aus einem Trash, um einer Einheit Assault 2 in diesem Zug zu geben.',
@@ -121,7 +121,7 @@
     triggers: [relic('play', 'I am played: Burn 1.'), relic('beginning', 'Beginning Phase: Burn 1.')] });
 
   // Illaoi, Prophet of the Great Kraken: Wenn du mich spielst oder ich punkte, spiele einen 1-Macht-Tentacle-Token. Ich habe +1 Macht fuer jede eigene Token-Einheit.
-  const tentacle = c => { c.E.createToken(c.state, c.controller, 'tentacle', 'base', { played: true }); c.log('plays a Tentacle token.'); };
+  const tentacle = c => { c.playTokens('tentacle', 1); };
   define('ven-109', { textDe: 'Wenn du mich spielst oder ich punkte, spiele einen Tentacle-Token (1 Macht). Ich habe +1 Macht für jede deiner Token-Einheiten.',
     mightMod: (state, src, t) => (t === src && isBoardZ(src.zone) ? EE().unitsOnBoard(state).filter(u => u.token && u.controller === src.controller).length : 0),
     triggers: [{ on: 'play', text: 'I am played: Tentacle token.', resolve: tentacle },
@@ -137,16 +137,16 @@
   define('ven-111', { textDe: 'Wenn ich mich zu einem Battlefield bewege, wähle eins: Jeder Spieler wirft 1 Karte ab. Oder: Jeder Spieler zieht 1 Karte.',
     triggers: [{ on: 'move', text: 'I move to a battlefield: each player discards 1 or each player draws 1.', condition: c => c.ev.to !== 'base',
       steps: [c => c.askOption({ key: 'm', prompt: 'Minah Swiftfoot: choose a mode.', options: ['Each player discards 1 card.', 'Each player draws 1 card.'] }),
-        c => { if (c.mem.m === 1) { c.draw(1); c.E.draw(c.state, c.oppIdx, 1); c.log('makes each player draw 1 card.'); } else c.askCards({ key: 'd0', prompt: 'Minah Swiftfoot: discard 1 card.', candidates: ids(c.me.hand), min: 1, max: 1 }); },
-        c => { if (c.mem.m !== 1) c.askCards({ key: 'd1', prompt: 'Minah Swiftfoot: discard 1 card.', candidates: ids(c.opp.hand), min: 1, max: 1, player: c.oppIdx }); },
-        c => { if (c.mem.m === 1) return; for (const id of c.mem.d0 || []) c.E.discard(c.state, c.controller, id); for (const id of c.mem.d1 || []) c.E.discard(c.state, c.oppIdx, id); c.log('makes each player discard 1 card.'); }] }] });
+        ...H.eachSeat((c, p, k) => { if (c.mem.m === 1) { c.E.draw(c.state, p, 1); if (k === c.state.players.length - 1) c.log('makes each player draw 1 card.'); } }),
+        ...H.eachSeat((c, p, k) => { if (c.mem.m !== 1) c.askCards({ key: 'd' + k, player: p, prompt: 'Minah Swiftfoot: discard 1 card.', candidates: ids(c.state.players[p].hand), min: 1, max: 1 }); }),
+        c => { if (c.mem.m === 1) return; for (let p = 0; p < c.state.players.length; p++) for (const id of c.mem['d' + (p - c.controller + c.state.players.length) % c.state.players.length] || []) c.E.discard(c.state, p, id); c.log('makes each player discard 1 card.'); }] }] });
 
   // Kharox: Empower [6][C][C]. Wenn ich Empowered werde: Der Gegner burnt 3. Dann darfst du eine Einheit aus seinem Trash waehlen und ohne Kosten spielen.
   define('ven-114', { textDe: 'Empower [6][C][C]. Wenn ich Empowered werde: Der Gegner burnt 3. Dann darfst du eine Einheit aus seinem Trash wählen und ohne Kosten spielen.',
     triggers: [{ on: 'empowered', text: 'I become Empowered: the opponent Burns 3, then play a unit from their trash.',
       steps: [c => { c.E.burn(c.state, c.oppIdx, 3); const cs = unitCardsIn(c, c.opp);
           if (cs.length) c.askCards({ key: 'u', prompt: 'Kharox: choose a unit in the opponent\'s trash to play for free (optional).', candidates: ids(cs), min: 0, max: 1, cards: cs.map(x => ({ id: x.id, defId: x.defId })) }); },
-        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { to: 'base', ignoreEnergy: true, ignorePower: true }); }] }] });
+        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u && u.zone === 'trash') c.playFree(u, { ignoreEnergy: true, ignorePower: true }); }] }] });
 
   // Ocean Drake: Du darfst mich auf ein offenes Battlefield spielen. Wenn du mich spielst, darfst du eine Nicht-Dragon-Einheit auf die Hand ihres Besitzers zurueckgeben.
   define('ven-115', { textDe: 'Du darfst mich auf ein offenes Battlefield spielen. Wenn du mich spielst, darfst du eine Einheit, die kein Dragon ist, auf die Hand ihres Besitzers zurückgeben.', openBattlefield: true,

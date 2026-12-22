@@ -19,7 +19,7 @@
   // ven-166 Threshold of the Gray: Wenn hier ein Kampf beginnt, erhalten Angreifer und Verteidiger je [Add] [1].
   define('ven-166', { id: 'bf_threshold_of_the_gray', textDe: 'Wenn hier ein Kampf beginnt, erhalten Angreifer und Verteidiger je 1 Energie.',
     triggers: [{ on: 'showdownStart', here: true, who: 'any', text: 'Combat begins here: attackers and defenders each gain [1].', condition: c => !!c.ev.combat,
-      resolve(c) { const a = c.ev.player; c.E.addMana(c.state, a, { energy: 1 }); c.E.addMana(c.state, c.E.other(a), { energy: 1 }); c.log('Attackers and defenders each gain [1].'); } }] });
+      resolve(c) { const a = c.ev.player; c.E.addMana(c.state, a, { energy: 1 }); c.E.addMana(c.state, c.state.showdown && c.state.showdown.defender !== null ? c.state.showdown.defender : c.E.foes(c.state, a)[0], { energy: 1 }); c.log('Attackers and defenders each gain [1].'); } }] });
 
 
   // ---- Engine-Abschluss: Restkarten (Battlefields) ----
@@ -40,6 +40,6 @@
     abilityCostAura: (state, src, p, host, ab) => (ab.empower && EE().ctrlOfSource(state, src) === p && host.controller === p && host.zone === src.zone && EE().isUnit(host) ? { either: 1 } : null) });
   // ven-164 Sandswept Tomb: Jeder Zauber, der eine oder mehrere Einheiten hier waehlt, die ihm freundlich sind, kostet [A] weniger.
   define('ven-164', { id: 'bf_sandswept_tomb', textDe: 'Jeder Zauber, der eine oder mehrere Einheiten hier wählt, die ihm freundlich sind, kostet [A] weniger.',
-    allTargetCostAura: (state, src, p, card, targets) => (defs[card.defId].type === 'spell' && targets.some(id => { const u = EE().getCard(state, id); return !!u && u.zone === src.zone && u.controller === p && EE().isUnit(u); }) ? { any: -1 } : null) });
+    allTargetCostAura: (state, src, p, card, targets) => (defs[card.defId].type === 'spell' && targets.some(id => { const u = EE().getCard(state, id); return !!u && u.zone === src.zone && RB.ally(u.controller, p) && EE().isUnit(u); }) ? { any: -1 } : null) });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

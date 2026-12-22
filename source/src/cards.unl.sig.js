@@ -48,9 +48,9 @@
   define('unl-194', { textDe: 'Spielst du mich auf ein Battlefield, komme ich bereit ins Spiel. Action: [1][A], Erschöpfen: Betäube eine angreifende gegnerische Einheit hier.',
     entersReady: (state, p, card) => /^bf/.test(card.zone),
     activated: [{ text: '[1][A], Exhaust: Stun an attacking enemy unit here.', cost: { exhaust: true, energy: 1, any: 1 },
-      condition: c => !!c.card && /^bf/.test(c.card.zone) && c.E.unitsAtZone(c.state, c.card.zone).some(u => u.controller !== c.controller && u.attacking),
+      condition: c => !!c.card && /^bf/.test(c.card.zone) && c.E.unitsAtZone(c.state, c.card.zone).some(u => RB.foe(u.controller, c.controller) && u.attacking),
       targets: [{ key: 'unit', prompt: 'Shadow: choose an attacking enemy unit here.', min: 1, max: 1,
-        cand: c => (c.card && /^bf/.test(c.card.zone) ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller && u.attacking)) : []) }],
+        cand: c => (c.card && /^bf/.test(c.card.zone) ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller) && u.attacking)) : []) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && u.attacking && c.E.stunCard(c.state, u, c.controller)) c.log('stuns ' + c.E.cardName(u) + '.'); } }] });
 
   // Daisy!: Ich komme bereit ins Spiel. Kosten -[1] je Tag (Bird, Cat, Dog, Poro) unter deinen Einheiten. Wenn ich angreife und deine Einheiten alle 4 Tags haben: betaeube eine gegnerische Einheit hier.
@@ -59,7 +59,7 @@
     costMod: c => { const n = tagCount(c.state, c.controller); return n ? { energy: -n } : null; },
     triggers: [{ on: 'attack', who: 'self', text: 'I attack (all 4 tags): Stun an enemy unit here.',
       condition: c => !!c.card && tagCount(c.state, c.controller) >= 4,
-      targets: [{ key: 'unit', prompt: 'Daisy!: choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : []) }],
+      targets: [{ key: 'unit', prompt: 'Daisy!: choose an enemy unit here (Stun).', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : []) }],
       resolve(c) { const u = c.tc('unit')[0]; if (u && c.E.stunCard(c.state, u, c.controller)) c.log('stuns ' + c.E.cardName(u) + '.'); } }] });
 
   // Moonfall: Action. Waehle ein Battlefield mit eigenen Einheiten. Du darfst bis zu eine gegnerische Einheit dorthin bewegen. Dann erhalten gegnerische Einheiten dort -2 Macht (diesen Zug).
@@ -70,7 +70,7 @@
       const z = H.chosenBf(c, '_bf'); if (!z) return;
       const u = c.tc('mv')[0];
       if (u && c.E.unitsOnBoard(c.state).indexOf(u) >= 0 && c.E.moveUnit(c.state, u, z)) c.log('moves ' + c.E.cardName(u) + ' to ' + bfLabel(c, z) + '.');
-      for (const t of c.E.unitsAtZone(c.state, z).filter(x => x.controller !== c.controller)) c.E.addMod(t, { might: -2, until: 'endOfTurn' });
+      for (const t of c.E.unitsAtZone(c.state, z).filter(x => RB.foe(x.controller, c.controller))) c.E.addMod(t, { might: -2, until: 'endOfTurn' });
       c.log('enemy units at ' + bfLabel(c, z) + ' get -2 Might (this turn).');
     }] });
 
@@ -121,7 +121,7 @@
     activated: [0, 1, 2, 3, 4].map(k => ({ text: '[' + (4 - k) + '], Exhaust: play a ready Sprite token (3 Might, Temporary).' + (k ? ' (' + k + ' Temporary unit' + (k > 1 ? 'en' : '') + (k === 4 ? ' or more' : '') + ')' : ''),
       cost: { exhaust: true, energy: 4 - k },
       condition: c => { const n = tempCount(c.state, c.controller); return k === 4 ? n >= 4 : n === k; },
-      resolve(c) { if (c.E.createToken(c.state, c.controller, 'sprite', 'base', { ready: true })) c.log('plays a ready Sprite token.'); } })) });
+      resolve(c) { c.playTokens('sprite', 1, { ready: true }); } })) });
 
   // Master Yi: Level 6: Deine Einheiten haben +1 Macht. Level 11: Deine Einheiten kommen bereit ins Spiel.
   define('unl-191', { textDe: 'Level 6: Deine Einheiten haben +1 Macht. Level 11: Deine Einheiten kommen bereit ins Spiel.',

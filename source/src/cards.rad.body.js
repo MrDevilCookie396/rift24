@@ -17,7 +17,7 @@
 
   // Overloaded Traveler (Rohdaten: Zauber, ist eine Einheit): Solange ein eigenes Gear mit [Deploy] an meinem Battlefield liegt, habe ich +1 Macht.
   define('rad-072', { type: 'unit', textDe: 'Solange ein eigenes Gear mit Deploy an meinem Battlefield liegt, habe ich +1 Macht.',
-    mightMod: (state, src, t) => (t === src && /^bf/.test(src.zone) && EE().gearAtZone(state, src.zone).some(g => g.controller === src.controller && defs[g.defId].keywords.Deploy) ? 1 : 0) });
+    mightMod: (state, src, t) => (t === src && /^bf/.test(src.zone) && EE().gearAtZone(state, src.zone).some(g => RB.ally(g.controller, src.controller) && defs[g.defId].keywords.Deploy) ? 1 : 0) });
 
   // Raving Witness: Wenn ich mich bewege, decke die oberste Karte deines Decks auf. Mighty: ziehe sie, sonst recycle sie.
   define('rad-074', { textDe: 'Wenn ich mich bewege, decke die oberste Karte deines Decks auf. Ist sie Mighty, ziehe sie; sonst recycle sie.',
@@ -29,7 +29,7 @@
   // Skystrike Squadron: Zusatzkosten (optional): eigenes Gear auf die Hand zurueck; dann koste ich [2] weniger. Deflect (Rohtext).
   define('rad-075', { textDe: 'Du darfst als Zusatzkosten ein eigenes Gear auf die Hand zurückgeben; dann koste ich 2 weniger. Deflect.',
     targets: [{ key: 'gear', prompt: 'Skystrike Squadron: return a friendly gear to hand (additional cost, I cost 2 less)?', cost: true, costAction: 'returnToHand', reduce: { energy: 2 }, min: 0, max: 1,
-      cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)) }] });
+      cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))) }] });
 
   // Sneaky Zeebles: Wenn ich erobere, [Add] [A].
   define('rad-076', { textDe: 'Wenn ich erobere, erhalte 1 beliebige Power ([A]).',
@@ -59,17 +59,17 @@
       resolve(c) { const g = c.tc('gear')[0]; if (g && gearEnergy(g) <= 4) { c.E.kill(c.state, g); c.log('kills ' + nm(c, g) + '.'); } } }] });
 
   // Cataclysm: Gegner koennen in diesem Zug keine Zauber spielen. Bewege eine eigene Einheit zu einem gegnerisch besetzten Battlefield.
-  const cataDest = (c, u) => c.state.battlefields.map(b => b.id).filter(id => id !== u.zone && c.E.unitsAtZone(c.state, id).some(x => x.controller !== c.controller));
+  const cataDest = (c, u) => c.state.battlefields.map(b => b.id).filter(id => id !== u.zone && c.E.unitsAtZone(c.state, id).some(x => RB.foe(x.controller, c.controller)));
   define('rad-084', { textDe: 'Gegner können in diesem Zug keine Zauber spielen. Bewege eine eigene Einheit zu einem von Gegnern besetzten Battlefield.',
     targets: [{ key: 'unit', prompt: 'Cataclysm: choose a friendly unit (it moves to a battlefield occupied by an enemy).', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => cataDest(c, u).length)) },
       H.pickDest('unit', cataDest, { prompt: 'Cataclysm: to which enemy-occupied battlefield?' })],
-    steps: [c => { c.E.addPlMod(c.state, c.oppIdx, { type: 'noPlay', ctype: 'spell' }); c.log('Opponents cannot play spells this turn.'); },
-      c => { const u = c.tc('unit')[0], bf = (c.choices._dest || [])[0]; if (u && bf && cataDest(c, u).indexOf(bf) >= 0 && bf && u.controller === c.controller) { c.log('moves ' + nm(c, u) + ' to ' + c.E.bfName(c.state, bf) + '.'); c.E.moveUnit(c.state, u, bf, { effect: true }); } }] });
+    steps: [c => { for (const o of c.E.foes(c.state, c.controller)) c.E.addPlMod(c.state, o, { type: 'noPlay', ctype: 'spell' }); c.log('Opponents cannot play spells this turn.'); },
+      c => { const u = c.tc('unit')[0], bf = (c.choices._dest || [])[0]; if (u && bf && cataDest(c, u).indexOf(bf) >= 0 && bf && RB.ally(u.controller, c.controller)) { c.log('moves ' + nm(c, u) + ' to ' + c.E.bfName(c.state, bf) + '.'); c.E.moveUnit(c.state, u, bf, { effect: true }); } }] });
 
   // Graves, Blasting Through: Wenn ich angreife oder verteidige, Schaden in Hoehe meiner Macht an alle gegnerischen Einheiten hier. Ich verursache keinen Kampfschaden.
   const gravesBlast = { text: 'Combat: deal damage equal to my Might to all enemy units here.',
     resolve(c) { const g = c.card; if (!g || !/^bf/.test(g.zone)) return; const n = c.E.getMight(c.state, g); if (n <= 0) return;
-      for (const u of c.E.unitsAtZone(c.state, g.zone).filter(x => x.controller !== c.controller)) c.damage(u, n);
+      for (const u of c.E.unitsAtZone(c.state, g.zone).filter(x => RB.foe(x.controller, c.controller))) c.damage(u, n);
       c.log('deals ' + n + ' damage to all enemy units here.'); } };
   define('rad-085', { textDe: 'Wenn ich angreife oder verteidige, füge allen gegnerischen Einheiten hier Schaden in Höhe meiner Macht zu. Ich verursache keinen Kampfschaden.', noCombatDamage: true,
     triggers: [Object.assign({ on: 'attack', who: 'self' }, gravesBlast), Object.assign({ on: 'defend', who: 'self' }, gravesBlast)] });
@@ -80,7 +80,7 @@
 
   // Portable Portal (Rohdaten: Einheit, ist ein Deploy-Gear): Wenn du dies spielst, darfst du [C] zahlen, um eine Einheit hier bereit zu machen. Eigene Einheiten hier haben Ganking.
   define('rad-087', { type: 'gear', textDe: 'Deploy. Wenn du dies spielst, darfst du [C] zahlen, um eine Einheit hier bereit zu machen. Eigene Einheiten hier haben Ganking.',
-    grants: (state, src, t) => (EE().isUnit(t) && t.controller === src.controller && atMyBf(src, t) ? ['Ganking'] : null),
+    grants: (state, src, t) => (EE().isUnit(t) && RB.ally(t.controller, src.controller) && atMyBf(src, t) ? ['Ganking'] : null),
     triggers: [{ on: 'play', text: 'Played: pay [C] to ready a unit here?',
       steps: [c => { if (c.card && /^bf/.test(c.card.zone) && c.E.unitsAtZone(c.state, c.card.zone).length && c.canPay({ power: 1, domains: c.def.domains.slice() })) c.askMay({ key: 'p', prompt: 'Portable Portal: pay [C] to ready a unit here?' }); },
         c => { if (!c.yes('p') || !c.card || !/^bf/.test(c.card.zone)) return; if (!c.pay({ power: 1, domains: c.def.domains.slice() })) return;

@@ -23,7 +23,7 @@
 
   // Repair Specialist: Assault in Hoehe der Anzahl deiner Gear.
   define('ven-076', { textDe: 'Ich habe Assault in Höhe der Anzahl deiner Gear.',
-    grants: (state, src, t) => { if (t !== src || (src.zone !== 'base' && src.zone !== 'bf0' && src.zone !== 'bf1')) return [];
+    grants: (state, src, t) => { if (t !== src || (src.zone !== 'base' && !/^bf\d$/.test(src.zone))) return [];
       const n = EE().gearOnBoard(state).filter(g => g.controller === src.controller).length; return new Array(n).fill('Assault'); } });
 
   // Tools of Empire: Empower [2] (Rohtext). [T]: Eine Einheit erhaelt +2 Macht in diesem Zug; ist das Gear Empowered, stattdessen +4.
@@ -60,7 +60,7 @@
     resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { might: 6, until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' +6 Might (this turn).'); } } });
 
   // Profiteer: Wenn du mich spielst, darfst du etwas Eigenes entempowern, um eine Legende, Einheit oder ein Gear zu empowern.
-  const empowerable = c => { const L = [c.state.players[0].legend, c.state.players[1].legend]; return L.concat(c.E.unitsOnBoard(c.state), c.E.gearOnBoard(c.state)).filter(x => x && c.E.canEmpower(x)); };
+  const empowerable = c => { const L = c.state.players.map(q => q.legend); return L.concat(c.E.unitsOnBoard(c.state), c.E.gearOnBoard(c.state)).filter(x => x && c.E.canEmpower(x)); };
   const ownEmpowered = c => [c.me.legend].concat(c.E.unitsOnBoard(c.state), c.E.gearOnBoard(c.state)).filter(x => x && x.controller === c.controller && c.E.isEmpowered(x));
   define('ven-082', { textDe: 'Wenn du mich spielst, darfst du etwas Eigenes entempowern, um eine Legende, Einheit oder ein Gear zu empowern.',
     triggers: [{ on: 'play', text: 'I am played: you may disempower something of yours to Empower something.',
@@ -104,20 +104,18 @@
         const ok = top.filter(x => { const t = defs[x.defId].type; return (t === 'unit' || t === 'gear') && c.canPlay(x, { reduceEnergy: 5 }); });
         c.askCards({ key: 'k', prompt: 'Wild Claw: banish a unit or gear and play it for [5] less Energy? None = recycle everything.', candidates: ok.map(x => x.id), min: 0, max: 1, cards: top.map(x => ({ id: x.id, defId: x.defId })) }); },
       c => { const k = c.E.getCard(c.state, (c.mem.k || [])[0]); if (!k || k.zone !== 'deck') return; c.E.banish(c.state, k);
-        if (defs[k.defId].type === 'unit') { const ds = c.E.unitDestinations(c.state, c.controller, k); c.mem.ds = ds;
-          if (ds.length > 1) c.askOption({ key: 'd', prompt: 'Wild Claw: Where do you play ' + nm(c, k) + '?', options: ds.map(z => z === 'base' ? 'Base' : c.E.bfName(c.state, z)) }); } },
+ },
       c => { const k = c.E.getCard(c.state, (c.mem.k || [])[0]);
-        if (k && k.zone === 'banished') { const o = { reduceEnergy: 5 }; if (defs[k.defId].type === 'unit') o.to = (c.mem.ds || ['base'])[c.mem.d || 0] || 'base';
-          if (c.playFree(k, o) !== false) { c.mem.played = k.id; c.log('plays ' + nm(c, k) + ' ([5] less).'); } }
-        for (const id of c.mem.top || []) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'deck') c.E.recycleCard(c.state, x); }
+        if (k && k.zone === 'banished' && c.playFree(k, { reduceEnergy: 5 }) !== false) { c.mem.played = k.id; c.log('plays ' + nm(c, k) + ' ([5] less).'); }
+        for (const id of c.mem.top || []) { const x = c.E.getCard(c.state, id); if (x && x.zone === 'deck') c.E.recycleCard(c.state, x); } },
+      c => {
         const e = c.mem.played && c.E.getCard(c.state, c.mem.played); if (e && c.E.canEmpower(e)) c.askMay({ key: 'emp', prompt: 'Wild Claw: ' + nm(c, e) + ' empower?' }); },
       c => { const e = c.mem.played && c.E.getCard(c.state, c.mem.played); if (e && c.yes('emp')) c.E.empower(c.state, e, c.controller); }] });
 
   // Cataclysmic Duel: Jeder Spieler waehlt eine Einheit, die er kontrolliert. Toete den Rest.
   define('ven-090', { textDe: 'Jeder Spieler wählt eine Einheit, die er kontrolliert. Töte den Rest.',
-    steps: [c => { c.askCards({ key: 'a', prompt: 'Cataclysmic Duel: choose your unit that survives.', candidates: ids(friendly(c)), min: 1, max: 1 }); },
-      c => { c.askCards({ key: 'b', player: c.oppIdx, prompt: 'Cataclysmic Duel: choose your unit that survives.', candidates: ids(enemy(c)), min: 1, max: 1 }); },
-      c => { const keep = (c.mem.a || []).concat(c.mem.b || []);
+    steps: [...H.eachSeat((c, p, k) => c.askCards({ key: ['a', 'b', 'c', 'd'][k], player: p, prompt: 'Cataclysmic Duel: choose your unit that survives.', candidates: ids(c.E.unitsOnBoard(c.state).filter(u => u.controller === p)), min: 1, max: 1 })),
+      c => { const keep = [].concat(c.mem.a || [], c.mem.b || [], c.mem.c || [], c.mem.d || []);
         for (const u of c.E.unitsOnBoard(c.state).slice()) if (keep.indexOf(u.id) < 0) c.E.kill(c.state, u); c.log('All other units are killed.'); }] });
 
   // Corrupted Dragon: Ist dein Punktestand nicht innerhalb von 3 Punkten vom Siegpunktestand, komme ich bereit ins Spiel.
@@ -125,7 +123,7 @@
   define('ven-091', { textDe: 'Bist du nicht innerhalb von 3 Punkten vom Sieg, komme ich bereit ins Spiel. Wenn ich angreife, darfst du beliebig viele gegnerische Einheiten hier mit Macht 5 oder weniger in ihre Basis bewegen.',
     entersReady: (state, p) => state.players[p].points < EE().winScore(state) - 3,
     triggers: [{ on: 'attack', text: 'I attack: you may move enemy units (Might <= 5) here to their base.',
-      steps: [c => { const l = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller !== c.controller && c.E.getMight(c.state, u) <= 5);
+      steps: [c => { const l = c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.foe(u.controller, c.controller) && c.E.getMight(c.state, u) <= 5);
           if (l.length) c.askCards({ key: 'm', prompt: 'Corrupted Dragon: which enemy units (Might 5 or less) do you move to their base?', candidates: ids(l), min: 0, max: l.length }); },
         c => { for (const id of c.mem.m || []) { const u = c.E.getCard(c.state, id); if (u && u.zone === c.ev.bf) { c.E.moveUnit(c.state, u, 'base'); c.log('moves ' + nm(c, u) + ' to base.'); } } }] }] });
 

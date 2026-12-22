@@ -36,7 +36,7 @@
         c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (u) { c.E.kill(c.state, u); c.draw(1); c.log('kills ' + c.E.cardName(u) + ' and draws 1.'); } }] }] });
   // unl-210 Forbidding Waste: Eine Einheit hier, die allein verteidigt, hat -2 Macht.
   define('unl-210', { id: 'bf_forbidding_waste', textDe: 'Eine Einheit hier, die allein verteidigt, hat -2 Macht.',
-    mightMod: (state, src, t) => (t.zone === src.zone && t.defending && !EE().unitsAtZone(state, t.zone).some(u => u !== t && u.controller === t.controller) ? -2 : 0) });
+    mightMod: (state, src, t) => (t.zone === src.zone && t.defending && !EE().unitsAtZone(state, t.zone).some(u => u !== t && RB.ally(u.controller, t.controller)) ? -2 : 0) });
   // unl-211 Forgotten Library: Solange du es kontrollierst: Wenn du einen Zauber spielst und mindestens [4] bezahlt hast, Predict.
   define('unl-211', { id: 'bf_forgotten_library', textDe: 'Solange du dieses Battlefield kontrollierst: Wenn du einen Zauber spielst und mindestens [4] bezahlt hast, Predict.',
     triggers: [{ on: 'spellPlayed', who: 'you', text: 'Spell paid with [4]+: Predict.', condition: c => controls(c) && c.ev.spent >= 4, steps: H.predictSteps(1, 'p') }] });
@@ -65,7 +65,7 @@
   // unl-217 Trapping Grounds: Wenn du hier eroberst und mindestens 3 Ueberschussschaden zugewiesen hast, spiele einen Bird-Token.
   define('unl-217', { id: 'bf_trapping_grounds', textDe: 'Wenn du hier eroberst und mindestens 3 Überschussschaden zugewiesen hast, spiele einen Bird-Token (1 Macht, Deflect).',
     triggers: [{ on: 'conquer', here: true, who: 'you', text: 'Conquer with 3+ excess: Bird token.', condition: c => (c.ev.excess || 0) >= 3,
-      resolve(c) { c.E.createToken(c.state, c.controller, 'bird', c.ev.bf, { played: true }); } }] });
+      resolve(c) { c.playTokens('bird', 1); } }] });
   // unl-218 Valley of Idols: Wenn ein Spieler hier eine Einheit spielt, darf er [1] zahlen, um sie zu buffen.
   define('unl-218', { id: 'bf_valley_of_idols', textDe: 'Wenn ein Spieler hier eine Einheit spielt, darf er [1] bezahlen, um sie zu buffen.',
     triggers: [{ on: 'played', who: 'any', text: 'Unit played here: pay [1] to Buff?', condition: c => c.ev.ctype === 'unit' && isHere(c, c.E.getCard(c.state, c.ev.cardId)) && c.canPay({ energy: 1 }),

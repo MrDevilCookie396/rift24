@@ -155,6 +155,7 @@ const I18N_DE = {
 "Rename": "Umbenennen",
 "Easy": "Leicht",
 "Hard": "Schwer",
+"Hard plans its whole turn. No level peeks at your hidden cards.": "Schwer plant den ganzen Zug. Keine Stufe schaut in deine verdeckten Karten.",
 "Quick start": "Schnellstart",
 "Opponent deck": "Gegnerdeck",
 "Level": "Stufe",
@@ -408,7 +409,7 @@ function setMood(m) { const A = AU(); if (!A || S.mood === m) return; S.mood = m
 function musicSync() {
   const A = AU(); if (!A || !S.inGame || !S.view || S.mute) return; const v = S.view;
   let m = 'calm';
-  if (v.phase === 'gameover') { const me = v.players[v.me], op = v.players[1 - v.me]; m = (v.winner === v.me || (v.winner == null && me.points > op.points)) ? 'victory' : 'defeat'; }
+  if (v.phase === 'gameover') { const me = v.players[v.me], op = v.players[isTeam(v) ? v.opponents[0] : 1 - v.me]; m = (iWon(v) || (v.winner == null && me.points > op.points)) ? 'victory' : 'defeat'; }
   else if (v.showdown && v.showdown.combat) m = 'combat';
   else if (v.showdown || (S.tensionUntil && performance.now() < S.tensionUntil)) m = 'tension';
   if (v.phase === 'mulligan') m = 'calm';
@@ -1204,7 +1205,7 @@ function stateWindow(c, inf, comp, kws) {
 function actReason(c, line) {
   const v = S.view, d = myDecision(), df = defOf(c.defId), ab = (df && df.activated && df.activated[line.acts[0]]) || {}, cost = ab.cost || {}, l = S.loc[c.id];
   const ctl = c.controller != null ? c.controller : (l ? l.pi : null);
-  if (ctl !== v.me) return 'Belongs to your opponent.';
+  if (ctl !== v.me) return ally(ctl, v.me) ? 'Belongs to your teammate.' : 'Belongs to your opponent.';
   if (!d || (d.kind !== 'main' && d.kind !== 'priority')) return v.active === v.me ? 'Another decision is pending right now.' : 'You do not have priority right now.';
   if (!l || !(isBoardZone(l.zone) || l.zone === 'legend' || l.zone === 'championZone')) return 'Only usable on the board.';
   if (cost.exhaust && c.exhausted) return 'Exhausted – ready again next turn.';
@@ -1535,6 +1536,7 @@ function buildLobby() {
   const levelBtns = ['leicht', 'normal', 'schwer'].map(lv => h('button', { class: 'seg' + (L.level === lv ? ' on' : ''), 'data-level': lv, onclick: () => { L.level = lv; lsSet('rb.level', lv); levelBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-level') === lv)); } }, lv === 'leicht' ? T('Easy') : lv === 'schwer' ? T('Hard') : T('Normal')));
   const name2 = h('input', { type: 'text', class: 'txt', maxlength: 20, value: L.name2, 'aria-label': T('Name of player 2'), oninput: () => { L.name2 = name2.value; } });
   const hotSel = h('select', { class: 'txt', onchange: () => { L.deck2 = hotSel.value; } }, optList(L.deck2, false));
+  const teamModes = teamLobby(optList);
   S.el.lobbyErr = h('div', { class: 'err', role: 'alert' });
   S.el.online = h('div', { class: 'online-body' });
   el.append(h('div', { class: 'lobby-in' },
@@ -1558,6 +1560,7 @@ function buildLobby() {
           h('h2', null, T('Versus AI')),
           h('label', { class: 'f' }, h('span', null, T('Opponent deck')), aiSel),
           h('div', { class: 'f' }, h('span', null, T('Level')), h('div', { class: 'segs' }, levelBtns)),
+          h('p', { class: 'hint' }, T('Hard plans its whole turn. No level peeks at your hidden cards.')),
           h('div', { class: 'f' }, h('span', null, T('Opponent speed')), h('div', { class: 'segs' }, tempoSegs())),
           h('button', { class: 'btn primary', 'data-act': 'start-ai', onclick: startAI }, T('Start game'))),
         h('div', { class: 'mode' },
@@ -1565,6 +1568,7 @@ function buildLobby() {
           h('label', { class: 'f' }, h('span', null, T('Name of player 2')), name2),
           h('label', { class: 'f' }, h('span', null, T('Deck of player 2')), hotSel),
           h('button', { class: 'btn', 'data-act': 'start-hot', onclick: startHot }, T('Start game'))))),
+    teamModes,
     S.el.lobbyErr,
     h('footer', { class: 'lobby-foot' }, T('Card images © Riot Games – unofficial fan project, not endorsed by Riot Games.'))));
   renderOnline();
@@ -1888,6 +1892,46 @@ function startHot() {
   try { const s = RB.Session.createHotseat({ names: [myName(), n2], decks: [deckArg(L.deck), deckArg(L.deck2)] }); attach(s, true); } catch (e) { lobbyError(errText(e)); }
 }
 
+/* ---- 2 vs 2 (official "Magma Chamber"): you + AI ally vs 2 AI, or four players on one device ---- */
+function teamLobby(optList) {
+  const L = S.L; L.t2 = L.t2 || { ai: ['__random', '__random', '__random'], hot: ['__random', '__random', '__random'], names: ['', '', ''] };
+  const pick = (arr, i, label) => { const sel = h('select', { class: 'txt', 'data-role': 'team-deck', 'aria-label': label, onchange: () => { arr[i] = sel.value; } }, optList(arr[i], true)); return h('label', { class: 'f' }, h('span', null, label), sel); };
+  const seat = (i, team) => { const nm = h('input', { type: 'text', class: 'txt', maxlength: 20, value: L.t2.names[i], placeholder: 'Player ' + (i + 2), 'aria-label': 'Name of player ' + (i + 2), oninput: () => { L.t2.names[i] = nm.value; } });
+    return h('div', { class: 't2-lseat team-' + team }, h('b', null, 'Player ' + (i + 2) + ' · Team ' + team), nm, pick(L.t2.hot, i, 'Deck')); };
+  return h('section', { class: 'lobby-sec modes t2-modes' },
+    h('div', { class: 'mode' },
+      h('h2', null, '2 vs 2 · You + AI ally vs 2 AI'),
+      h('p', { class: 'hint' }, 'Official 2v2: teams share 11 points, 3 battlefields, turns alternate between the teams. Level and speed are taken from "Versus AI".'),
+      pick(L.t2.ai, 1, 'Deck of your ally'), pick(L.t2.ai, 0, 'Deck of opponent 1'), pick(L.t2.ai, 2, 'Deck of opponent 2'),
+      h('button', { class: 'btn primary', 'data-act': 'start-2v2', onclick: startTeamAI }, T('Start game'))),
+    h('div', { class: 'mode' },
+      h('h2', null, '2 vs 2 · Four players on one device'),
+      h('p', { class: 'hint' }, 'You are player 1 (Team A). Teammates may not share a Legend or a battlefield. Hand the device over when asked.'),
+      h('div', { class: 't2-lseats' }, seat(0, 'B'), seat(1, 'A'), seat(2, 'B')),
+      h('button', { class: 'btn', 'data-act': 'start-2v2-hot', onclick: startTeamHot }, T('Start game'))));
+}
+// Fill random seats with decks that are legal together (CR 491: no shared Legend / battlefields between teammates, 2v2 ban list)
+function teamDecks(ids) {
+  const all = deckList().filter(d => !deckTodo(d).length);
+  let out = null, errs = [];
+  for (let t = 0; t < 300; t++) {
+    out = ids.map(id => id !== '__random' && deckById(id) && !deckTodo(deckById(id)).length ? id : all[Math.floor(Math.random() * all.length)].id);
+    errs = RB.Engine.teamDeckErrors(out.map(deckById));
+    if (!errs.length) return out;
+  }
+  throw new Error('These decks cannot play 2v2 together: ' + errs.join(' '));
+}
+function startTeamAI() {
+  lobbyError(''); const L = S.L, a = L.t2.ai;
+  try { const d = teamDecks([L.deck, a[0], a[1], a[2]]).map(deckArg);
+    const s = RB.Session.createAI({ team: true, myName: myName(), myDeck: d[0], aiDecks: d.slice(1), aiLevel: L.level, aiDelay: tempoMs(), quickStart: S.quick, confirmAlways: S.confirm, manualPay: !S.autoPay, goldPay: S.goldPay }); attach(s, true); } catch (e) { lobbyError(errText(e)); }
+}
+function startTeamHot() {
+  lobbyError(''); const L = S.L;
+  try { const d = teamDecks([L.deck].concat(L.t2.hot)).map(deckArg);
+    const s = RB.Session.createHotseat({ team: true, names: [myName()].concat(L.t2.names.map(n => n.trim())), decks: d, quickStart: S.quick }); attach(s, true); } catch (e) { lobbyError(errText(e)); }
+}
+
 /* ------------------------------------------------------------------ session wiring */
 function attach(session, enterNow) {
   S.session = session;
@@ -2105,7 +2149,7 @@ function myNameInGame() { const v = S.view; return v && v.players && v.players[v
 function confirmConcede() {
   openModal({
     title: 'Aufgeben?', render: body => {
-      body.append(h('p', null, T('Do you really want to concede? Your opponent wins.')),
+      body.append(h('p', null, isTeam() ? 'Do you really want to concede? Your whole team loses.' : T('Do you really want to concede? Your opponent wins.')),
         h('div', { class: 'btnrow' }, h('button', { class: 'btn', onclick: () => closeModal() }, 'Keep playing'),
           h('button', { class: 'btn danger', 'data-act': 'concede-yes', onclick: () => { closeModal(); send({ type: 'concede' }); } }, T('Yes, concede'))));
     }
@@ -2174,6 +2218,12 @@ function refresh() { // lokale Aenderung (Auswahl): ohne Animationen neu zeichne
   if (S.hoverEl && !document.body.contains(S.hoverEl)) hidePreview();
 }
 function pn(i) { const v = S.view; return v.players[i] ? v.players[i].name : 'Player'; }
+/* ---- 2 vs 2: seats 0..3 in turn order, team = seat % 2 (teams {0,2} and {1,3}); in 1v1 these reduce to "me" and "1 - me" ---- */
+function isTeam(v) { v = v || S.view; return !!(v && v.mode === '2v2'); }
+function ally(a, b) { return isTeam() ? a != null && b != null && ((a ^ b) & 1) === 0 : a === b; }
+function foeI() { const v = S.view; return isTeam(v) ? v.opponents[0] : 1 - v.me; }
+function iWon(v) { return isTeam(v) ? v.winnerTeam === (v.me & 1) : v.winner === v.me; }
+function seatCls(i) { return i === S.view.me ? 'me' : ally(i, S.view.me) ? 'mate' : 'opp'; }
 function renderHeader() {
   const v = S.view, E = S.el;
   const act = v.active === v.me;
@@ -2181,7 +2231,7 @@ function renderHeader() {
   const sd = v.showdown;
   const hasChat = S.session && (S.session.mode === 'host' || S.session.mode === 'guest');
   const phase = PHASES[v.phase] || v.phase;
-  const who = over ? '' : (act ? 'Your turn' : 'Opponent\'s turn');
+  const who = over ? '' : (act ? 'Your turn' : isTeam(v) ? pn(v.active) + '\'s turn' + (ally(v.active, v.me) ? ' (teammate)' : '') : 'Opponent\'s turn');
   renderScore();
   clear(E.header).append(
     h('div', { class: 'brand' }, 'Riftbound Arena'),
@@ -2228,8 +2278,22 @@ function counterChips(p, i) {
   });
   return out.length ? h('span', { class: 'pcounts' }, out) : null;
 }
+function teamScore() { // 2v2: points are shared, one column per team, plus the turn order with the player who has to act
+  const v = S.view, E = S.el, me = v.me, foe = foeI(), goal = v.winScore || 11;
+  const col = (i, cls, label) => {
+    const pts = v.players[i].points || 0, pulse = S.prevPts && S.prevPts[i] !== pts;
+    const names = [i, (i + 2) % 4].map(pn).join(' & ');
+    const segs = []; for (let k = 1; k <= goal; k++) segs.push(h('i', { class: 'seg' + (pts >= k ? ' on' : '') + (pts === k ? ' top' : '') }, k));
+    return h('div', { class: 'scol ' + cls + (pulse ? ' pulse' : '') + (ally(v.active, i) ? ' act' : '') + (prioOf(i) || prioOf((i + 2) % 4) ? ' prio' : '') },
+      h('span', { class: 'sname', title: label + ': ' + names + ' · ' + pts + ' of ' + goal + ' points' }, label), h('div', { class: 'segs', title: 'Goal: ' + goal + ' points' }, segs), h('b', { class: 'pts', 'data-points': cls }, pts), [i, (i + 2) % 4].map(q => v.players[q].xp > 0 ? counterChips(v.players[q], q) : null));
+  };
+  const order = h('div', { class: 't2-order', title: 'Turn order (teams alternate). Underlined: turn player. Bright frame: has to act now.' },
+    [0, 1, 2, 3].map(k => { const i = (v.firstPlayer + k) % 4; return h('span', { class: 't2-seat ' + seatCls(i) + (v.active === i ? ' act' : '') + (prioOf(i) ? ' prio' : '') }, i === me ? 'You' : pn(i)); }));
+  clear(E.score).append(col(me, 'me', 'Your team'), h('span', { class: 'sc-sep', title: 'Goal: ' + goal + ' points' }, ':'), col(foe, 'opp', 'Opponents'), order);
+}
 function renderScore() {
   const v = S.view, E = S.el, me = v.me, opp = 1 - me;
+  if (isTeam(v)) return teamScore();
   const col = (i, cls) => {
     const p = v.players[i]; const pts = p.points || 0;
     const pulse = S.prevPts && S.prevPts[i] !== pts;
@@ -2248,12 +2312,12 @@ function stackPile(label, count, key, owner, size, title) {
   const stack = h('div', { class: 'pstack' }, [0, 1, 2].map(k => { const b = backEl(size); b.style.setProperty('--k', k); b.classList.add('pk'); return count > k ? b : h('div', { class: 'cw ' + size + ' pk empty', style: { '--k': k } }); }));
   return pileEl(label, count, { cls: 'stackp', inner: stack, title: title, attrs: { 'data-pk': key, 'data-owner': owner } });
 }
-function oppHand(p) { // Faecher aus Kartenruecken am oberen Rand (v8): hängt ins Bild, Anzahl in der Mitte
+function oppHand(p, seat) { // Faecher aus Kartenruecken am oberen Rand (v8): hängt ins Bild, Anzahl in der Mitte
   const n = p.handCount != null ? p.handCount : (p.hand || []).length;
   const hs = (p.hand || []).filter(c => c.hidden || !c.defId);
   const m = Math.min(n, 12), mid = (m - 1) / 2, backs = [];
   for (let i = 0; i < m; i++) { const c = hs[i]; const b = backEl('ofan', c && c.id); const off = i - mid; b.style.setProperty('--rot', (off * 5.2) + 'deg'); b.style.setProperty('--dy', (off * off * 0.9) + 'px'); b.style.zIndex = i + 1; backs.push(b); }
-  return h('div', { class: 'ohand', title: 'Opponent hand: ' + n + ' cards' }, h('div', { class: 'backrow' }, backs), h('span', { class: 'cnt' }, n));
+  return h('div', { class: 'ohand' + (seat != null ? ' t2-o' + (oppOrder(seat) === 1 ? '1' : '2') : ''), 'data-owner': seat != null ? String(seat) : null, title: (seat != null ? pn(seat) + '\'s hand: ' : 'Opponent hand: ') + n + ' cards' }, h('div', { class: 'backrow' }, backs), h('span', { class: 'cnt' }, n));
 }
 function hallEl() { // Umgebung: dunkle Halle mit Lichtkegeln und Bannern in Spielerfarben (statisch, nur CSS)
   return h('div', { class: 'hall', 'aria-hidden': 'true' }, h('i', { class: 'h-cone c1' }), h('i', { class: 'h-cone c2' }), h('i', { class: 'h-cone c3' }), h('i', { class: 'h-ban me' }), h('i', { class: 'h-ban opp' }), h('i', { class: 'h-arch' }), h('i', { class: 'h-floor' }));
@@ -2431,11 +2495,11 @@ function pilesEl(i) {
 }
 function baseRow(i, mine) {
   const p = S.view.players[i];
-  return h('div', { class: 'brow ' + (mine ? 'me' : 'opp') + (prioOf(i) ? ' prio' : '') },
+  return h('div', { class: 'brow ' + (mine ? 'me' : ally(i, S.view.me) ? 'mate' : 'opp') + (prioOf(i) ? ' prio' : ''), 'data-seat': String(i) },
     h('div', { class: 'zones hrz' + (p.legend && p.legend.exhausted ? ' h-exh' : '') + ((p.legend && S.acts[p.legend.id]) || (p.championZone && S.acts[p.championZone.id]) ? ' h-rdy' : '') },
       zoneCard(p.legend, 'hand', 'legend'), zoneCard(p.championZone, 'hand', 'championZone'),
       h('div', { class: 'hero-cap' }, h('b', null, mine ? 'You' : p.name), h('span', null, (p.points || 0) + ' pts'))),
-    pilesEl(i), runeLane(p, i, mine ? 'me' : 'opp'), baseEl(i, mine));
+    pilesEl(i), runeLane(p, i, seatCls(i)), baseEl(i, mine));
 }
 // Handreihenfolge (pro Spiel gemerkt): neue Karten hinten, gespielte fallen heraus
 function orderedHand(p) {
@@ -2494,14 +2558,14 @@ function handEl(p) {
   }));
 }
 function sideMight(bf, who) { // Gesamtmacht einer Seite im Kampf
-  let s = 0; (bf.units || []).forEach(u => { if (u.controller !== who) return; const c = S.view.computed && S.view.computed[u.id]; if (u.stunned) return; s += c && c.might != null ? c.might : 0; });
+  let s = 0; (bf.units || []).forEach(u => { if (!ally(u.controller, who)) return; const c = S.view.computed && S.view.computed[u.id]; if (u.stunned) return; s += c && c.might != null ? c.might : 0; });
   return s;
 }
 // v13: Gesamt-Might je Seite auf einem Battlefield (Summe der aktuellen Might, Anzahl Einheiten), farbig je Spieler; die vorne liegende Seite leuchtet
 function sideTotal(bf, who) {
   let sum = 0, n = 0; const rows = [];
   (bf.units || []).forEach(u => {
-    if (u.controller !== who) return; const c = S.view.computed && S.view.computed[u.id]; const inf = ci(u.defId);
+    if (!ally(u.controller, who)) return; const c = S.view.computed && S.view.computed[u.id]; const inf = ci(u.defId);
     const m = c && c.might != null ? c.might : (u.might || 0), st = !!u.stunned, parts = [];
     if (inf.might != null && m !== inf.might) { parts.push('printed ' + inf.might); if (c && c.equipBonus > 0) parts.push('+' + c.equipBonus + ' gear'); if (u.buffed) parts.push('+1 buff'); }
     if (st) parts.push('stunned: deals no damage');
@@ -2513,39 +2577,52 @@ function sideTip(t, who, label) {
   if (!t.n) return label + ': no units here';
   return label + ': Might ' + t.sum + ' from ' + t.n + ' unit' + (t.n === 1 ? '' : 's') + '\n' + t.rows.map(r => '• ' + r.name + ' ' + r.eff + (r.note ? ' (' + r.note + ')' : '')).join('\n');
 }
+// Hidden cards / deployed gear of a battlefield: tags under the name plate, chips in the summary pill, lines in the lane tooltips
+function bfExtraList(bf) {
+  const me = S.view.me, out = [], who = p => p === me ? 'yours' : pn(p) + "'s";
+  if ((bf.hidden || []).length) out.push({ k: 'hid', n: bf.hidden.length, mine: bf.hidden.some(c => ally(c.owner, me)), tip: 'Hidden (face down): ' + bf.hidden.map(c => who(c.owner) + (c.defId && !c.hidden ? ' – ' + ci(c.defId).name : '')).join(', ') });
+  if ((bf.gear || []).length) out.push({ k: 'gear', n: bf.gear.length, mine: bf.gear.some(c => ally(c.controller != null ? c.controller : c.owner, me)), tip: 'Deployed gear: ' + bf.gear.map(c => ci(c.defId).name + ' (' + who(c.controller != null ? c.controller : c.owner) + ')').join(', ') });
+  return out;
+}
+function bfExtraTip(bf) { return bfExtraList(bf).map(x => '\n' + x.tip).join(''); }
+function bfTagsEl(bf) {
+  const l = bfExtraList(bf); if (!l.length) return null;
+  return h('div', { class: 'bf-tags' }, l.map(x => h('span', { class: 'bf-tag ' + x.k, title: x.tip }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n), h('span', null, x.k === 'hid' ? ' hidden' : ' gear'))));
+}
 function bfSumEl(bf) {
-  const v = S.view, me = v.me, o = sideTotal(bf, 1 - me), m = sideTotal(bf, me); if (!o.n && !m.n) return null;
+  const v = S.view, me = v.me, o = sideTotal(bf, foeI()), m = sideTotal(bf, me), ext = bfExtraList(bf); if (!o.n && !m.n && !ext.length) return null;
+  const extra = ext.map(x => h('span', { class: 'bsx ' + x.k, title: x.tip, 'data-bsx': x.k }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n)));
   S.sumPrev = S.sumPrev || {}; S.sumBump = S.sumBump || {}; const now = performance.now();
   const sd = v.showdown && v.showdown.bf === bf.id ? v.showdown : null;
   const open = (ev, t, label) => { ev.stopPropagation(); if (!t.n) return; showPopover(ev.currentTarget, label + ': ' + t.sum + ' Might', t.rows.map(r => ({ label: r.name + '  ' + r.eff, sub: r.note, cls: 'bs-row', run: () => {} }))); };
   const chip = (k, t, who) => {
     const key = bf.id + ':' + k, prev = S.sumPrev[key]; let tw = null; if (prev !== undefined && prev !== t.sum) { S.sumBump[key] = { t: now, up: t.sum > prev }; tw = prev; } S.sumPrev[key] = t.sum;
-    const bp = S.sumBump[key] && now - S.sumBump[key].t < 900 ? S.sumBump[key] : null; const lead = t.sum > (k === 'me' ? o.sum : m.sum); const label = who === me ? 'Your side' : pn(who) + "'s side";
-    return h('span', { 'data-from': tw, class: 'bs bs-' + k + (lead ? ' lead' : '') + (t.n ? '' : ' none') + (bp ? ' bump ' + (bp.up ? 'up' : 'dn') : ''), 'data-sum': k, title: sideTip(t, who, label), onclick: ev => open(ev, t, label) },
+    const bp = S.sumBump[key] && now - S.sumBump[key].t < 900 ? S.sumBump[key] : null; const lead = t.sum > (k === 'me' ? o.sum : m.sum); const label = who === me ? (isTeam(v) ? 'Your team' : 'Your side') : isTeam(v) ? 'Opponents' : pn(who) + "'s side";
+    return h('span', { 'data-from': tw, class: 'bs bs-' + k + (lead ? ' lead' : '') + (t.n ? '' : ' none') + (bp ? ' bump ' + (bp.up ? 'up' : 'dn') : ''), 'data-sum': k, title: sideTip(t, who, label) + bfExtraTip(bf), onclick: ev => open(ev, t, label) },
       h('i', { class: 'bs-ic' }, '⚔'), h('b', null, t.sum));
   };
   if (sd && sd.combat) {   // Kampf: eine Zeile "4 vs 2"
-    const cm = chip('me', m, me), co = chip('opp', o, 1 - me);
+    const cm = chip('me', m, me), co = chip('opp', o, foeI());
     return h('div', { class: 'bf-sum vs', 'aria-label': 'Combat Might: yours vs opponent' }, cm, h('em', { class: 'bs-vs' }, 'vs'), co);
   }
-  return h('div', { class: 'bf-sum', 'aria-label': 'Total Might at this battlefield' }, chip('opp', o, 1 - me), chip('me', m, me));
+  return h('div', { class: 'bf-sum', 'aria-label': 'Total Might at this battlefield' }, o.n || m.n ? chip('opp', o, foeI()) : h('span'), extra.length ? h('span', { class: 'bsx-col' }, extra) : null, o.n || m.n ? chip('me', m, me) : h('span'));
 }
 function sdBanner(sd) { // v9: Showdown/Kampf an diesem Battlefield: Banner + Weiter/Passen-Knopf direkt hier
   const v = S.view, d = myDecision(); const pass = d && d.kind === 'priority' && (v.legal || []).find(a => a.type === 'pass');
   const lab = (v.chain && v.chain.length) ? 'Pass' : 'Continue';
   return h('div', { class: 'sd-banner' + (sd.combat ? ' combat' : '') }, h('b', null, sd.combat ? '⚔ Combat here' : '⚑ Showdown here'),
     sd.combat && sd.attacker != null ? h('small', { class: 'sd-who', title: 'Attacker: ' + (sd.attacker === v.me ? 'You' : pn(sd.attacker)) }, 'Atk: ' + (sd.attacker === v.me ? 'You' : pn(sd.attacker))) : null,
-    h('small', { class: 'sd-state', title: pass ? lab + ' (main action button)' : '' }, pass ? 'Your call' : (d ? '' : 'Opponent\'s turn')));   // eine Hauptaktion: der grosse Knopf unten rechts (Continue / Pass)
+    h('small', { class: 'sd-state', title: pass ? lab + ' (main action button)' : '' }, pass ? 'Your call' : (d ? '' : isTeam(v) && v.decision ? pn(v.decision.player) + ' to act' : 'Opponent\'s turn')));   // eine Hauptaktion: der grosse Knopf unten rechts (Continue / Pass)
 }
 function bfEl(bf) {
   const v = S.view, me = v.me; const inf = ci(bf.card.defId);
-  const ctl = bf.controller == null ? 'none' : bf.controller === me ? 'me' : 'opp';
+  const ctl = bf.controller == null ? 'none' : ally(bf.controller, me) ? 'me' : 'opp';
   const dests = selDests() || dragDests();
   const ok = dests && dests.has(bf.id);
   const d = myDecision(); const pks = bfPickSet(); const cand = !!(d && (candSet(d).has(bf.id) || (pks && pks.has(bf.id))));
   const sd = v.showdown && v.showdown.bf === bf.id ? v.showdown : null;
-  const oppU = (bf.units || []).filter(u => u.controller !== me), myU = (bf.units || []).filter(u => u.controller === me);
-  const ctlLabel = ctl === 'me' ? 'You control' : ctl === 'opp' ? pn(1 - me) + ' controls' : 'Uncontrolled';
+  const oppU = (bf.units || []).filter(u => !ally(u.controller, me)), myU = (bf.units || []).filter(u => ally(u.controller, me));
+  const ctlLabel = ctl === 'none' ? 'Uncontrolled' : bf.controller === me ? 'You control' : pn(bf.controller) + ' controls';
   const cardW = cardEl(bf.card, { size: 'bfc', zone: 'bfcard' });
   cardW.classList.add('bfc');
   const comb = sd && sd.combat;
@@ -2553,16 +2630,19 @@ function bfEl(bf) {
   return h('div', Object.assign({ class: 'bf ctl-' + ctl + (bf.card.token ? ' tokbf' : '') + (S.ambBf && S.ambBf.has(bf.id) ? ' amb-ok' : '') + (bf.replaced ? ' replaced' : '') + (bf.contested ? ' contested' : '') + (ok ? ' dest-ok' : '') + (cand ? ' cand' + (pks ? ' bfpick' : '') + (S.tsel.indexOf(bf.id) >= 0 ? ' picked' : '') : (pks ? ' bfnopick' : '')) + (sd ? ' sd' : '') + (comb ? ' combat' : '') + (barts ? ' has-art' : ''), 'data-bf': bf.id, 'data-dest': bf.id, 'data-target-id': bf.id }, barts ? { style: { '--bfart': 'url("' + barts + '")' } } : {}, cand && pks ? { role: 'button', tabindex: '0', 'aria-label': 'Choose ' + inf.name, 'data-bfpick': bf.id } : {}),
     cand && pks ? h('div', { class: 'bf-choose', 'aria-hidden': 'true' }, S.tsel.indexOf(bf.id) >= 0 ? 'Chosen' : 'Choose') : null,
     h('div', { class: 'bf-card' },
-      h('div', { class: 'bf-name', title: inf.name }, inf.name),
+      h('div', { class: 'bf-name', title: inf.name + bfExtraTip(bf) }, inf.name),
+      h('div', { class: 'bf-tagslot' }, bfTagsEl(bf)),
       bf.replaced && bf.replaced.defId ? h('div', { class: 'bf-repl', 'data-def-id': bf.replaced.defId, title: 'Replaced: ' + ci(bf.replaced.defId).name + ' (swaps back as soon as the token effect allows it)' }, h('i', null, '↺'), ' replaced: ' + snip(ci(bf.replaced.defId).name, 16)) : (bf.card.token ? h('div', { class: 'bf-repl tok', title: 'Token battlefield' }, 'Token') : null),
       h('div', { class: 'bfwrap' },
         cardW),
-      (bf.gear || []).length ? h('div', { class: 'bf-gear', title: 'Gear at this battlefield (Deploy)' }, (bf.gear || []).map(g => zoneCard(g, 'gear', bf.id))) : null,
+      (bf.gear || []).length ? h('div', { class: 'bf-gear', title: 'Gear at this battlefield (Deploy)' }, (bf.gear || []).map(g => { const w = zoneCard(g, 'gear', bf.id), own = ally(g.controller != null ? g.controller : g.owner, me);
+        w.classList.add('dpl', own ? 'mine' : 'opp'); w.appendChild(h('i', { class: 'dpl-stand', 'aria-hidden': 'true' }, h('u', null, '\u2699'), h('b', null, 'Deploy'))); return w; })) : null,
       (bf.hidden || []).length ? h('div', { class: 'bf-hid', title: 'Facedown cards (Hidden)' }, h('div', { class: 'hid-lab' }, eyeSlashIcon(12), 'Hidden'), (bf.hidden || []).map(hc => {
         const mineH = hc.owner === me && !hc.hidden;
         const w = mineH ? zoneCard(hc, 'hid', 'hidden') : backEl('hid', hc.id); const dd = myDecision(), now = mineH && !!(dd && (dd.kind === 'main' || dd.kind === 'priority') && S.plays[hc.id]);
-        w.classList.add('hid-slot', mineH ? 'mine' : 'opp'); if (now) w.classList.add('react-now'); w.title = mineH ? 'Hidden (face down) – ' + ci(hc.defId).name + '. Only you can see it; you can play it later for free on this battlefield' + (now ? ' (playable now as a Reaction, free).' : '.') : 'Facedown card of ' + pn(hc.owner);
-        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('span', { class: 'hid-ribbon' }, 'Hidden')));
+        w.classList.add('hid-slot', mineH ? 'mine' : 'opp', ally(hc.owner, me) ? 'own-me' : 'own-opp'); if (now) w.classList.add('react-now'); w.title = mineH ? 'Hidden (face down) – ' + ci(hc.defId).name + '. Only you can see it; you can play it later for free on this battlefield' + (now ? ' (playable now as a Reaction, free).' : '.') : 'Facedown card of ' + pn(hc.owner);
+        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-rune' }), h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('i', { class: 'hid-shim' }), h('span', { class: 'hid-ribbon' }, 'Hidden')));
+        w.appendChild(h('span', { class: 'hid-badge', 'aria-hidden': 'true' }, eyeSlashIcon(11)));
         if (mineH) w.appendChild(h('span', { class: 'hid-peek', 'aria-hidden': 'true' }, cardEl({ defId: hc.defId, id: 'hp' + hc.id }, { size: 'tgt', noId: true, defOnly: true })));
         if (now) w.appendChild(h('span', { class: 'hid-play' }, 'Free Reaction'));
         return w; })) : null),
@@ -2576,21 +2656,41 @@ function bfEl(bf) {
           sd && sd.attacker != null ? h('small', null, 'Attacker: ' + (sd.attacker === me ? 'You' : pn(sd.attacker))) : null)),
       h('div', { class: 'bf-side me' }, unitsRow(myU, bf.id))));
 }
+const oppOrder = i => (i - S.view.me + 4) % 4;   // 2v2: the next player sits on the left, the previous one on the right
+function teamRows(v, mine) { // 2v2: two half-width seats per side (you + teammate at the bottom, both opponents on top)
+  const seats = mine ? [v.me, v.mate] : v.opponents.slice().sort((a, b) => oppOrder(a) - oppOrder(b));
+  const rr = h('div', { class: 't2-pair t2-runes ' + (mine ? 'me' : 'opp') }, seats.map(i => runeRow(v.players[i], i, seatCls(i))));
+  const br = h('div', { class: 't2-pair t2-bases ' + (mine ? 'me' : 'opp') }, seats.map(i => baseRow(i, i === v.me)));
+  return mine ? [br, rr] : [rr, br];
+}
+function teamTools() { // invite the teammate (CR 316.5.b.1) and show hands (CR 491.8.f)
+  const v = S.view, me = v.me, mate = v.mate, p = v.players[mate], mine = v.players[me];
+  const inv = (v.legal || []).some(a => a.type === 'invite');
+  const shown = (p.hand || []).filter(c => c.defId), n = p.handCount != null ? p.handCount : (p.hand || []).length;
+  const over = v.phase === 'gameover' || v.phase === 'mulligan' || !!v.setup;
+  if (over) return null;
+  return h('div', { class: 't2-tools' },
+    inv ? h('button', { class: 'btn sm primary', 'data-act': 'invite', title: 'Pass priority to ' + pn(mate) + ' so they can play a spell or use an ability during your turn', onclick: () => send({ type: 'invite' }) }, 'Invite ' + pn(mate)) : null,
+    h('button', { class: 'btn sm' + (mine.shareHand ? ' on' : ''), 'data-act': 'share-hand', 'aria-pressed': mine.shareHand ? 'true' : 'false', title: 'Teammates may show each other their hands. Opponents never see them.', onclick: () => send({ type: 'shareHand', on: !mine.shareHand }) }, mine.shareHand ? 'Your hand: shown to ally' : 'Show my hand to ally'),
+    h('div', { class: 't2-mhand', title: pn(mate) + (shown.length ? ' shows you their hand' : ' keeps their hand private') }, h('small', null, pn(mate) + ' · ' + n + (n === 1 ? ' card' : ' cards') + (shown.length || !n ? '' : ' (not shown)')),
+      shown.length ? h('div', { class: 't2-mcards' }, shown.map(c => cardEl({ defId: c.defId, id: 'mh' + c.id }, { size: 'tgt', noId: true, defOnly: true }))) : null));
+}
 function renderTable() {
   const v = S.view, E = S.el, me = v.me, opp = 1 - me; const pt = S.pf ? () => performance.now() : () => 0, tp = (k, t0) => { if (S.pf) { const P = S.pfp = S.pfp || {}, d = performance.now() - t0, e = P[k] = P[k] || [0, 0]; e[0] += d; e[1] = Math.max(e[1], d); } }; let tt = pt();
   const mp = v.players[me], op = v.players[opp];
   const dcs0 = myDecision();
-  const tbl = h('div', { class: 'table' + (S.drag && S.drag.spell ? ' drop-any' : '') + (dcs0 && dcs0.isCost ? ' cost-sel' : '') + (dcs0 && dcs0.kind === 'targets' && /^(Equip|Weaponmaster|Quick-Draw)/i.test(dcs0.prompt || '') ? ' equip-sel' : '') + (v.active === me ? ' my-turn' : ' opp-turn') },
+  const tbl = h('div', { class: 'table' + (isTeam(v) ? ' t2' : '') + (S.drag && S.drag.spell ? ' drop-any' : '') + (dcs0 && dcs0.isCost ? ' cost-sel' : '') + (dcs0 && dcs0.kind === 'targets' && /^(Equip|Weaponmaster|Quick-Draw)/i.test(dcs0.prompt || '') ? ' equip-sel' : '') + (v.active === me ? ' my-turn' : ' opp-turn') },
     hallEl(),
     h('div', { class: 'bd3d' },
       h('i', { class: 'bd-front', 'aria-hidden': 'true' }),
       h('div', { class: 'tboard' },
         h('i', { class: 'bd-orn tl' }), h('i', { class: 'bd-orn tr' }), h('i', { class: 'bd-orn bl' }), h('i', { class: 'bd-orn br' }),
-        runeRow(op, opp, 'opp'), baseRow(opp, false),
-        h('div', { class: 'lanes n' + v.battlefields.length }, (me === 1 ? v.battlefields.slice().reverse() : v.battlefields).map(bfEl)),   // real table: the battlefield on the host's left is on the guest's right (point symmetry)
-        baseRow(me, true), runeRow(mp, me, 'me'),
+        isTeam(v) ? teamRows(v, false) : [runeRow(op, opp, 'opp'), baseRow(opp, false)],
+        h('div', { class: 'lanes n' + v.battlefields.length }, (me & 1 ? v.battlefields.slice().reverse() : v.battlefields).map(bfEl)),   // real table: the battlefield on the host's left is on the guest's right (point symmetry)
+        isTeam(v) ? teamRows(v, true) : [baseRow(me, true), runeRow(mp, me, 'me')],
         h('i', { class: 'bd-light' }))),
-    oppHand(op),
+    isTeam(v) ? teamTools() : null,
+    isTeam(v) ? v.opponents.slice().sort((a, b) => oppOrder(a) - oppOrder(b)).map(i => oppHand(v.players[i], i)) : oppHand(op),
     h('div', { class: 'hand-me' + (S.handSplit ? ' hs-on' : '') }, handEl(mp), S.handSplit ? handGroupsEl(mp.hand || []) : null, (mp.hand || []).length > 1 ? sortBtn() : null, (mp.hand || []).length > 0 ? splitBtn() : null));
   tp('t.build', tt); tt = pt();
   if (E.table.classList.contains('table') && E.table.firstChild && !E.table.querySelector(':scope > .loading')) morphEl(E.table, tbl); else { E.table.replaceWith(tbl); E.table = tbl; }
@@ -2767,14 +2867,15 @@ function endVs() {
 function renderVs(v) {
   const host = S.el.start, st = S.st; host.style.display = ''; host.className = 'start-host vs';
   if (st.vsBox) return;
-  const a = vsInfo(v.me), b = vsInfo(1 - v.me);
-  st.vsBox = h('div', { class: 'vs-box' }, h('h2', null, 'Duel'),
-    h('div', { class: 'vs-row' }, vsSide(a), h('div', { class: 'vs-mid' }, h('i', { class: 'vs-bolt' }), h('b', null, 'VS')), vsSide(b)),
+  const team = isTeam(v), side = seats => seats.map(i => { const x = vsSide(vsInfo(i)); if (team) { x.classList.remove('me', 'opp'); x.classList.add(ally(i, v.me) ? 'me' : 'opp'); x.querySelector('.vs-who').textContent = i === v.me ? 'You' : ally(i, v.me) ? 'Teammate' : 'Opponent'; } return x; });
+  st.vsBox = h('div', { class: 'vs-box' + (team ? ' t2' : '') }, h('h2', null, team ? '2 vs 2' : 'Duel'),
+    h('div', { class: 'vs-row' }, side(team ? [v.me, v.mate] : [v.me]), h('div', { class: 'vs-mid' }, h('i', { class: 'vs-bolt' }), h('b', null, 'VS')), side(team ? v.opponents : [1 - v.me])),
     h('div', { class: 'st-btns' }, h('button', { class: 'btn big primary', 'data-act': 'vs-go', onclick: () => { sfx('click'); endVs(); } }, 'Let\'s go – roll the dice')));
   clear(host).append(st.vsBox); host.onclick = null; sfx('chain');
   requestAnimationFrame(() => st.vsBox.querySelectorAll('.ctext').forEach(el => { let f = 1; el.style.setProperty('--tf', '1'); while (el.scrollHeight > el.clientHeight + 1 && f > .35) { f -= .05; el.style.setProperty('--tf', f.toFixed(2)); } }));
   st.vsT = setTimeout(endVs, S.quick ? 1800 : (S.fxOn ? 4200 : 2600));
 }
+function diceName(v, i) { return isTeam(v) ? (i === (v.me & 1) ? 'Your team' : 'Opponents') : (i === v.me ? 'You' : pn(i)); }   // 2v2: the roll is per team (dice index = team)
 function renderStart(v, su) {
   const host = S.el.start, st = S.st, me = v.me; if (!st) return;
   if (st.vsOn === undefined) st.vsOn = true;
@@ -2785,13 +2886,13 @@ function renderStart(v, su) {
     const R = clamp(Math.round(Math.min(window.innerHeight * .15, window.innerWidth * .11)), 48, 110); st.R = R;
     st.cv = h('canvas', { class: 'dice-cv', width: Math.round(R * 6.4), height: Math.round(R * 3.1) });
     st.vals = [h('b', { class: 'dval' }, '?'), h('b', { class: 'dval' }, '?')];
-    st.cols = [0, 1].map(i => h('div', { class: 'dcol ' + (i === me ? 'me' : 'opp') }, h('span', { class: 'dn' }, i === me ? 'You' : pn(i)), st.vals[i]));
+    st.cols = [0, 1].map(i => h('div', { class: 'dcol ' + (i === (isTeam(v) ? me & 1 : me) ? 'me' : 'opp') }, h('span', { class: 'dn' }, diceName(v, i)), st.vals[i]));
     st.note = h('div', { class: 'dnote' });
     st.stage = h('div', { class: 'st-stage' });
     st.box = h('div', { class: 'start-box' }, h('h2', null, 'Game start'), h('div', { class: 'dice-wrap' }, st.cv, h('div', { class: 'dcols', style: { width: st.cv.width + 'px' } }, st.cols)), st.note, st.stage);
     clear(host).append(st.box);
   }
-  if (v.dice && !st.diceShown) { st.diceShown = true; st.cols.forEach((c, i) => { c.querySelector('.dn').textContent = i === me ? 'You' : pn(i); }); startDice(v); }
+  if (v.dice && !st.diceShown) { st.diceShown = true; st.cols.forEach((c, i) => { c.querySelector('.dn').textContent = diceName(v, i); }); startDice(v); }
   if (!v.dice) st.diceDone = true;
   const d = myDecision(); const step = d && d.setupStep;
   st.box.classList.toggle('dice-done', su.stage === 'bf' && st.diceDone);
@@ -2820,6 +2921,7 @@ function renderStart(v, su) {
 function startReveal(v) { // beide Battlefields gleichzeitig aufdecken, danach landen die Szenen
   const host = S.el.start, st = S.st; st.reveal = true; S.sceneHold = true;
   const me = v.me, bfs = (v.battlefields || []).slice().sort((a, b) => a.id < b.id ? -1 : 1);
+  if (isTeam(v)) { st.reveal = false; st.done = true; host.style.display = 'none'; S.sceneHold = false; S.landBf = {}; bfs.forEach(b => { S.landBf[b.id] = 1; }); syncScenes(); return; }   // 2v2: the battlefields are chosen at random, no pick and no reveal
   const mine = bfs.find(b => b.id === 'bf' + me) || bfs[me], theirs = bfs.find(b => b.id === 'bf' + (1 - me)) || bfs[1 - me];
   if (!mine || !theirs) { st.reveal = false; st.done = true; host.style.display = 'none'; S.sceneHold = false; S.landBf = {}; (v.battlefields || []).forEach(b => { S.landBf[b.id] = 1; }); syncScenes(); return; }
   host.style.display = ''; host.className = 'start-host reveal'; clear(host);
@@ -3023,7 +3125,7 @@ function captionFor(it) {
   return whoName(it.controller) + ' ' + playVerb(it) + ' ' + nm;
 }
 function oppHandRect(pi) { // Position der Gegnerhand (Quelle fuer fliegende Karten ohne eigenes Element)
-  const n = S.root.querySelector('.rrow.opp .ohand') || S.root.querySelector('.ohand'); const r = n && n.getBoundingClientRect();
+  const n = (isTeam() && S.root.querySelector('.ohand[data-owner="' + pi + '"]')) || S.root.querySelector('.rrow.opp .ohand') || S.root.querySelector('.ohand'); const r = n && n.getBoundingClientRect();
   return r && r.width ? { left: r.left + r.width * 0.45 - 20, top: r.top + r.height / 2 - 28, width: 40, height: 56 } : null;
 }
 function beamFx(a, b, col, delay, dur) { // Lichtstrahl zwischen Quelle und Kettenelement
@@ -3294,8 +3396,23 @@ function stageBeam(srcEl, tx, ty, col) {
   svg.appendChild(sv('path', { d, class: 'beam-core', fill: 'none', stroke: '#fff', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-dasharray': '10 18' }));
   svg.appendChild(sv('circle', { cx: a.x, cy: a.y, r: 7, fill: 'rgba(' + rc + ',.9)' }));
 }
+// Docked showcase: while I have to decide, the trigger card never sits over the board. It shrinks into the free spot closest to the top centre; hovering (or tapping) the mini card enlarges it.
+function dockSpot(w, hh, keep) {
+  const tb = S.el.table.getBoundingClientRect(), hd = S.el.header ? S.el.header.getBoundingClientRect().bottom : 0, W = window.innerWidth, H = window.innerHeight;
+  const boxes = []; S.root.querySelectorAll('.card, .hid-slot, button, .bf-name, .bf-tags, .bf-sum .bs, .bf-sum .bsx, .chain > *, .rbar > *, .flag, .zlabel, .header > *, .rune').forEach(n => { if (n.closest('.stage-host, .fx-layer, .modal-back, .preview')) return; const r = n.getBoundingClientRect(); if (r.width > 2 && r.height > 2) boxes.push(r); });
+  if (keep && keep.x + w <= W && keep.y + hh <= H && !boxes.some(r => Math.min(keep.x + w, r.right) > Math.max(keep.x, r.left) && Math.min(keep.y + hh, r.bottom) > Math.max(keep.y, r.top))) return { x: keep.x, y: keep.y, overlap: 0 };   // stay put while the spot is still free
+  let best = null; const px = tb.left + tb.width / 2 - w / 2, py = Math.max(hd, tb.top) + 4;
+  for (let y = Math.max(2, hd + 2); y <= H - hh - 2; y += 8) for (let x = 2; x <= W - w - 2; x += 8) {
+    let o = 0; for (let i = 0; i < boxes.length; i++) { const r = boxes[i], ox = Math.min(x + w, r.right) - Math.max(x, r.left), oy = Math.min(y + hh, r.bottom) - Math.max(y, r.top); if (ox > 0 && oy > 0) o += ox * oy; }
+    const score = o * 1000 + Math.abs(x - px) + Math.abs(y - py) * 1.6;
+    if (!best || score < best.score) best = { x, y, score, overlap: o };
+  }
+  return best || { x: W - w - 4, y: hd + 4 };
+}
+function dockReveal() { const n = S.rvStayEl; if (!n) return; const d = myDecision(); n.classList.toggle('docked', !!(d && !d.waiting && (d.kind === 'priority' || d.kind === 'targets'))); }
 function renderStage() {
-  const host = S.el.stage; if (!host) return; const v = S.view, d = myDecision();
+  const host = S.el.stage; if (!host) return; const v = S.view, d = myDecision(); dockReveal();
+  const prevBox = host.style.display !== 'none' && host.firstChild ? host.firstChild.getBoundingClientRect() : null;
   S.stageOn = false; if (S.el.game) S.el.game.classList.remove('stage-on');
   if (S.el.table) S.el.table.querySelectorAll('.stage-src').forEach(n => n.classList.remove('stage-src'));
   if (!v || !d || d.kind !== 'priority' || !(v.chain && v.chain.length) || !S.el.table) { host.style.display = 'none'; clear(host); S.stageKey = null; if (S.el.beam) S.el.beam.style.display = 'none'; return; }
@@ -3311,10 +3428,28 @@ function renderStage() {
   const cy = Math.max(top + cardH / 2, Math.min(bot - cardH / 2, lrr.top + lrr.height / 2)); host.style.top = cy.toFixed(0) + 'px';
   const cap = h('div', { class: 'stage-cap' }, h('i', null, srcInfo(it).ic), ' ', stageLine(it), it.why ? h('small', { class: 'stage-why' }, (TRIG_LBL[it.trigger] && it.kind === 'trigger' ? TRIG_LBL[it.trigger] + ' – ' : 'Because: ') + String(it.why).replace(/\.$/, '')) : null);
   host.append(h('div', { class: 'stage-card k-' + o.type + ' ' + (mine ? 'mine' : 'opp') + (fresh ? ' in' : ''), style: { '--ab': o.col } }, chainFace(it, 'show'), cap));
+  // dock: full-size layout is measured, then scaled down and moved to a free spot
+  host.classList.add('docked'); host.classList.toggle('peek', !!S.stagePeek && S.stagePeek === it.id);
+  const card = host.firstChild, full = card.firstChild, fw = full.offsetWidth || sw, fh = full.offsetHeight || sw * 1.396;
+  const mw = Math.round(clamp(window.innerHeight * .1, 44, 92)), k = mw / fw, mh = Math.round(fh * k);
+  const spot = dockSpot(mw, mh, S.dockAt);
+  S.dockAt = spot; host.style.left = '0px'; host.style.top = '0px'; host.style.translate = spot.x + 'px ' + spot.y + 'px'; host.style.width = mw + 'px'; host.style.height = mh + 'px';
+  const bw = card.offsetWidth || fw, bh = card.offsetHeight || cardH, big = Math.min(1.3, (window.innerHeight - 16) / bh);
+  const ex = clamp(spot.x + mw / 2 - bw * big / 2, 8, window.innerWidth - bw * big - 8) - spot.x, ey = clamp(spot.y, 8, window.innerHeight - bh * big - 8) - spot.y;
+  const off = (card.offsetWidth - fw) / 2 * k;
+  card.style.setProperty('--dock', 'translate(' + (-off).toFixed(1) + 'px,0) scale(' + k.toFixed(3) + ')'); card.style.setProperty('--peek', 'translate(' + ex.toFixed(1) + 'px,' + ey.toFixed(1) + 'px) scale(' + big.toFixed(3) + ')');
+  const hitBox = h('button', { type: 'button', class: 'stage-hit', 'data-act': 'stage-peek', 'aria-label': 'Show the card that is waiting to resolve', onpointerenter: ev => { if (ev.pointerType !== 'touch') { S.stagePeek = it.id; host.classList.add('peek'); } }, onpointerleave: ev => { if (ev.pointerType !== 'touch') { S.stagePeek = null; host.classList.remove('peek'); } },
+    onclick: ev => { ev.stopPropagation(); if (!S.touch) return; const on = !host.classList.contains('peek'); S.stagePeek = on ? it.id : null; host.classList.toggle('peek', on); clearTimeout(S.peekT); if (on) S.peekT = setTimeout(() => { S.stagePeek = null; host.classList.remove('peek'); }, 2600); } });
+  host.append(hitBox);
+  // board cards may still be gliding into place: look again once they have settled
+  clearTimeout(S.dockT); S.dockT = setTimeout(() => { if (!S.stageOn || S.stageKey !== it.id || !S.el.table) return; const q = dockSpot(mw, mh, S.dockAt); if (!q.overlap || Math.abs(q.x - spot.x) + Math.abs(q.y - spot.y) < 4) { const r = hitBox.getBoundingClientRect(); if (![...S.root.querySelectorAll('.hid-slot, .hand-me .card, .lanes .card')].some(n => { const b = n.getBoundingClientRect(); return Math.min(r.right, b.right) - Math.max(r.left, b.left) > 2 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 2; })) return; } S.dockAt = q; host.style.translate = q.x + 'px ' + q.y + 'px'; }, 800);
+  // smooth shrink: from the middle of the table (new item) or from where the card was before
+  const was = fresh ? { left: tr.left + tr.width / 2 - fw / 2, top: cy - fh / 2, width: fw } : prevBox;
+  if (was && card.animate && S.fx !== 'aus' && !host.classList.contains('peek') && (fresh || Math.abs(was.left - spot.x) + Math.abs(was.top - spot.y) > 6)) card.animate([{ transform: 'translate(' + (was.left - spot.x).toFixed(1) + 'px,' + (was.top - spot.y).toFixed(1) + 'px) scale(' + (was.width / fw).toFixed(3) + ')', opacity: fresh ? 0 : 1 }, { opacity: 1, offset: .25 }, { transform: getComputedStyle(card).transform, opacity: 1 }], { duration: 420, delay: fresh ? 260 : 0, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
   if (o.type !== 'hand') {
     const srcEl = S.el.table.querySelector('[data-fx="' + (it.originId || it.sourceId || it.cardId) + '"]');
     if (srcEl) { srcEl.classList.add('stage-src'); srcEl.style.setProperty('--sg', o.col); }
-    if (o.type === 'trigger') stageBeam(srcEl, tr.left + tr.width / 2, cy - 20, hexRgb(o.col)); else if (S.el.beam) S.el.beam.style.display = 'none';
+    if (o.type === 'trigger') stageBeam(srcEl, spot.x + mw / 2, spot.y + mh / 2, hexRgb(o.col)); else if (S.el.beam) S.el.beam.style.display = 'none';
   } else if (S.el.beam) S.el.beam.style.display = 'none';
 }
 
@@ -3322,8 +3457,8 @@ function renderStage() {
    Showdown = Fokus-Halter + Einsatz (Battlefield, Might-Summen). Blockiert das Brett nicht (nur Knopf/Leiste klickbar, kompakt). */
 function sdStake(sd) {
   const v = S.view, bf = sd && v.battlefields.find(b => b.id === sd.bf); if (!bf) return null;
-  const tot = [0, 0]; (bf.units || []).forEach(u => { const cc = v.computed && v.computed[u.id]; const m = cc && cc.might != null ? cc.might : (ci(u.defId) || {}).might || 0; const o = u.controller; if (o === 0 || o === 1) tot[o] += m; });
-  return { name: bfName(sd.bf), mine: tot[v.me], opp: tot[1 - v.me], combat: !!sd.combat };
+  const tot = [0, 0]; (bf.units || []).forEach(u => { const cc = v.computed && v.computed[u.id]; const m = cc && cc.might != null ? cc.might : (ci(u.defId) || {}).might || 0; const o = u.controller; if (o != null) tot[o & 1] += m; });
+  return { name: bfName(sd.bf), mine: tot[v.me & 1], opp: tot[1 - (v.me & 1)], combat: !!sd.combat };
 }
 function renderReact() {
   const el = S.el.rbar; if (!el) return; const v = S.view, root = S.root;
@@ -3595,7 +3730,7 @@ function promptEl() {
   if (!d) { txt.append('…'); return box; }
   if (d.waiting || d.player !== v.me) {
     box.classList.add('waiting');
-    txt.append(h('span', null, (v.chain && v.chain.length ? 'Opponent is responding' : 'Opponent\'s turn')), h('span', { class: 'dots' }, h('i'), h('i'), h('i')));
+    txt.append(h('span', null, isTeam(v) ? pn(d.player) + (v.chain && v.chain.length ? ' is responding' : ' is playing') : (v.chain && v.chain.length ? 'Opponent is responding' : 'Opponent\'s turn')), h('span', { class: 'dots' }, h('i'), h('i'), h('i')));
     return box;
   }
   const legalHas = t => (v.legal || []).some(a => a.type === t);
@@ -3605,7 +3740,7 @@ function promptEl() {
   const ctx = S.apCtx && (d.kind === 'targets' || d.kind === 'option' || d.kind === 'pay') ? S.apCtx : null;   // v12: Auswahl nach einem Fähigkeiten-Knopf: sagt, wofür
   if (ctx) txt.append(h('span', { class: 'apctx' }, '⚡ ' + String(ctx.name).split(',')[0] + ' – ' + snip(String(ctx.text).replace(/[.:]+$/, ''), 30) + ' → '));
   txt.append(d.isCost && !/^Kosten/i.test(d.prompt || '') ? 'Choose cost: ' + (d.prompt || '') : (d.prompt || ''));
-  const KNOWN = { tapRune: 1, recycleRune: 1, play: 1, move: 1, hide: 1, activate: 1, endTurn: 1, pass: 1, concede: 1, undo: 1, choose: 1, option: 1, cancel: 1, assign: 1 };
+  const KNOWN = { invite: 1,  tapRune: 1, recycleRune: 1, play: 1, move: 1, hide: 1, activate: 1, endTurn: 1, pass: 1, concede: 1, undo: 1, choose: 1, option: 1, cancel: 1, assign: 1 };
   if (d.kind === 'main') {
     if (S.sel.length) { sub.textContent = S.sel.length + ' unit' + (S.sel.length > 1 ? 's' : '') + ' selected – drag them or click a highlighted destination: ' + [...(selDests() || [])].map(t => t === 'base' ? 'Base' : bfName(t)).join(', '); txt.appendChild(sub); B('Deselect', '', () => { S.sel = []; refresh(); }, { cancel: true, act: 'clear-sel' }); }
     else { txt.textContent = ''; if (lsGet('rb.hintdone', '') !== '1') { sub.textContent = 'Drag cards from your hand into your base or onto a battlefield.'; txt.appendChild(sub); } box.classList.add('quiet'); }
@@ -3819,8 +3954,8 @@ function updateLog() {
   log.forEach(en => {
     if (en.n <= S.logLast) return;
     if (en.turn !== S.logTurn) { S.logTurn = en.turn; S.logGrp = null; E.log.appendChild(h('div', { class: 'lg-turn' }, 'Turn ' + en.turn)); }
-    const k = en.kind || 'info', side = en.player === v.me ? ' me' : en.player === 1 - v.me ? ' opp' : '';
-    const who = en.player === 0 || en.player === 1 ? h('span', { class: 'lg-who' + side }, en.player === v.me ? 'You' : pn(en.player)) : null;
+    const k = en.kind || 'info', side = en.player == null ? '' : ally(en.player, v.me) ? ' me' : ' opp';
+    const who = typeof en.player === 'number' ? h('span', { class: 'lg-who' + side }, en.player === v.me ? 'You' : pn(en.player)) : null;
     const ln = (cls) => h('div', { class: cls + ' k-' + k + side }, h('i', { class: 'lg-ico' }, LG_ICO[k] || '•'), h('span', { class: 'lg-t' }, richText(String(en.text || ''))), en.why ? h('span', { class: 'lg-why' }, en.why) : null);
     if (k === 'phase') { S.logGrp = null; E.log.appendChild(ln('lg')); }
     else if (LG_HEAD.test(k) || !S.logGrp || (S.logGrp.p !== en.player && en.player != null && S.logGrp.p != null && !/^(effect|damage|death|dead|draw|score|zoned|might|control|resolve|replace|repeat)$/.test(k))) {
@@ -4529,7 +4664,7 @@ function track(a) {
 function skipFx(soft) {
   // soft (Klick/Tipp waehrend Fluegen): Kartenfluege laufen in ~0,1 s zu Ende statt hart an ihr Ziel zu springen (sonst "springen die Karten" bei jedem schnellen Folgeklick); der Rest wird sofort beendet
   if (!S.el.fx) return;
-  EFX.clear(); capReset(); S.capQ = {};
+  EFX.clear(); capReset(); S.capQ = {}; (S.rcT || []).forEach(clearTimeout); S.rcT = [];
   const as = S.anims.splice(0), keep = [];
   as.forEach(a => { try {
     const t = a.effect && a.effect.target;
@@ -4825,6 +4960,7 @@ function zoneRectOf(zone, pi, id, cur) {
   if (zone === 'trash') return q('[data-pk="trash"][data-owner="' + pi + '"]') || q('[data-pile="trash"][data-owner="' + pi + '"]');
   if (zone === 'banished') return q('[data-pile="banished"][data-owner="' + pi + '"]') || q('[data-pile="trash"][data-owner="' + pi + '"]');
   if (zone === 'hand') return mine ? handRect() : oppHandRect(pi);
+  if (isTeam(v) && (zone === 'runes' || zone === 'base' || zone === 'legend' || zone === 'championZone')) return q('.brow[data-seat="' + pi + '"] ' + (zone === 'runes' ? '.runes' : zone === 'base' ? '.base' : '.zones'));
   if (zone === 'runes') return q('.rlane.' + (mine ? 'me' : 'opp') + ' .runes');
   if (zone === 'base') return q('.brow.' + (mine ? 'me' : 'opp') + ' .base');
   if (/^bf\d/.test(zone)) return q('.bf[data-bf="' + zone + '"] .bfc') || q('.bf[data-bf="' + zone + '"]');
@@ -4891,6 +5027,71 @@ function revealFx(ev, delay, hold) { // Aufgedeckte Karten gross in der Mitte, f
   pa.addEventListener('finish', () => pl.remove()); pa.addEventListener('cancel', () => pl.remove()); track(pa);
   sfx('hand', delay + 300, { pan: 0 });
   return dur;
+}
+// --- Reveal -> count -> result (e.g. Teemo, Strategist): cards flip one by one, every counting card pops "+1" which flies into a running total at the source, then the total is fired at the target
+const RC = { intro: 520, step: 470, flip: 280, pop: 300, fly: 340, hold: 450, shot: 420, out: 750 };
+function revealCountPlan(n, s) { const last = RC.intro + Math.max(0, n - 1) * RC.step, sum = last + RC.flip + RC.pop + RC.fly + 60; const shot = sum + RC.hold; return { s, sum: sum * s, shot: shot * s, hit: (shot + RC.shot) * s, dur: (shot + RC.shot + RC.out) * s }; }
+function rcTimer(fn, ms) { (S.rcT = S.rcT || []).push(setTimeout(fn, ms)); }
+function revealCountSeq(ev, dmg, delay, P, srcRect, tgtRect) {
+  const cards = (ev.cards || []).filter(c => c && c.defId), n = cards.length; if (!n) return;
+  const cnt = ev.count, hit = new Set(cnt.ids || []), per = cnt.per || 1, s = P.s;
+  const tb = S.el.table.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight;
+  const cw = Math.round(clamp(Math.min(H * .2, tb.width * .7 / (n * 1.14)), 62, 165)), ch = cw * 1.396, gap = cw * .14, row = n * cw + (n - 1) * gap;
+  const cx = tb.left + tb.width / 2, cy = tb.top + tb.height * .42;
+  const src = srcRect && srcRect.width ? srcRect : { left: cx - 30, top: cy + ch / 2 + 20, width: 60, height: 60 };
+  const bs = clamp(H * .09, 44, 74);
+  let bx = src.left + src.width / 2, by = src.top - bs * .35;
+  if (by - bs / 2 < 4 || (by + bs / 2 > cy - ch / 2 && by - bs / 2 < cy + ch / 2 && bx + bs / 2 > cx - row / 2 && bx - bs / 2 < cx + row / 2)) { by = src.top + src.height + bs * .3; if (by - bs / 2 < cy + ch / 2 && by + bs / 2 > cy - ch / 2) by = cy + ch / 2 + bs * .75; }
+  bx = clamp(bx, bs, W - bs); by = clamp(by, bs / 2 + 4, H - bs / 2 - 4);
+  const layer = S.el.fx, anim = (el, kf, o) => track(el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.22,.8,.3,1)' }, o)));
+  const gone = (el, at) => { const a = anim(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 * s, delay: delay + at, fill: 'forwards', composite: 'replace' }); a.addEventListener('finish', () => el.remove()); };
+  const srcName = revealReason(ev), label = cnt.label || 'match';
+  const plate = h('div', { class: 'ghost rc-plate', 'data-rc': 'plate' }, (srcName ? srcName + ': ' : '') + '+' + per + ' for every ' + label + ' card');
+  plate.style.left = cx + 'px'; plate.style.top = Math.max(4, cy - ch / 2 - 40) + 'px'; layer.appendChild(plate);
+  anim(plate, [{ opacity: 0 }, { opacity: 1 }], { duration: 220 * s, delay }); gone(plate, P.shot - 100 * s);
+  const num = h('b', null, '0'), badge = h('div', { class: 'ghost rc-total', 'data-rc': 'total', 'data-n': '0' }, num, h('small', null, label));
+  badge.style.cssText = 'left:' + (bx - bs / 2) + 'px;top:' + (by - bs / 2) + 'px;width:' + bs + 'px;height:' + bs + 'px'; layer.appendChild(badge);
+  anim(badge, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.15)', offset: .7 }, { opacity: 1, transform: 'scale(1)' }], { duration: 320 * s, delay });
+  const from = zoneRectOf('deck', ev.player, null, null); let total = 0;
+  cards.forEach((c, i) => {
+    const x = cx - row / 2 + i * (cw + gap), y = cy - ch / 2, counts = hit.has(c.id);
+    const face = cardEl({ defId: c.defId, id: null }, { size: 'show', noId: true, defOnly: true }); face.style.cssText += ';--cw:' + cw + 'px;margin:0';
+    const back = h('i', { class: 'rc-back' }), nd = h('div', { class: 'ghost rc-card' + (counts ? ' counts' : ''), 'data-rc': 'card', 'data-def-id': c.defId, 'data-counts': counts ? '1' : '0' }, face, back);
+    nd.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + cw + 'px;height:' + ch + 'px'; layer.appendChild(nd);
+    const fx = from ? from.left + from.width / 2 - (x + cw / 2) : 0, fy = from ? from.top + from.height / 2 - (y + ch / 2) : 60;
+    anim(nd, [{ opacity: 0, transform: 'translate(' + fx + 'px,' + fy + 'px) scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 320 * s, delay: delay + i * 60 * s });
+    const F = (RC.intro + i * RC.step) * s;
+    anim(nd, [{ scale: '1 1' }, { scale: '0 1.08', offset: .5 }, { scale: '1 1' }], { duration: RC.flip * s, delay: delay + F, fill: 'none', easing: 'ease-in-out' });
+    anim(back, [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: delay + F + RC.flip * s / 2, fill: 'forwards' });
+    rcTimer(() => { nd.classList.add('face'); sfx('hand', 0, { pan: 0 }); }, delay + F + RC.flip * s / 2);
+    rcTimer(() => { nd.classList.add(counts ? 'lit' : 'dud'); }, delay + F + RC.flip * s);
+    if (counts) {
+      const at = F + RC.flip * s, px = x + cw / 2, py = y + ch * .38, one = h('div', { class: 'ghost rc-one', 'data-rc': 'one' }, '+' + per);
+      one.style.cssText = 'left:' + px + 'px;top:' + py + 'px'; layer.appendChild(one);
+      const T = (dx, dy, k) => 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')', tot = (RC.pop + RC.fly) * s;
+      const a = anim(one, [{ opacity: 0, transform: T(0, 0, .2) }, { opacity: 1, transform: T(0, -6, 1.45), offset: .2 }, { opacity: 1, transform: T(0, -10, 1.1), offset: RC.pop / (RC.pop + RC.fly) }, { opacity: 1, transform: T(bx - px, by - py, .6) }], { duration: tot, delay: delay + at, easing: 'cubic-bezier(.5,0,.6,1)' });
+      a.addEventListener('finish', () => one.remove()); a.addEventListener('cancel', () => one.remove());
+      rcTimer(() => { total += per; num.textContent = String(total); badge.setAttribute('data-n', String(total)); anim(badge, [{ scale: '1.35', filter: 'brightness(1.8)' }, { scale: '1', filter: 'none' }], { duration: 300 * s, fill: 'none' }); sfx('trigger', 0, {}); }, delay + at + tot);
+    }
+    gone(nd, P.sum + 250 * s);
+  });
+  const amount = dmg ? dmg.amount : 0;
+  rcTimer(() => {
+    if (amount && total && amount !== total) { num.textContent = String(amount); badge.setAttribute('data-n', String(amount)); badge.classList.add('bonus'); }
+    if (!total && !amount) badge.classList.add('zero');
+    anim(badge, [{ scale: '1' }, { scale: '1.5' }, { scale: '1.15' }], { duration: 400 * s, fill: 'forwards' });
+  }, delay + P.sum);
+  if (amount && tgtRect && tgtRect.width) {
+    const to = ctr(tgtRect), col = [190, 130, 255];
+    const orb = h('div', { class: 'ghost rc-orb', 'data-rc': 'shot' }, String(amount)); layer.appendChild(orb);
+    const T = (x, y, k) => 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) scale(' + k + ')';
+    const a = anim(orb, [{ opacity: 0, transform: T(bx, by, .6) }, { opacity: 1, transform: T(bx, by - 8, 1.25), offset: .15 }, { opacity: 1, transform: T(to.x, to.y, 1) }], { duration: RC.shot * s, delay: delay + P.shot, easing: 'cubic-bezier(.55,0,.8,.6)' });
+    a.addEventListener('finish', () => orb.remove()); a.addEventListener('cancel', () => orb.remove());
+    EFX.projectile({ x: bx, y: by }, to, col, { delay: delay + P.shot, dur: RC.shot * s, size: 10 });
+    floatText('-' + amount, 'dmg', tgtRect, delay + P.hit, true); sfx('damage', delay + P.hit, { pan: panX(tgtRect), intensity: dmgIntensity(amount) });
+    burstAt(tgtRect, { n: 18, color: col, speed: 4, g: .1, life: 28, size: 2.6 }, delay + P.hit); EFX.impact(to.x, to.y, col, { delay: delay + P.hit, big: amount >= 3 });
+  }
+  gone(badge, P.hit + 250 * s);
 }
 function lookFx(ev, delay, hold) { // Gegner (oder du) sieht sich Karten an: Kartenruecken fliegen aus dem Deck, faechern sich in der Mitte auf, wackeln, gehen zurueck
   const n = clamp(ev.count != null ? ev.count : ev.n != null ? ev.n : (ev.cards || ev.targetIds || []).length || 1, 1, 8);
@@ -5082,7 +5283,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const pids = {}, nids = {}; (pv.chain || []).forEach(i => { pids[i.id] = i; }); (v.chain || []).forEach(i => { nids[i.id] = i; });
   const showNewItem = (it, el) => {
     const org = originOf(it), opp2 = it.controller !== v.me, col = hexRgb(org.col);
-    const hold = opp2 ? (it.virtual ? Math.max(SH.hold, 1800) : SH.hold) : 0;   // gleich im selben Lauf aufgeloest: trotzdem mind. 1,8 s lesbar
+    const mustAct = !!(v.decision && v.decision.kind === 'priority' && v.decision.player === v.me && !v.decision.waiting);   // the docked showcase takes over: do not linger over the board
+    const hold = opp2 ? (it.virtual ? Math.max(SH.hold, 1800) : mustAct ? Math.min(SH.hold, 500) : SH.hold) : 0;   // gleich im selben Lauf aufgeloest: trotzdem mind. 1,8 s lesbar
     const srcEl = org.type === 'hand' ? null : cur[it.originId || it.sourceId || it.cardId];
     let from = ff[it.cardId] || snap.rect[it.cardId] || (srcEl && srcEl.getBoundingClientRect()) || null;
     if (org.type === 'hand' && !from && opp2) from = oppHandRect(it.controller);
@@ -5122,7 +5324,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 700 + 800 * kt });
     resolved.push({ it, step: rs });
     { const rl = (v.log || []).filter(e => e.n > prevLogN && !/^(phase|cost|pay|play|spell|ability|trigger|option|priority|chain)$/.test(e.kind || '')).slice(-2).map(e => e.text);
-      S.chRes = { outcome, name: ci(it.defId).name, text: outcome === 'countered' ? 'the effect does not happen' : outcome === 'fizzled' ? 'no valid target any more' : rl.length ? rl.join(' · ') : (it.targets && it.targets.length ? 'Effect applied to ' + chTargetEls(it).map(t => t.name).join(', ') : 'Effect applied'), until: Date.now() + 3600 }; clearTimeout(S.chResT); S.chResT = setTimeout(() => { try { renderChain(); } catch (e) { /* ignore */ } }, 3700); try { if (!(v.chain || []).length) renderChain(); else { const hd = S.el.chain.querySelector('.ch-head'), re = chResultEl(); S.el.chain.querySelectorAll('.ch-result').forEach(n => n.remove()); if (hd && re) hd.after(re); chGhostSync(); } } catch (e) { /* ignore */ } }
+      S.chRes = { outcome, name: ci(it.defId).name, text: outcome === 'resolved' && evNew.some(e => e.type === 'reveal' && e.count && e.sourceId === it.cardId) ? 'Reveals cards, then counts them' : outcome === 'countered' ? 'the effect does not happen' : outcome === 'fizzled' ? 'no valid target any more' : rl.length ? rl.join(' · ') : (it.targets && it.targets.length ? 'Effect applied to ' + chTargetEls(it).map(t => t.name).join(', ') : 'Effect applied'), until: Date.now() + 3600 }; clearTimeout(S.chResT); S.chResT = setTimeout(() => { try { renderChain(); } catch (e) { /* ignore */ } }, 3700); try { if (!(v.chain || []).length) renderChain(); else { const hd = S.el.chain.querySelector('.ch-head'), re = chResultEl(); S.el.chain.querySelectorAll('.ch-result').forEach(n => n.remove()); if (hd && re) hd.after(re); chGhostSync(); } } catch (e) { /* ignore */ } }
   });
   // Ursachen sichtbar: statChange / effect / runeMana -> Quelle leuchtet, Strahl zum Ziel, "+1 Shield" mit Kurzerklaerung
   let nCause = 0;
@@ -5154,9 +5356,22 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       caption(why, d, 'effect', 1500, ar && ar.width ? ar : null);
     }, 1);
   });
+  const rcTg = {}; let rcStep = null;
+  evNew.filter(e => e.type === 'reveal' && e.count).slice(0, 2).forEach(ev => {
+    const dmg = evNew.find(e => e.type === 'damage' && e.n > ev.n && e.sourceId === ev.sourceId), tid = dmg ? (dmg.targetIds || [])[0] : ev.count.targetId;
+    const P = revealCountPlan((ev.cards || []).length, opp ? Math.max(.75, Math.min(1, kt)) : 1); if (tid) rcTg[tid] = 1;
+    const srcRect = (cur[ev.sourceId] && cur[ev.sourceId].getBoundingClientRect()) || snap.rect[ev.sourceId] || null;
+    const tEl0 = tid && NL[tid] && isBoardZone(NL[tid].zone) ? cur[tid] : null, tRect = (tEl0 && tEl0.getBoundingClientRect()) || (tid && snap.rect[tid]) || null;
+    let cover = null;   // surviving target keeps its old look (no damage marker) until the hit lands
+    if (dmg && tEl0 && snap.el[tid]) { cover = ghostOf(snap.el[tid], tRect); cover.setAttribute('data-rc', 'cover'); const un = hideWhileFlying(tEl0, cover); cover._un = un; }
+    rcStep = step(P.dur, d => {
+      revealCountSeq(ev, dmg, d, P, srcRect, tRect);
+      if (cover) { const a = animGhost(cover, [{ opacity: 1 }, { opacity: 1 }], { duration: Math.max(1, d + P.hit) }); a.addEventListener('finish', cover._un); a.addEventListener('cancel', cover._un); if (tEl0) hitFx(tEl0, d + P.hit, false); }
+    }, 1.2, { stage: P.dur });
+  });
   // Schaden: Geschoss (Farbe nach Domaene) von der Zauberkarte / Quelle zum Ziel, Einschlag mit Partikeln, Zahl springt hoch, Ziel wackelt
   dmgs.forEach((dm, di) => {
-    if (combatEv[dm.id] && combatRes) return;
+    if ((combatEv[dm.id] && combatRes) || rcTg[dm.id]) return;
     if (nFloat++ > 8) return;
     step(OW(110), d => {
       const r = dm.el.getBoundingClientRect(); if (!r.width) return;
@@ -5220,7 +5435,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       }
     }); }
   evNew.filter(e => e.type === 'look').slice(0, 2).forEach(ev => { const hold = holdFor(2400, kt); const w = 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { lookFx(ev, d, hold); }, 1.2, { stage: w }); });
-  evNew.filter(e => e.type === 'reveal').slice(0, 2).forEach(ev => { const hold = holdFor(3000, kt); const w = S.revStay !== false ? 700 : 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { revealFx(ev, d, hold); }, 1.2, { stage: w }); });
+  evNew.filter(e => e.type === 'reveal' && !e.count).slice(0, 2).forEach(ev => { const hold = holdFor(3000, kt); const w = S.revStay !== false ? 700 : 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { revealFx(ev, d, hold); }, 1.2, { stage: w }); });
   let t0 = 0;
   const turnChanged = (pv.turn !== v.turn || pv.active !== v.active) && v.phase !== 'gameover' && v.phase !== 'mulligan';
   { const ix = PH_ORDER.indexOf(v.phase); let pl = null;
@@ -5235,7 +5450,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   if (sd && (!psd || psd.bf !== sd.bf)) step(0, d => banner((sd.combat ? 'Combat – ' : 'Showdown – ') + bfName(sd.bf), 'sd', d, sd.combat ? swordsIcon() : null), 0, { float: 900, min: t0 });
   else if (sd && psd && sd.combat && !psd.combat) step(0, d => banner('Combat – ' + bfName(sd.bf), 'sd', d, swordsIcon()), 0, { float: 900, min: t0 });
   const CAP = { damage: 1, death: 1, score: 1, combat: 1, showdown: 1, control: 1 };
-  (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind]).slice(-3).forEach((e, i) => caption(e.text, 150 + i * 520, e.kind));
+  (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(rcStep && (e.kind === 'damage' || e.kind === 'death'))).slice(-3).forEach((e, i) => caption(e.text, 150 + i * 520, e.kind));
   (v.log || []).filter(e => e.n > prevLogN).slice(-12).forEach((e, i) => {   // Burn / XP / Show Off als Schwebetexte
     const tx = String(e.text || ''); let m;
     if ((m = /puts the top (\d+) card\(s\) of the deck into the trash/.exec(tx)) && e.player != null) { const r = pileRect('deck', e.player); if (r) { floatText('Burn ' + m[1], 'dmg', r, 120 + i * 80, true); sfx('death', 140 + i * 80); } }
@@ -5279,7 +5494,7 @@ function playFromPile(c, w) {
 function openPile(owner, zone) {
   const v = S.view; const p = v.players[owner];
   openModal({
-    kind: 'pile', title: (owner === v.me ? 'Your ' : 'Opponent\'s ') + (zone === 'trash' ? 'trash' : 'banished cards'), wide: true,
+    kind: 'pile', title: (owner === v.me ? 'Your ' : isTeam(v) ? pn(owner) + '\'s ' : 'Opponent\'s ') + (zone === 'trash' ? 'trash' : 'banished cards'), wide: true,
     render: body => {
       const cards = p[zone] || [];
       const d = myDecision(); const cs = candSet(d);
@@ -5489,12 +5704,12 @@ function syncOverlays() {
     return;
   }
   if (v && (v.phase === 'gameover' || (status === 'gameover' && !S.vq.length))) {
-    const win = v.winner === v.me; const draw = v.winner == null;
+    const win = iWon(v); const draw = v.winner == null;
     if (!S.sndOver) { S.sndOver = true; sfx(draw ? 'defeat' : win ? 'victory' : 'defeat', 350); }
-    const pts = v.players[v.me].points + ' : ' + v.players[1 - v.me].points;
+    const pts = v.players[v.me].points + ' : ' + v.players[foeI()].points;
     const card = h('div', { class: 'ov-card ' + (draw ? '' : win ? 'win' : 'lose') },
       h('h2', null, draw ? 'Draw' : win ? 'Victory' : 'Defeat'),
-      h('div', { class: 'ov-pts' }, pts, h('small', null, 'Points (you : ' + pn(1 - v.me) + ')')),
+      h('div', { class: 'ov-pts' }, pts, h('small', null, isTeam(v) ? 'Points (your team : opponents) · ' + [v.winnerTeam, v.winnerTeam + 2].map(pn).join(' & ') + ' win' : 'Points (you : ' + pn(1 - v.me) + ')')),
       h('div', { class: 'btnrow' },
         h('button', { class: 'btn primary', 'data-act': 'rematch', disabled: S.rematchSent, onclick: () => { S.rematchSent = true; try { s.rematch(); } catch (e) { toast(errText(e), 'err'); } syncOverlays(); } }, S.rematchSent ? 'Waiting for opponent…' : 'Rematch'),
         h('button', { class: 'btn', 'data-act': 'to-lobby', onclick: leaveGame }, T('To lobby')),
@@ -5529,7 +5744,7 @@ function revealStay(label, cards) {
     h('div', { class: 'rvs-cards' }, cards.map(c => h('div', { class: 'rvs-card', 'data-def-id': c.defId }, cardEl({ defId: c.defId, id: null }, { size: 'show', noId: true, defOnly: true }), h('small', null, c.name || ci(c.defId).name)))),
     h('div', { class: 'rvs-acts' }, h('button', { class: 'btn primary', 'data-act': 'rv-dismiss', onclick: ev => { ev.stopPropagation(); closeRevStay(); } }, 'Dismiss'), h('span', { class: 'rvs-hint' }, 'Click anywhere on this box or press Esc')));
   box.addEventListener('click', ev => { if (!ev.target.closest('button')) closeRevStay(); });
-  S.el.game.appendChild(box); S.rvStayEl = box;
+  S.el.game.appendChild(box); S.rvStayEl = box; dockReveal();
 }
 // --- Historie "Revealed": jedes Aufdecken (und eigenes Ansehen) bleibt abrufbar, neuestes oben
 function toggleRevHist(on) {
@@ -5567,7 +5782,7 @@ function recordEvents(pv, v, prevLoc) {
   (v.chain || []).forEach(it => {
     if (pids[it.id]) return; const o = originOf(it), tg = (it.targets || []).slice(0, 4);
     const tn = tg.map(t => evName(t, prevLoc) || (/^bf\d/.test(t) ? bfName(t) : null)).filter(Boolean);
-    evAdd({ kind: o.type === 'hand' ? 'play' : o.type, text: captionFor(it) + (tn.length ? ' → ' + tn.join(', ') : ''), why: it.why || '', defId: it.defId, ids: [it.cardId, it.sourceId, it.originId].filter(Boolean), tg, mine: it.controller === me });
+    evAdd({ kind: o.type === 'hand' ? 'play' : o.type, text: captionFor(it) + (tn.length ? ' → ' + tn.join(', ') : ''), why: it.why || '', defId: it.defId, ids: [it.cardId, it.sourceId, it.originId].filter(Boolean), tg, mine: it.controller === me, by: it.controller });
   });
   (pv.chain || []).forEach(it => {
     if (nids[it.id]) return;
@@ -5621,7 +5836,7 @@ function renderEvBar() {
     e ? h('button', { class: 'evb live', 'data-act': 'ev-live', title: 'Back to live (Esc)', onclick: ev => { ev.stopPropagation(); evLive(); } }, 'LIVE') : null,
     show ? h('div', { class: 'evtxt ' + (e ? e.kind : last.kind) + ((e || last).mine ? ' me' : ' opp') },
       (e || last).defId ? h('span', { class: 'evth', 'data-def-id': (e || last).defId }, cardEl({ defId: (e || last).defId, id: null }, { size: 'tgt', noId: true, defOnly: true })) : null,
-      h('span', { class: 'evt' }, h('i', null, EV_ICO[(e || last).kind] || '•'), h('em', { class: 'ev-who ' + ((e || last).mine ? 'me' : 'opp') }, (e || last).mine ? 'You' : (S.view && S.view.players[1 - S.view.me] ? pn(1 - S.view.me) : 'Opponent')), richText(String((e || last).text || '')), (e || last).why ? h('small', null, (e || last).why) : null)) : null].filter(Boolean));
+      h('span', { class: 'evt' }, h('i', null, EV_ICO[(e || last).kind] || '•'), h('em', { class: 'ev-who ' + ((e || last).mine ? 'me' : 'opp') }, (e || last).mine ? 'You' : (isTeam() ? ((e || last).by != null ? pn((e || last).by) : 'Others') : S.view && S.view.players[1 - S.view.me] ? pn(1 - S.view.me) : 'Opponent')), richText(String((e || last).text || '')), (e || last).why ? h('small', null, (e || last).why) : null)) : null].filter(Boolean));
   let x0 = null;
   bar.onpointerdown = ev => { x0 = ev.clientX; }; bar.onpointerup = ev => { if (x0 == null) return; const dx = ev.clientX - x0; x0 = null; if (Math.abs(dx) > 28) evStep(dx > 0 ? -1 : 1); };   // Handy: nach rechts wischen = zurueck
 }

@@ -12,7 +12,7 @@
   define('sfd-001', { textDe: 'Reaction. Eine eigene Einheit auf einem Battlefield erhält in diesem Zug +2 Macht für jede gegnerische Einheit dort.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit at a battlefield.', min: 1, max: 1, cand: c => ids(atBf(friendly(c))) }],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return;
-      const n = c.E.unitsAtZone(c.state, u.zone).filter(x => x.controller !== c.controller).length;
+      const n = c.E.unitsAtZone(c.state, u.zone).filter(x => RB.foe(x.controller, c.controller)).length;
       if (n) { c.E.addMod(u, { might: 2 * n, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(u) + ' +' + (2 * n) + ' Might (this turn).'); } } });
 
   // Armed Assailant: Accelerate + Weaponmaster (Rohtext/Engine)
@@ -114,7 +114,7 @@
       condition: c => !!c.card && friendly(c).some(u => u.id !== c.card.id) && mechsInTrash(c).length > 0,
       steps: [c => { const cands = friendly(c).filter(u => c.card && u.id !== c.card.id && mechsInTrash(c).some(m => c.canPlay(m, { reduceEnergy: mightOf(c, u) })));
           c.askCards({ key: 'u', prompt: 'Rumble, Hotheaded: recycle another friendly unit to play a Mech from your trash (optional).', candidates: ids(cands), min: 0, max: 1 }); },
-        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (!u || u.controller !== c.controller || !c.E.isUnit(u)) return;
+        c => { const u = c.E.getCard(c.state, (c.mem.u || [])[0]); if (!u || RB.foe(u.controller, c.controller) || !c.E.isUnit(u)) return;
           c.mem.red = mightOf(c, u); c.E.recycleCard(c.state, u); c.log('recycles ' + c.E.cardName(u) + '.');
           c.askCards({ key: 'm', prompt: 'Choose a Mech from your trash (Energy -' + c.mem.red + ').', candidates: ids(mechsInTrash(c).filter(m => c.canPlay(m, { reduceEnergy: c.mem.red }))), min: 1, max: 1 }); },
         c => { const m = c.E.getCard(c.state, (c.mem.m || [])[0]); if (m && m.zone === 'trash' && c.playFree(m, { reduceEnergy: c.mem.red || 0 })) c.log('plays ' + c.E.cardName(m) + ' from the trash.'); }] }] });
@@ -127,7 +127,7 @@
   // Lucian, Gunslinger: Assault. Wenn ich angreife, verursache Schaden in Hoehe meines Assault an eine gegnerische Einheit hier.
   define('sfd-028', { textDe: 'Assault. Wenn ich angreife, verursache Schaden in Höhe meines Assault an eine gegnerische Einheit hier.',
     triggers: [{ on: 'attack', text: 'I attack: deal Assault damage to an enemy unit here.', condition: c => !!c.card,
-      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here.', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller)) : []) }],
+      targets: [{ key: 'unit', prompt: 'Choose an enemy unit here.', min: 1, max: 1, cand: c => (c.card ? ids(c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller))) : []) }],
       resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const a = c.E.hasKeyword(c.state, c.card, 'Assault'), n = a === true ? 1 : (a || 0); if (n > 0) c.damage(u, n); } }] });
 
   // Minotaur Reckoner: Einheiten koennen nicht in die Basis ziehen (gilt fuer ALLE Einheiten, solange ich im Spiel bin).
@@ -139,5 +139,5 @@
 
   // Rek'Sai, Breacher: Einheiten, die nicht aus der Hand gespielt werden, haben Accelerate (Champion-Zone, Effekte aus Trash/Verbannung).
   define('sfd-029', { textDe: 'Accelerate. Assault. Eigene Einheiten, die von woanders als aus der Hand gespielt werden, haben Accelerate.',
-    playGrants: (state, src, card) => (defs[card.defId].type === 'unit' && src.controller === card.owner ? ['Accelerate'] : []) });
+    playGrants: (state, src, card) => (defs[card.defId].type === 'unit' && RB.ally(src.controller, card.owner) ? ['Accelerate'] : []) });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

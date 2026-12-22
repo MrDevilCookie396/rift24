@@ -44,7 +44,7 @@
 
   // ---- Legende: Lucian, Purifier - "Your Equipment each give [Assault]." (statisch: grants; je angelegtem eigenen Equipment einmal Assault)
   define('sfd-183', { textDe: 'Deine Equipment geben jeweils Assault.',
-    grants: (state, src, t) => { if (t.controller !== src.controller) return []; const n = EE().equipmentOf(state, t).filter(g => g.controller === src.controller).length; return n ? new Array(n).fill('Assault') : []; } });
+    grants: (state, src, t) => { if (RB.foe(t.controller, src.controller)) return []; const n = EE().equipmentOf(state, t).filter(g => g.controller === src.controller).length; return n ? new Array(n).fill('Assault') : []; } });
 
   // ---- Battlefield: Marai Spire - "While you control this battlefield, friendly [Repeat] costs cost [1] less." (extraCostAura; die Engine prueft den Kontrolleur des Battlefields)
   define('sfd-211', { textDe: 'Solange du dieses Battlefield kontrollierst, kosten deine [Repeat]-Kosten [1] weniger.',

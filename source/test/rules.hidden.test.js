@@ -39,7 +39,7 @@ function run(defId, hidden, pick) {
     if (d.player !== A || d.kind === 'priority') { const ps = la.find(x => x.type === 'pass'); const rp = E.applyAction(s, d.player, ps || la[0]); if (!rp.ok) { err = rp.error; break; } continue; }
     if (process.env.DBG) console.log(id2(d), JSON.stringify(d).slice(0, 300));
     if (d.kind === 'targets' && d.candidates) for (const id of d.candidates) locs.add(locOf(s, id));
-    if (d.kind === 'option' && d.values) for (const v of d.values) if (v === 'base' || /^bf\d/.test(v)) locs.add(v);
+    if (d.kind === 'option' && d.values && !(d.key === '_to' && d.forCard !== c.id)) for (const v of d.values) if (v === 'base' || /^bf\d/.test(v)) locs.add(v);
     let a = la[0];
     if (pick === 'last') { const ch = la.filter(x => x.type === 'choose' || x.type === 'option'); if (ch.length) a = ch[ch.length - 1]; }
     if (d.kind === 'targets' && d.candidates && d.candidates.length) { const ids = d.candidates; const idsPick = pick === 'last' ? ids.slice(-Math.max(d.min || 1, 1)) : ids.slice(0, Math.max(d.min || 1, 1)); a = { type: 'choose', ids: idsPick.slice(0, d.max || idsPick.length) }; }

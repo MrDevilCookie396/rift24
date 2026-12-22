@@ -43,7 +43,7 @@
   // Command: Attack: Waehle eines - bewege ein eigenes Gear mit [Deploy] an ein Battlefield; oder sieh dir die obersten 5 Karten an, du darfst ein Gear zeigen und ziehen, recycle den Rest.
   define('rad-033', { type: 'spell', textDe: 'Wähle eines: Bewege ein eigenes Gear mit Deploy an ein Battlefield; oder sieh dir die obersten 5 Karten deines Decks an, du darfst ein Gear daraus zeigen und auf die Hand nehmen, recycle den Rest.',
     modes: [{ text: 'Move a friendly gear with Deploy to a battlefield',
-        targets: [{ key: 'gear', prompt: 'Command: Attack: choose a friendly gear with Deploy.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller && defs[g.defId].keywords.Deploy)) },
+        targets: [{ key: 'gear', prompt: 'Command: Attack: choose a friendly gear with Deploy.', min: 1, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller) && defs[g.defId].keywords.Deploy)) },
           H.pickBf({ prompt: 'Command: Attack: to which battlefield is the gear moved?', verb: 'Move gear to' })],
         steps: [
           c => { const g = c.tc('gear')[0], bf = c.bfPick('bf'); if (g && bf && g.zone !== bf) { c.E.moveGear(c.state, g, bf); c.log('moves ' + nm(c, g) + ' to ' + c.E.bfName(c.state, bf) + '.'); } }] },
@@ -68,7 +68,7 @@
   // Storm Raptor: Deflect. Wenn eine betaeubte gegnerische Einheit hier stirbt, ziehe 1.
   define('rad-036', { textDe: 'Deflect. Wenn hier eine betäubte gegnerische Einheit stirbt, ziehe 1 Karte.',
     triggers: [{ on: 'death', who: 'any', text: 'Stunned enemy unit died here: Draw 1.',
-      condition: c => { if (!c.src || c.ev.ctype !== 'unit' || !c.ev.stunned || c.ev.zone !== c.src.zone) return false; const d = c.E.getCard(c.state, c.ev.cardId); return !!d && d.controller !== c.controller; },
+      condition: c => { if (!c.src || c.ev.ctype !== 'unit' || !c.ev.stunned || c.ev.zone !== c.src.zone) return false; const d = c.E.getCard(c.state, c.ev.cardId); return !!d && RB.foe(d.controller, c.controller); },
       resolve(c) { c.draw(1); c.log('draws 1 card.'); } }] });
   // Watchful Curator: Deine Gear haben [Deflect].
   define('rad-037', { textDe: 'Deine Gear haben Deflect.', grants: (state, src, t) => (EE().isGear(t) && t.controller === src.controller ? ['Deflect'] : null) });
@@ -80,13 +80,13 @@
   // Heartening Soul: Wenn du mich spielst, mache eine eigene Legende bereit. Eigene Legenden haben "[T]: a unit gets +3 Might this turn."
   define('rad-040', { textDe: 'Wenn du mich spielst, mache eine eigene Legende bereit. Deine Legenden haben: „Erschöpfen: Eine Einheit erhält +3 Macht in diesem Zug.“',
     triggers: [{ on: 'play', text: 'Played: ready a friendly Legend.', resolve(c) { const l = c.me.legend; if (l && c.E.readyCard(c.state, l, c.controller)) c.log('readies ' + nm(c, l) + ' ready.'); } }],
-    grantsActivated: { to: (state, src, host) => defs[host.defId].type === 'legend' && host.controller === src.controller,
+    grantsActivated: { to: (state, src, host) => defs[host.defId].type === 'legend' && RB.ally(host.controller, src.controller),
       abilities: [{ text: 'Exhaust: a unit gets +3 Might this turn.', cost: { exhaust: true }, targets: [unitAny(1, 'Heartening Soul: choose a unit (+3 Might).')],
         resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { might: 3, until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' +3 Might.'); } } }] } });
   // Orianna, Exquisite: Shield. Ich verursache keinen Kampfschaden, ausser hier ist ein eigenes Gear.
   define('rad-042', { textDe: 'Shield. Ich verursache keinen Kampfschaden, außer hier liegt ein eigenes Gear.',
     // "Gear here": Deploy-Gear am Battlefield, Gear in der Basis (Basis-Einheit) und angelegtes Equipment an Einheiten hier (Ort des Equipments = Ort der Einheit)
-    suppressCombatDamage: (state, src, unit) => unit.id === src.id && !EE().gearOnBoard(state).some(g => { if (g.controller !== src.controller) return false; const host = g.attachedTo ? EE().getCard(state, g.attachedTo) : null; return (host ? host.zone : g.zone) === src.zone; }) });
+    suppressCombatDamage: (state, src, unit) => unit.id === src.id && !EE().gearOnBoard(state).some(g => { if (RB.foe(g.controller, src.controller)) return false; const host = g.attachedTo ? EE().getCard(state, g.attachedTo) : null; return (host ? host.zone : g.zone) === src.zone; }) });
   // Riven, Broken Blade: Wenn ich erschoepft werde, waehle eine in diesem Zug noch nicht gewaehlte Option.
   const RIVEN = ['Buff me.', 'Spend my Buff: Stun an enemy unit.', 'Spend my Buff: Ready me.'];
   const rivenKey = (c, i) => 'riven:' + c.src.id + ':' + i;
@@ -102,13 +102,13 @@
           else if (i === 2) { if (me.buffed && c.E.spendBuff(c.state, me)) { c.E.readyCard(c.state, me, c.controller); c.log('spends the Buff and readies itself.'); } } }] }] });
   // Hunting Blind (Gear, [Deploy]): Wenn du dies spielst, darfst du eine gegnerische Einheit zu diesem Battlefield bewegen. Eigene Einheiten hier haben Shield 2.
   define('rad-044', { type: 'gear', textDe: 'Deploy. Wenn du dies spielst, darfst du eine gegnerische Einheit zu diesem Battlefield bewegen. Eigene Einheiten hier haben Shield 2.',
-    grants: (state, src, t) => (EE().isUnit(t) && t.controller === src.controller && atMyBf(src, t) ? ['Shield 2'] : null),
+    grants: (state, src, t) => (EE().isUnit(t) && RB.ally(t.controller, src.controller) && atMyBf(src, t) ? ['Shield 2'] : null),
     triggers: [{ on: 'play', text: 'Played: an enemy unit may be moved here.',
       targets: [{ key: 'foe', prompt: 'Hunting Blind: move an enemy unit to this battlefield (optional).', min: 0, max: 1, cand: c => ids(enemy(c).filter(u => u.zone !== c.ev.to)) }],
       resolve(c) { const u = c.tc('foe')[0]; if (u && c.E.moveUnit(c.state, u, c.ev.to)) c.log('moves ' + nm(c, u) + ' to ' + c.E.bfName(c.state, c.ev.to) + '.'); } }] });
   // K'Sante, Dauntless: Shield. Wenn ich angreife oder verteidige, verdopple das Shield einer eigenen Einheit hier in diesem Zug.
   const ksante = on => ({ on, who: 'self', text: 'I ' + (on === 'attack' ? 'attack' : 'defend') + ': double the Shield of a friendly unit here.',
-    targets: [{ key: 'u', prompt: 'K\'Sante: choose a friendly unit here (double its Shield).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller === c.controller)) }],
+    targets: [{ key: 'u', prompt: 'K\'Sante: choose a friendly unit here (double its Shield).', min: 1, max: 1, cand: c => ids(c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.ally(u.controller, c.controller))) }],
     resolve(c) { const u = c.tc('u')[0]; if (!u) return; const sh = c.E.hasKeyword(c.state, u, 'Shield'), n = sh === true ? 1 : (sh || 0);
       if (n > 0) { c.E.addMod(u, { keywords: ['Shield ' + n], until: 'endOfTurn' }); c.log('doubles the Shield of ' + nm(c, u) + ' (' + n + ' -> ' + 2 * n + ').'); } } });
   define('rad-045', { textDe: 'Shield. Wenn ich angreife oder verteidige, verdopple das Shield einer eigenen Einheit hier in diesem Zug.', triggers: [ksante('attack'), ksante('defend')] });

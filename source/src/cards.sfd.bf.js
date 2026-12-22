@@ -54,7 +54,7 @@
   // sfd-217 Seat of Power: Eroberung hier: ziehe 1 je anderem Battlefield, das du kontrollierst.
   define('sfd-217', { id: 'bf_seat_of_power', textDe: 'Wenn du hier eroberst, ziehe 1 Karte für jedes andere Battlefield, das du kontrollierst.',
     triggers: [{ on: 'conquer', here: true, text: 'Conquer here: Draw 1 for each other friendly battlefield.',
-      resolve(c) { const n = c.state.battlefields.filter(b => b.id !== c.ev.bf && b.controller === c.controller).length; if (n) c.draw(n); } }] });
+      resolve(c) { const n = c.state.battlefields.filter(b => b.id !== c.ev.bf && RB.ally(b.controller, c.controller)).length; if (n) c.draw(n); } }] });
 
   // sfd-218 Sunken Temple: Eroberung hier mit Mighty-Einheit: [1] zahlen, ziehe 1.
   define('sfd-218', { id: 'bf_sunken_temple', textDe: 'Wenn du hier mit einer oder mehreren Mighty-Einheiten eroberst, darfst du [1] bezahlen, um 1 Karte zu ziehen.',
@@ -66,7 +66,7 @@
   // sfd-219 The Papertree: Halten hier: jeder Spieler channelt 1 Rune erschoepft.
   define('sfd-219', { id: 'bf_papertree', textDe: 'Wenn du hier hältst, channelt jeder Spieler 1 Rune erschöpft.',
     triggers: [{ on: 'hold', here: true, text: 'Hold here: each player channels 1 Rune exhausted.',
-      resolve(c) { c.E.channel(c.state, c.controller, 1, true); c.E.channel(c.state, c.oppIdx, 1, true); } }] });
+      resolve(c) { c.E.channel(c.state, c.controller, 1, true); for (let i = 1; i < c.state.players.length; i++) c.E.channel(c.state, (c.controller + i) % c.state.players.length, 1, true); } }] });
 
   // sfd-220 Treasure Hoard: Eroberung hier: [1] zahlen, Gold (erschoepft) spielen.
   define('sfd-220', { id: 'bf_treasure_hoard', textDe: 'Wenn du hier eroberst, darfst du [1] bezahlen, um ein Gold-Gear-Token erschöpft zu spielen.',
@@ -77,7 +77,7 @@
   // sfd-221 Veiled Temple: Eroberung hier: eigenes Gear bereit machen; ist es Equipment, darfst du es loesen.
   define('sfd-221', { id: 'bf_veiled_temple', textDe: 'Wenn du hier eroberst, darfst du ein eigenes Gear bereit machen. Ist es ein Equipment, darfst du es lösen.',
     triggers: [{ on: 'conquer', here: true, text: 'Conquer here: ready a friendly gear?',
-      targets: [{ key: 'gear', prompt: 'Veiled Temple: ready a friendly gear (optional).', min: 0, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => g.controller === c.controller)) }],
+      targets: [{ key: 'gear', prompt: 'Veiled Temple: ready a friendly gear (optional).', min: 0, max: 1, cand: c => ids(c.E.gearOnBoard(c.state).filter(g => RB.ally(g.controller, c.controller))) }],
       steps: [c => { const g = c.tc('gear')[0]; if (!g) return; c.E.readyCard(c.state, g, c.controller); c.log('readies ' + c.E.cardName(g) + ' ready.');
           if (c.E.isEquipment(g) && g.attachedTo) c.askMay({ key: 'd', prompt: 'Veiled Temple: ' + c.E.cardName(g) + ' detach?' }); },
         c => { const g = c.tc('gear')[0]; if (g && c.yes('d') && g.attachedTo) { c.E.detach(c.state, g); c.log('detaches ' + c.E.cardName(g) + '.'); } }] }] });
@@ -87,6 +87,6 @@
     grantsActivated: {
       to: (state, src, host) => defs[host.defId].type === 'legend' && RB.Engine._.E.ctrlOfSource(state, src) === host.controller,
       abilities: [{ text: 'Exhaust: attach a friendly Equipment to a friendly unit.', cost: { exhaust: true },
-        targets: [H.friendlyEquipment, friendlyUnit],
+        targets: [H.friendlyEquipment, H.myUnit],
         resolve(c) { const g = c.tc('gear')[0], u = c.tc('unit')[0]; if (g && u && c.E.attach(c.state, g, u, c.controller)) c.log('puts ' + c.E.cardName(g) + ' an ' + c.E.cardName(u) + ' an.'); } }] } });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -7,13 +7,13 @@
 
   const discardStep = (key, n) => c => { for (const id of c.mem[key] || []) c.E.discard(c.state, c.controller, id); };
   const askDiscard = (key, prompt) => c => { c.askCards({ key, prompt, candidates: ids(c.me.hand), min: 1, max: 1 }); };
-  const enemyAt = c => c.E.unitsAtZone(c.state, c.ev.bf).filter(u => u.controller !== c.controller);
+  const enemyAt = c => c.E.unitsAtZone(c.state, c.ev.bf).filter(u => RB.foe(u.controller, c.controller));
 
   // Bewitching Spirit: Wenn du mich spielst, waehle einen Spieler. Er wirft 1 Karte ab.
   define('unl-121', { textDe: 'Wenn du mich spielst, wähle einen Spieler. Er wirft 1 Karte ab.',
     triggers: [{ on: 'play', text: 'I am played: a player discards 1 card.',
-      steps: [c => c.askOption({ key: 'pl', prompt: 'Bewitching Spirit: which player discards 1 card?', options: ['You', 'Opponent'] }),
-        c => { const p = c.mem.pl === 1 ? c.oppIdx : c.controller; c.mem.who = p; const h = c.state.players[p].hand;
+      steps: [c => c.askOption({ key: 'pl', prompt: 'Bewitching Spirit: which player discards 1 card?', options: c.E.playerChoices(c.state, c.controller) }),
+        c => { const p = (c.controller + (c.mem.pl || 0)) % c.state.players.length; c.mem.who = p; const h = c.state.players[p].hand;
           if (h.length) c.askCards({ key: 'd', prompt: 'Bewitching Spirit: discard 1 card.', candidates: ids(h), min: 1, max: 1, player: p === c.controller ? undefined : p }); },
         c => { const p = c.mem.who; for (const id of c.mem.d || []) c.E.discard(c.state, p, id); c.log('makes ' + (p === c.controller ? 'themselves' : 'the opponent') + ' discards 1 card.'); }] }] });
 
@@ -27,7 +27,7 @@
     targets: [{ key: 'unit', prompt: 'Isolate: choose an enemy unit at a battlefield.', min: 1, max: 1, cand: c => ids(atBf(enemy(c))) }],
     resolve(c) { const u = c.tc('unit')[0]; if (!u || u.zone === 'base') return; const bf = u.zone;
       if (!c.E.moveUnit(c.state, u, 'base')) return; c.log('moves ' + c.E.cardName(u) + ' to base.');
-      const left = c.E.unitsAtZone(c.state, bf).filter(x => x.controller !== c.controller);
+      const left = c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller));
       if (left.length === 1) c.draw(1); } });
 
   // Lunar Boon: Reaction. Wirf 1 ab, dann ziehe 2.
@@ -59,7 +59,7 @@
   // Walking Roost: Deflect. Wenn du mich spielst, waehle einen Gegner. Er spielt einen 1-Macht-Bird-Token mit Deflect.
   define('unl-130', { textDe: 'Deflect. Wenn du mich spielst, wähle einen Gegner. Er spielt einen Bird-Token (1 Macht, Deflect).',
     triggers: [{ on: 'play', text: 'I am played: the opponent plays a Bird token.',
-      resolve(c) { if (c.E.createToken(c.state, c.oppIdx, 'bird', 'base', { played: true })) c.log('lets the opponent play a Bird token.'); } }] });
+      resolve(c) { c.playTokens('bird', 1, { player: c.oppIdx }); } }] });
 
   // Abandon: Reaction. Kontere einen Zauber; er geht stattdessen auf die Hand seines Besitzers. Predict.
   define('unl-131', { textDe: 'Reaction. Kontere einen Zauber; er geht stattdessen zurück auf die Hand seines Besitzers. Predict.',
@@ -126,7 +126,7 @@
 
   // Kha'Zix, Mutating Horror: Ambush. Wenn ich angreife oder verteidige und eine gegnerische Einheit hier allein ist, erhalte +2 Macht (diesen Zug) und 2 XP.
   const khazix = on => ({ on, who: 'self', text: 'I ' + (on === 'attack' ? 'attack' : 'defend') + ' against a single unit: +2 Might, 2 XP.',
-    condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller).length === 1,
+    condition: c => !!c.card && c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller)).length === 1,
     resolve(c) { if (!c.card) return; c.E.addMod(c.card, { might: 2, until: 'endOfTurn' }); c.E.gainXP(c.state, c.controller, 2, "Kha'Zix"); c.log('gets +2 Might this turn and 2 XP.'); } });
   define('unl-143', { textDe: 'Ambush. Wenn ich angreife oder verteidige und eine gegnerische Einheit hier allein ist: +2 Macht in diesem Zug und 2 XP.', triggers: [khazix('attack'), khazix('defend')] });
 

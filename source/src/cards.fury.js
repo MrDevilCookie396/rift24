@@ -16,7 +16,7 @@
   define('ogn-039', { textDe: 'Accelerate. Wenn ich erobere: ziehe 1.', triggers: [{ on: 'conquer', who: 'self', text: 'I conquer: Draw 1.', resolve(c) { c.draw(1); } }] });
 
   // ================= Phase B: Fury =================
-  const hereEnemies = c => (c.card ? c.E.unitsAtZone(c.state, c.card.zone).filter(u => u.controller !== c.controller) : []);
+  const hereEnemies = c => (c.card ? c.E.unitsAtZone(c.state, c.card.zone).filter(u => RB.foe(u.controller, c.controller)) : []);
   const othersPlayed = c => c.me.playedThisTurn - (c.card && c.card.playedTurn === c.state.turn ? 1 : 0) >= 1;
   const discardN = (n, key) => [c => { const k = Math.min(n, c.me.hand.length); if (k) c.askCards({ key, prompt: 'Choose ' + k + ' hand card(s) to discard.', candidates: ids(c.me.hand), min: k, max: k }); },
     c => { for (const id of (c.mem[key] || [])) c.E.discard(c.state, c.controller, id); }];
@@ -32,7 +32,7 @@
     triggers: [{ on: 'discard', text: 'Discarded: pay [C] to play it?', steps: [
       c => { if (c.card && c.card.zone === 'trash' && c.canPay({ power: 1, domains: ['Fury'] })) c.askMay({ key: 'p', prompt: 'Flame Chompers: pay 1 Fury Power to play it?' }); },
       c => { const k = c.card; if (!c.yes('p') || !k || k.zone !== 'trash') return;
-        const o = { ignoreEnergy: true, ignorePower: true, to: 'base' };
+        const o = { ignoreEnergy: true, ignorePower: true };
         if (!c.canPlay(k, o) || !c.pay({ power: 1, domains: ['Fury'] })) return; c.playFree(k, o); }] }] });
   define('ogn-008', { textDe: 'Action: Wirf 1 Karte ab. Verursache ihre Energiekosten als Schaden an einer Einheit auf einem Battlefield.', targets: [unitAtBf],
     steps: [c => { if (c.me.hand.length) c.askCards({ key: 'd', prompt: 'Discard 1 card (Energy cost = damage).', candidates: ids(c.me.hand), min: 1, max: 1 }); },
@@ -41,12 +41,12 @@
   define('ogn-009', Object.assign({ textDe: 'Action: 3 Schaden an eine Einheit auf einem Battlefield.' }, dmgSpell(3)));
   define('ogn-010', { textDe: 'Accelerate: für 1 Energie + 1 Power extra kommt sie bereit ins Spiel.' });
   define('ogn-011', { textDe: 'Andere eigene Einheiten kommen bereit ins Spiel.',
-    enterReadyAura: (state, src, card) => src.controller === card.controller && ['unit', 'token'].indexOf(defs[card.defId].type) >= 0 });
+    enterReadyAura: (state, src, card) => RB.ally(src.controller, card.controller) && ['unit', 'token'].indexOf(defs[card.defId].type) >= 0 });
   define('ogn-014', { textDe: 'Action: Kostet so viel Energie weniger wie die höchste Macht deiner Einheiten. 5 Schaden an eine Einheit auf einem Battlefield.',
     costMod: c => { const ms = c.E.unitsOnBoard(c.state).filter(u => u.controller === c.controller).map(u => c.E.getMight(c.state, u)); return ms.length ? { energy: -Math.max(0, ...ms) } : null; },
     targets: [unitAtBf], resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, 5); } });
   define('ogn-015', { textDe: 'Andere eigene Einheiten hier haben Assault.',
-    grants: (state, src, t) => (t !== src && t.controller === src.controller && t.zone === src.zone && ['unit', 'token'].indexOf(defs[t.defId].type) >= 0 ? ['Assault'] : []) });
+    grants: (state, src, t) => (t !== src && RB.ally(t.controller, src.controller) && t.zone === src.zone && ['unit', 'token'].indexOf(defs[t.defId].type) >= 0 ? ['Assault'] : []) });
   define('ogn-016', { textDe: 'Legion: Wenn du sie spielst: eine Einheit erhält +2 Macht in diesem Zug.',
     triggers: [{ on: 'play', text: 'Legion: a unit gets +2 Might.', condition: c => !!c.ev.legion, targets: [unitAny(1)],
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.addMod(u, { might: 2, until: 'endOfTurn' }); } }] });
@@ -64,11 +64,11 @@
       resolve(c) { const u = c.tc('unit')[0]; if (u) c.E.addMod(u, { replaceDeath: true, pay: 1, why: 'Unlicensed Armory', until: 'endOfTurn' }); } }] });
   define('ogn-024', Object.assign({ textDe: 'Action: 4 Schaden an eine Einheit auf einem Battlefield. Ziehe 1.' }, dmgSpell(4, c => c.draw(1))));
   define('ogn-025', { textDe: 'Action: Der Gegner deckt die oberste Karte seines Decks auf. Verbanne sie und spiele sie ohne Kosten. Recycle den Rest.',
-    steps: [c => { const top = c.E.revealTop(c.state, c.oppIdx, 1)[0]; if (!top) return; c.mem.id = top.id; c.log('reveals ' + c.E.cardName(top) + ' from the opponent.'); },
-      c => { const k = c.E.getCard(c.state, c.mem.id); if (!k || k.zone !== 'deck') return; c.E.banish(c.state, k);
-        const o = { ignoreEnergy: true, ignorePower: true, to: 'base' }; if (c.canPlay(k, o)) c.playFree(k, o); }] });
+    steps: [c => c.E.revealFoeTops(c),
+      c => { const k = c.E.foeTopPick(c); if (!k || k.zone !== 'deck') return; c.E.banish(c.state, k);
+        const o = { ignoreEnergy: true, ignorePower: true }; if (c.canPlay(k, o)) c.playFree(k, o); }] });
   define('ogn-026', { textDe: 'Wenn du sie spielst: Gegner können in diesem Zug keine Karten spielen.',
-    triggers: [{ on: 'play', text: 'Opponents cannot play cards.', resolve(c) { c.E.addPlMod(c.state, c.oppIdx, { type: 'noPlay' }); } }] });
+    triggers: [{ on: 'play', text: 'Opponents cannot play cards.', resolve(c) { for (const o of c.E.foes(c.state, c.controller)) c.E.addPlMod(c.state, o, { type: 'noPlay' }); } }] });
   define('ogn-027', { textDe: 'Spielst du deine zweite Karte in einem Zug: +2 Macht in diesem Zug und mache mich bereit.',
     triggers: [{ on: 'played', text: 'Second card: +2 Might, ready.', condition: c => c.ev.n === 2, resolve(c) { if (c.card) { c.E.addMod(c.card, { might: 2, until: 'endOfTurn' }); c.card.exhausted = false; } } }] });
   define('ogn-028', { textDe: 'Meine Macht ist um deine Punkte erhöht.', mightMod: (state, src, t) => (t === src ? state.players[src.controller].points : 0) });
@@ -82,19 +82,19 @@
     activated: [{ text: 'Next spell: +1 bonus damage.', cost: { exhaust: true }, resolve(c) { c.E.addPlMod(c.state, c.controller, { type: 'bonusDamageNext', n: 1 }); } }] });
   define('ogn-033', { textDe: 'Reaction: Wähle eine gegnerische Einheit. 6 Schaden, es sei denn, ihr Kontrolleur lässt dich 2 Karten ziehen.',
     targets: [{ key: 'unit', prompt: 'Choose an enemy unit.', min: 1, max: 1, cand: c => ids(enemy(c)) }],
-    steps: [c => { if (c.tc('unit')[0]) c.askOption({ key: 'o', player: c.oppIdx, prompt: 'Shakedown: does the opponent let you draw 2 cards, or does the unit take 6 damage?', options: ['Opponent draws 2 cards', '6 damage to the unit'] }); },
+    steps: [c => { if (c.tc('unit')[0]) c.askOption({ key: 'o', player: c.tc('unit')[0].controller, prompt: 'Shakedown: does the opponent let you draw 2 cards, or does the unit take 6 damage?', options: ['Opponent draws 2 cards', '6 damage to the unit'] }); },
       c => { const u = c.tc('unit')[0]; if (!u) return; if (c.mem.o === 0) c.draw(2); else c.damage(u, 6); }] });
   define('ogn-034', { textDe: 'Wenn ich nach einem Angriff erobere und du 5+ Überschussschaden zugewiesen hast: du punktest 1 Punkt.',
     triggers: [{ on: 'conquer', who: 'self', text: '5+ excess: 1 point.', condition: c => !!c.ev.attack && c.ev.excess >= 5, resolve(c) { c.E.addPoints(c.state, c.controller, 1, 'Tryndamere, Barbarian'); } }] });
   define('ogn-035', { textDe: 'Assault 3. Kontrolliert ein Gegner ein Battlefield, komme ich bereit ins Spiel. Wenn ich erobere: du darfst 1 Energie zahlen, um mich auf die Hand zu nehmen.',
-    entersReady: (state, p) => state.battlefields.some(b => b.controller === 1 - p),
+    entersReady: (state, p) => state.battlefields.some(b => b.controller !== null && RB.foe(b.controller, p)),
     triggers: [{ on: 'conquer', who: 'self', text: 'Conquer: pay 1 to return to hand?', steps: [
       c => { if (c.card && c.canPay({ energy: 1 })) c.askMay({ key: 'r', prompt: 'Vayne: pay 1 Energy and return to hand?' }); },
       c => { const k = c.card; if (c.yes('r') && k && k.zone !== 'hand' && c.pay({ energy: 1 })) { c.E.returnToHand(c.state, k); c.log('returns ' + c.E.cardName(k) + ' to hand.'); } }] }] });
   define('ogn-036', { textDe: 'Ganking. Recycle 1 aus deinem Trash: ich erhalte +1 Macht in diesem Zug.',
     activated: [{ text: 'Recycle 1 from your trash: +1 Might.', cost: { recycleTrash: 1 }, resolve(c) { if (c.card) c.E.addMod(c.card, { might: 1, until: 'endOfTurn' }); } }] });
   define('ogn-038', { textDe: 'Wenn du sie spielst: ziehe 1 Karte für jede deiner Mighty-Einheiten.',
-    triggers: [{ on: 'play', text: 'Draw 1 for each Mighty unit.', resolve(c) { const n = friendly(c).filter(u => c.E.isMighty(c.state, u)).length; if (n) c.draw(n); } }] });
+    triggers: [{ on: 'play', text: 'Draw 1 for each Mighty unit.', resolve(c) { const n = H.mine(c).filter(u => c.E.isMighty(c.state, u)).length; if (n) c.draw(n); } }] });
   define('ogn-041', { textDe: 'Deflect 2. Wenn ich angreife: 5 Schaden, beliebig auf gegnerische Einheiten hier verteilt.',
     triggers: [{ on: 'attack', text: 'Divide 5 damage among enemy units here.',
       targets: [{ key: 'units', prompt: 'Choose enemy units here (5 damage divided).', min: 1, max: 5, cand: c => ids(hereEnemies(c)) }],
@@ -114,7 +114,7 @@
     triggers: [{ on: 'death', who: 'any', zone: 'trash', text: 'Unit killed by a spell: pay [1][C] to play the Phoenix?',
       condition: c => !!c.card && c.card.zone === 'trash' && (c.ev.ctype === 'unit' || c.ev.ctype === 'token') && c.ev.by === 'spell' && c.ev.killer === c.controller && c.ev.cardId !== c.cardId && c.canPay({ energy: 1, power: 1, domains: ['Fury'] }),
       steps: [c => { if (c.card && c.card.zone === 'trash' && c.canPay({ energy: 1, power: 1, domains: ['Fury'] })) c.askMay({ key: 'p', prompt: 'Immortal Phoenix: pay 1 Energy and 1 Fury Power to play it from the trash?' }); },
-        c => { const k = c.card, o = { ignoreEnergy: true, ignorePower: true, to: 'base' };
+        c => { const k = c.card, o = { ignoreEnergy: true, ignorePower: true };
           if (!c.yes('p') || !k || k.zone !== 'trash' || !c.canPlay(k, o) || !c.pay({ energy: 1, power: 1, domains: ['Fury'] })) return; c.playFree(k, o); }] }] });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 

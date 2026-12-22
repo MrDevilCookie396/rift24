@@ -19,7 +19,28 @@
   // Closures im Zustand; der Zustand ist jederzeit JSON-serialisierbar.
   const defs = RB.Cards.defs, decks = RB.Cards.decks;
   const WIN = 8;   // Standard-Siegpunkte; die tatsaechliche Zahl liefert winScore(state) (Aspirant's Climb: +1)
-  const other = p => 1 - p;
+  // ---- Seats and teams. 2 players (1v1) or 4 players in 2 teams (2v2, Magma Chamber, CR 491). Seat order = turn order, team = seat % 2 (RB.ally).
+  const nPl = state => state.players.length;
+  const isTeam = state => state.players.length === 4;
+  const nextP = (state, p) => (p + 1) % state.players.length;
+  const prevP = (state, p) => (p + state.players.length - 1) % state.players.length;
+  const ally = RB.ally, foe = RB.foe;
+  const mateOf = (state, p) => isTeam(state) ? (p + 2) % 4 : null;
+  const foesOf = (state, p) => isTeam(state) ? [(p + 1) % 4, (p + 3) % 4] : [1 - p];
+  const allBase = state => [].concat(...state.players.map(q => q.base));
+  // CR 491.8.d: points are shared - both teammates always carry the team total
+  const addTeamPoints = (state, p, n) => { for (let q = 0; q < state.players.length; q++) if (ally(q, p)) state.players[q].points += n; };
+  // CR 491.8.b: a battlefield is scored at most once per team per turn; 491.8.b.1 / 315.2.b.3: not one the teammate controlled in the Scoring Step
+  const teamScored = (state, p, bfId) => state.players.some((q, i) => ally(i, p) && q.scoredThisTurn.indexOf(bfId) >= 0);
+  const mateHeld = (state, p, bfId) => !!state.allyHeld && state.allyHeld.team === (p & 1) && state.allyHeld.bfs.indexOf(bfId) >= 0;
+  // CR 449.2.a/b, 464: in multiplayer, p's units cannot go to a battlefield with a teammate's units, nor into a staged/ongoing combat of others
+  function bfClosed(state, p, bfId) {
+    if (!isTeam(state) || bfId === 'base') return false;
+    const bf = getBf(state, bfId); if (!bf) return false;
+    const who = bf.units.filter(u => isUnitCard(u)).map(u => u.controller);
+    if (who.some(q => q !== p && ally(q, p))) return true;
+    return who.indexOf(p) < 0 && who.some(q => who.some(r => foe(q, r)));
+  }
   const isBfId = z => typeof z === 'string' && /^bf[0-9]$/.test(z);
   const isUnitCard = c => { const t = defs[c.defId].type; return t === 'unit' || t === 'token' || !!c.unitGear; };   // c.unitGear = {might, src}: Gear, das (bis auf Weiteres) auch eine Einheit ist (Orianna, Lady of Clockwork)
   const isGearCard = c => defs[c.defId].type === 'gear';
@@ -73,7 +94,7 @@
 
   // Alle Karten durchsuchen (fuer getCard)
   function getCard(state, id) {
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < state.players.length; p++) {
       const pl = state.players[p];
       if (pl.legend && pl.legend.id === id) return pl.legend;
       if (pl.extraLegends) for (const x of pl.extraLegends) if (x.id === id) return x;   // Neeko: zusaetzliche Legenden in der Legend Zone
@@ -125,24 +146,24 @@
   }
   function unitsOnBoard(state) {
     const out = [];
-    for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (isUnitCard(c)) out.push(c);
+    for (let p = 0; p < state.players.length; p++) for (const c of state.players[p].base) if (isUnitCard(c)) out.push(c);
     for (const b of state.battlefields) for (const c of b.units) out.push(c);
     return out;
   }
-  const gearOnBoard = state => { const out = []; for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (isGearObj(c)) out.push(c); for (const b of state.battlefields) { for (const c of (b.gear || [])) out.push(c); for (const c of b.units) if (isGearObj(c)) out.push(c); } return out; };   // Unit-Gear (b.units) zaehlt auch als Gear
-  const gearAtZone = (state, zone) => zone === 'base' ? state.players[0].base.concat(state.players[1].base).filter(isGearObj) : ((getBf(state, zone) || {}).gear || []).concat(((getBf(state, zone) || {}).units || []).filter(isGearObj));   // alle Gear (auch fremdes) an einem Ort
+  const gearOnBoard = state => { const out = []; for (let p = 0; p < state.players.length; p++) for (const c of state.players[p].base) if (isGearObj(c)) out.push(c); for (const b of state.battlefields) { for (const c of (b.gear || [])) out.push(c); for (const c of b.units) if (isGearObj(c)) out.push(c); } return out; };   // Unit-Gear (b.units) zaehlt auch als Gear
+  const gearAtZone = (state, zone) => zone === 'base' ? allBase(state).filter(isGearObj) : ((getBf(state, zone) || {}).gear || []).concat(((getBf(state, zone) || {}).units || []).filter(isGearObj));   // alle Gear (auch fremdes) an einem Ort
   // Alle Permanents (Einheiten + Gear), die Faehigkeiten haben koennen (ohne Legenden/Battlefields)
   const permanents = state => unitsOnBoard(state).concat(gearOnBoard(state).filter(g => !g.unitGear && !isDualUnitGear(g)));   // Unit-Gear nur einmal (als Einheit)
   const hiddenCards = state => { const out = []; for (const b of state.battlefields) for (const h of (b.hidden || [])) out.push(h); return out; };
   const unitsAtBf = state => unitsOnBoard(state).filter(u => u.zone !== 'base');
   function unitsAtZone(state, zone) {
-    if (zone === 'base') return state.players[0].base.concat(state.players[1].base).filter(isUnitCard);
+    if (zone === 'base') return allBase(state).filter(isUnitCard);
     const b = getBf(state, zone); return b ? b.units.slice() : [];
   }
   function sourceCards(state) {
-    const out = [state.players[0].legend, state.players[1].legend];
+    const out = state.players.map(q => q.legend);
     for (const pl of state.players) for (const x of (pl.extraLegends || [])) out.push(x);
-    for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (!c.attachedTo) out.push(c);   // angelegtes Gear: Regeltext inaktiv
+    for (let p = 0; p < state.players.length; p++) for (const c of state.players[p].base) if (!c.attachedTo) out.push(c);   // angelegtes Gear: Regeltext inaktiv
     for (const b of state.battlefields) { out.push(b.card); for (const u of b.units) out.push(u); for (const g of (b.gear || [])) out.push(g); }
     if (RB.Cards.flags.copyText) for (const u of copyUnits(state)) out.push(u);   // Svellsongur: der Text der Einheit gilt noch einmal (statische Effekte doppelt)
     return out;
@@ -150,7 +171,7 @@
   // Einheiten, deren Text kopiert wird (je angelegtem Equipment mit def.copyText einmal)
   function copyUnits(state) {
     const out = [];
-    for (let q = 0; q < 2; q++) for (const g of state.players[q].base) if (g.attachedTo && defs[g.defId].copyText) { const u = getCard(state, g.attachedTo); if (u && isUnitCard(u) && isBoardZone(u.zone)) out.push(u); }
+    for (let q = 0; q < state.players.length; q++) for (const g of state.players[q].base) if (g.attachedTo && defs[g.defId].copyText) { const u = getCard(state, g.attachedTo); if (u && isUnitCard(u) && isBoardZone(u.zone)) out.push(u); }
     return out;
   }
   // Anzahl angelegter Equipment mit def.copyText ("copy that unit's text"): der Text der Einheit zaehlt so oft zusaetzlich
@@ -232,7 +253,7 @@
   // Verlaesst die Einheit das Brett, loest sich das Gear (bleibt in der Basis, unangelegt). Gear in fremder Basis/auf Battlefields gibt es in diesem Modell nicht.
   const isEquipment = c => isGearCard(c) && !!(defs[c.defId].equip || defs[c.defId].tags.indexOf('Equipment') >= 0);
   function equipmentOf(state, unit) {
-    const out = []; for (let p = 0; p < 2; p++) for (const c of state.players[p].base) if (c.attachedTo === unit.id) out.push(c); return out;
+    const out = []; for (let p = 0; p < state.players.length; p++) for (const c of state.players[p].base) if (c.attachedTo === unit.id) out.push(c); return out;
   }
   function equipBonus(state, unit) {
     const eq = equipmentOf(state, unit); if (!eq.length) return 0;
@@ -243,7 +264,7 @@
   function equipKws(state, unit) {
     const out = []; if (!isUnitCard(unit)) return out;
     for (const g of equipmentOf(state, unit)) { const gv = defs[g.defId].gives; if (gv) for (const k of gv) out.push(k); }
-    if (RB.Cards.flags.givesHere) for (let p = 0; p < 2; p++) for (const g of state.players[p].base) {   // givesHere (Shurelya's Requiem): "Your units here have ..." - Einheiten des Gear-Kontrolleurs am Ort der angelegten Einheit
+    if (RB.Cards.flags.givesHere) for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) {   // givesHere (Shurelya's Requiem): "Your units here have ..." - Einheiten des Gear-Kontrolleurs am Ort der angelegten Einheit
       const gh = g.attachedTo && defs[g.defId].givesHere; if (!gh || g.controller !== unit.controller) continue;
       const host = getCard(state, g.attachedTo); if (host && host.zone === unit.zone && isBoardZone(host.zone)) for (const k of gh) out.push(k); }
     return out;
@@ -294,8 +315,8 @@
   function setTurnFlag(state, k, v) { state.turnFlags = state.turnFlags || {}; state.turnFlags[k] = v === undefined ? 1 : v; }
   // Gesamt-Siegpunktzahl (Standard 8, Aspirant's Climb +1)
   function winScore(state) {
-    let n = WIN; for (const b of state.battlefields) { const d = defs[b.card.defId]; if (d.winScoreMod) n += d.winScoreMod(state, b.card); }
-    for (const c of sourceCards(state)) { const d = defs[c.defId]; if (d.winScoreMod && c.zone !== 'bf0' && c.zone !== 'bf1') n += d.winScoreMod(state, c); }
+    let n = isTeam(state) ? 11 : WIN; for (const b of state.battlefields) { const d = defs[b.card.defId]; if (d.winScoreMod) n += d.winScoreMod(state, b.card); }
+    for (const c of sourceCards(state)) { const d = defs[c.defId]; if (d.winScoreMod && c.zone !== 'bf0' && c.zone !== 'bf1' && c.zone !== 'bf2') n += d.winScoreMod(state, c); }
     return n;
   }
   const spellDiscount = (state, p) => {
@@ -306,7 +327,7 @@
   // cost = {energy, power, domains:[..], any}   power: Power einer der Domaenen; any: Power beliebiger Domaene
   // opts (4. Parameter, oder boolean = accelerate): {accelerate, extra, hidden, ignoreEnergy, ignorePower, reduceEnergy, reducePower, nextSpell}
   function costCtx(state, p, card, o) {
-    return { state, E, controller: p, oppIdx: other(p), me: state.players[p], opp: state.players[other(p)], card, defId: card.defId, def: defs[card.defId], paid: !!(o && o.extra), legion: state.players[p].playedThisTurn >= 1 };
+    return { state, E, controller: p, oppIdx: nextP(state, p), me: state.players[p], opp: state.players[nextP(state, p)], card, defId: card.defId, def: defs[card.defId], paid: !!(o && o.extra), legion: state.players[p].playedThisTurn >= 1 };
   }
   function costOf(state, p, card, o) {
     if (typeof o === 'boolean') o = { accelerate: o }; o = o || {};
@@ -339,7 +360,7 @@
         if (r) { const e0 = energy, p0 = power, a0 = any; if (r.energy && energy >= 1) energy = Math.max(r.min === undefined ? 1 : r.min, energy + r.energy); if (r.any) { if (r.any > 0) any += r.any; else power = Math.max(0, power + r.any); }
           if (r.oncePerTurn && (energy < e0 || power < p0 || any < a0)) (once = once || []).push(src.id); }
       }
-      if (sd.enemyCostAura && cs === other(p)) {
+      if (sd.enemyCostAura && foe(cs, p)) {
         const r = sd.enemyCostAura(state, src, p, card, o);
         if (r) { if (r.energy) energy = Math.max(0, energy + r.energy); if (r.any) { if (r.any > 0) any += r.any; else power = Math.max(0, power + r.any); } }
       }
@@ -406,7 +427,7 @@
   // Quellen mit def.grantsActivated = { to(state, src, host) -> bool, abilities: [aktivierte Faehigkeit ...] } ("friendly legends have '[T]: ...'")
   function grantedAbilities(state, card, out) {
     const chk = src => { const g = defs[src.defId].grantsActivated; if (g && g.to(state, src, card)) g.abilities.forEach((ab, i) => out.push({ ab, defId: src.defId, hookIdx: 2000 + i, idx: out.length, granted: true })); };
-    for (let q = 0; q < 2; q++) { chk(state.players[q].legend); for (const c of state.players[q].base) if (!c.attachedTo) chk(c); }
+    for (let q = 0; q < state.players.length; q++) { chk(state.players[q].legend); for (const c of state.players[q].base) if (!c.attachedTo) chk(c); }
     for (const b of state.battlefields) { chk(b.card); for (const u of b.units) chk(u); for (const g of (b.gear || [])) chk(g); }
   }
   function abilitiesOf(state, card) {
@@ -635,7 +656,7 @@
   }
   // srcCard: die Karte, die die Zielwahl bezahlt (Zauber/Faehigkeit): def.ignoreDeflect (Decree of Insight) oder def.ignoreDeflect(state, src, target, p) einer Quelle (Heisho: Ziele an seinem Ort) hebt Deflect auf
   function deflectFor(state, id, controller, srcCard) {
-    const c = getCard(state, id); if (!c || !isUnitCard(c) || !isBoardZone(c.zone) || c.controller === controller) return 0;
+    const c = getCard(state, id); if (!c || !isUnitCard(c) || !isBoardZone(c.zone) || ally(c.controller, controller)) return 0;
     if (srcCard && defs[srcCard.defId].ignoreDeflect === true) return 0;
     if (RB.Cards.flags.ignoreDeflect && sourceCards(state).some(src => typeof defs[src.defId].ignoreDeflect === 'function' && defs[src.defId].ignoreDeflect(state, src, c, controller))) return 0;
     const v = kwValue(state, c, 'Deflect'); return v === true ? 1 : (v || 0);
@@ -652,7 +673,7 @@
   function selfScoped(d, type) { const k = '_self_' + type; if (d[k] === undefined) d[k] = d.type === 'unit' && new RegExp('When I ' + type + '\\b', 'i').test(d.text || '') && !new RegExp('When you ' + type + '\\b', 'i').test(d.text || ''); return d[k]; }
   function fire(state, ev, deadCard) {
     const sources = [];
-    for (let p = 0; p < 2; p++) { sources.push({ card: state.players[p].legend, ctrl: p, kind: 'legend' }); for (const x of (state.players[p].extraLegends || [])) sources.push({ card: x, ctrl: p, kind: 'legend' }); }
+    for (let p = 0; p < state.players.length; p++) { sources.push({ card: state.players[p].legend, ctrl: p, kind: 'legend' }); for (const x of (state.players[p].extraLegends || [])) sources.push({ card: x, ctrl: p, kind: 'legend' }); }
     for (const u of permanents(state)) {
       if (u.attachedTo) continue;                                   // angelegtes Gear: Regeltext inaktiv
       sources.push({ card: u, ctrl: u.controller, kind: 'unit' });
@@ -662,7 +683,7 @@
     for (const b of state.battlefields) sources.push({ card: b.card, ctrl: ev.player, kind: 'bf', bf: b });
     if (RB.Cards.flags.copyText) { const seen = {}; for (const u of copyUnits(state)) sources.push({ card: u, ctrl: u.controller, kind: 'unit', dup: seen[u.id] = (seen[u.id] || 0) + 1 }); }   // Svellsongur: der Text der Einheit gilt noch einmal
     if (RB.Cards.flags.zoneTriggers) {
-      for (let p = 0; p < 2; p++) for (const c of state.players[p].trash) if (defs[c.defId].triggers && defs[c.defId].zoneTriggers) sources.push({ card: c, ctrl: p, kind: 'zoned' });
+      for (let p = 0; p < state.players.length; p++) for (const c of state.players[p].trash) if (defs[c.defId].triggers && defs[c.defId].zoneTriggers) sources.push({ card: c, ctrl: p, kind: 'zoned' });
       if (ev.type === 'looked') { const lc = getCard(state, ev.cardId); if (lc && lc.zone === 'deck' && defs[lc.defId].zoneTriggers) sources.push({ card: lc, ctrl: lc.owner, kind: 'zoned' }); }
     }
     if (deadCard && DEAD_EVENTS[ev.type]) sources.push({ card: deadCard, ctrl: ev.player !== undefined && ev.type !== 'discard' ? ev.player : deadCard.owner, kind: 'dead' });
@@ -685,7 +706,8 @@
           else if (ev.type === 'conquer' || ev.type === 'hold') { if (s.kind !== 'unit' || s.card.zone !== ev.bf || s.card.controller !== ev.player) continue; }
           else if (ev.cardId !== s.card.id) continue;
         } else if (who === 'you') { if (ev.player === undefined || ev.player !== s.ctrl) continue; }
-        else if (who === 'opp') { if (ev.player === undefined || ev.player === s.ctrl) continue; }
+        else if (who === 'opp') { if (ev.player === undefined || ally(ev.player, s.ctrl)) continue; }
+        else if (who === 'ally') { if (ev.player === undefined || !ally(ev.player, s.ctrl)) continue; }   // "a friendly ..." / "you or an ally"
         if (tr.here) { const z = s.kind === 'bf' ? s.bf.id : s.card.zone; if (ev.bf !== z) continue; }
         if (tr.hereFrom) { const z = s.kind === 'bf' ? s.bf.id : s.card.zone; if (ev.from !== z) continue; }
         if (tr.zone && (s.kind === 'bf' || s.kind === 'dead') === false && s.card.zone !== tr.zone) continue;
@@ -757,7 +779,7 @@
   function wmAffordable(state, p, g, me) {
     const c = wmCost(state, p, g); if (!c) return false;
     if (c.recycleTrash && state.players[p].trash.length < c.recycleTrash) return false;
-    if (c.sacUnit && !unitsOnBoard(state).some(u => u.controller === p && u.id !== me.id)) return false;
+    if (c.sacUnit && !unitsOnBoard(state).some(u => ally(u.controller, p) && u.id !== me.id)) return false;
     return canPay(state, p, c, false);
   }
   BUILTIN['-3'] = { on: 'play', text: 'Weaponmaster: attach an Equipment for [A] less?',
@@ -768,7 +790,7 @@
     }, c => {
       const g = c.E.getCard(c.state, (c.mem.wm || [])[0]), me = c.E.getCard(c.state, c.cardId); if (!g || !me || !isBoardZone(me.zone)) return;
       const cost = wmCost(c.state, c.controller, g); c.mem.sacNeeded = false;
-      if (cost && cost.sacUnit) { const cands = unitsOnBoard(c.state).filter(u => u.controller === c.controller && u.id !== me.id).map(u => u.id); if (cands.length) { c.mem.sacNeeded = true; c.askCards({ key: 'wsac', prompt: 'Equip cost: kill a friendly unit.', candidates: cands, min: 1, max: 1 }); } }
+      if (cost && cost.sacUnit) { const cands = unitsOnBoard(c.state).filter(u => ally(u.controller, c.controller) && u.id !== me.id).map(u => u.id); if (cands.length) { c.mem.sacNeeded = true; c.askCards({ key: 'wsac', prompt: 'Equip cost: kill a friendly unit.', candidates: cands, min: 1, max: 1 }); } }
     }, c => {
       const g = c.E.getCard(c.state, (c.mem.wm || [])[0]), me = c.E.getCard(c.state, c.cardId); if (!g || !me || !isBoardZone(me.zone) || g.zone !== 'base') return;
       const cost = wmCost(c.state, c.controller, g); if (!cost || !canPay(c.state, c.controller, cost, false)) return;
@@ -870,13 +892,18 @@
     { const sc = item.cardId ? getCard(state, item.cardId) : null, dn = item.defId ? defs[item.defId].name : null, hidden = !!(sc && sc.zone === 'hidden');
       EV(state, { type: 'chainAdd', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), amount: state.chain.length + 1, from: item.kind, cardName: dn, defId: item.defId || null, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
       if (item.kind === 'trigger') EV(state, { type: 'trigger', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), cardName: dn, text: item.text || null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind }); }
-    state.chain.push(item); state.passes = 0; state.priority = other(item.controller);
+    state.chain.push(item); state.passes = 0; state.priority = nextP(state, item.controller);
+    if (isTeam(state)) { state.invited = null; state.inviteUsed = false; }
     if (state.showdown) state.showdown.passes = 0;
   }
   // Legt den naechsten wartenden Trigger auf die Kette (aktiver Spieler zuerst); Ziele werden dabei gewaehlt.
   function placeTrigger(state) {
     const pt = state.pendingTriggers;
     let i = pt.findIndex(x => x.controller === state.active); if (i < 0) i = 0;
+    if (isTeam(state)) {   // CR 383.3.d.1: turn order from the Turn Player; CR 466.2.d.1: at a showdown the attacker first, the defender last
+      const sd = state.showdown, rank = c => sd && sd.combat && c === sd.defender ? 9 : sd && c === sd.attacker ? -1 : (c - state.active + 4) % 4;
+      for (let k = 0; k < pt.length; k++) if (rank(pt[k].controller) < rank(pt[i].controller) || (k < i && rank(pt[k].controller) === rank(pt[i].controller))) i = k;
+    }
     const entry = pt.splice(i, 1)[0];
     if (entry.delayed) {
       putOnChain(state, { kind: 'trigger', cardId: null, defId: null, delayed: entry.delayed, controller: entry.controller, abilityIndex: 0, targets: [], choices: {}, text: entry.text }, entry);
@@ -900,13 +927,15 @@
   }
 
   // ============================ 5. Kontext, Zielauswahl, Aufloesung ============================
+  // "Choose an opponent" (def.chooseOpp): the pick is stored on the effect task (mem.__opp); otherwise the next opponent in turn order
+  const oppOf = (state, p, o) => { const m = o.task && o.task.mem; return isTeam(state) && m && m.__opp !== undefined ? foesOf(state, p)[m.__opp] : nextP(state, p); };
   function makeCtx(state, o) {
     const controller = o.controller;
     const src = o.cardId ? getCard(state, o.cardId) : null;
     let card = src;
     if (src && o.kind === 'trigger' && !(isBoardZone(src.zone) || src.zone === 'legend') && !(o.ev && DEAD_EVENTS[o.ev.type]) && !(defs[src.defId].zoneTriggers && (src.zone === 'trash' || src.zone === 'deck'))) card = null;
     const ctx = {
-      state, E, controller, oppIdx: other(controller), me: state.players[controller], opp: state.players[other(controller)],
+      state, E, controller, oppIdx: oppOf(state, controller, o), me: state.players[controller], opp: state.players[oppOf(state, controller, o)],
       defId: o.defId, def: defs[o.defId], cardId: o.cardId, card, src, ev: o.ev || null, mem: o.mem || {}, choices: o.choices || {}, kind: o.kind, task: o.task || null
     };
     // HIDDEN-SCOPE (Regel 811.1.d / 355.6): aus Hidden gespielt -> alle Zielwahlen dieser Karte nur an dem Battlefield, an dem sie gespielt wird
@@ -939,8 +968,12 @@
     ctx.bfPick = key => (ctx.mem[key + '_c'] || [])[ctx.mem[key]] || ((ctx.choices || {})['_' + key] || [])[0] || null;   // Wahl beim Spielen (H.pickBf, Schluessel '_bf') hat Vorrang vor der Wahl bei der Aufloesung
     ctx.canPay = cost => canPay(state, controller, Object.assign({ energy: 0, power: 0, domains: [], any: 0 }, cost), false);
     ctx.pay = cost => { const c = Object.assign({ energy: 0, power: 0, domains: [], any: 0 }, cost); if (!canPay(state, controller, c, false)) return false; pay(state, controller, c, false); return true; };
-    ctx.playFree = (c, opts) => playCardEffect(state, opts && opts.player !== undefined ? opts.player : controller, c, opts || {});   // opts.player: ein anderer Spieler spielt (z. B. der Besitzer)
-    ctx.canPlay = (c, opts) => !!playCheck(state, opts && opts.player !== undefined ? opts.player : controller, c, opts || {});
+    // Regel 811.1.d.5: spielt ein verdeckter Zauber / Play-Effekt eine Einheit (ohne Ortsangabe), dann dort, wo er verdeckt lag
+    const hb = () => (ctx.hiddenBf && !(ctx.def && ctx.def.hiddenAnyLoc)) ? ctx.hiddenBf : null;
+    const scoped = (c, opts) => { const o = opts || {}; return hb() && !o.to && defs[c.defId].type === 'unit' ? Object.assign({}, o, { only: [hb()], alsoTo: hb() }) : o; };
+    ctx.playFree = (c, opts) => playCardEffect(state, opts && opts.player !== undefined ? opts.player : controller, c, scoped(c, opts));   // opts.player: ein anderer Spieler spielt (z. B. der Besitzer)
+    ctx.playTokens = (defId, n, o) => playTokens(state, o && o.player !== undefined ? o.player : controller, defId, n === undefined ? 1 : n, o, hb());
+    ctx.canPlay = (c, opts) => !!playCheck(state, opts && opts.player !== undefined ? opts.player : controller, c, scoped(c, opts));
     ctx.winScore = () => winScore(state);
     ctx.nearWin = (p, n) => state.players[p].points >= winScore(state) - (n === undefined ? 3 : n);
     return ctx;
@@ -982,7 +1015,12 @@
     const out = []; for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (!sd.grantsExtraCost || ctrlOfSource(state, src) !== p) continue; const sp = sd.grantsExtraCost(state, src, p, card); if (sp) out.push(Object.assign({ costAction: 'exhaust' }, sp, { cost: true, min: 0 })); }
     return out;
   }
+  const DEST_SPEC = { key: '_to', option: true, prompt: 'Where do you play the unit?', cand: c => c.state.pendingSel.dests, label: (v, c) => v === 'base' ? 'Base' : bfName(c.state, v) };
   function selSpecs(sel, state) {
+    const specs = baseSelSpecs(sel, state);
+    return sel.dests && sel.dests.length > 1 ? [DEST_SPEC].concat(specs) : specs;
+  }
+  function baseSelSpecs(sel, state) {
     if (sel.hookKind === 'spell') { const d = defs[sel.defId], xs = state && sel.kind === 'play' ? extraCostSpecs(state, sel.player, getCard(state, sel.cardId)) : [], xp = d.xPower && sel.kind === 'play' ? [X_SPEC] : [];
       if (!d.modes) return xp.concat(d.targets || [], xs); const m = modeOf(sel.chosen); return xp.concat(d.targets || [], [MODE_SPEC], m === null ? [] : (d.modes[m].targets || []), xs); }
     if (sel.hookKind === 'trigger') return trigOf(sel.defId, sel.hookIndex).targets || [];
@@ -1038,7 +1076,7 @@
   const hiddenBfVals = (ctx, spec, vals) => (ctx && ctx.hiddenBf && spec && spec.option && spec.indep && spec.dest && !spec.anyLoc && !(ctx.def && ctx.def.hiddenAnyLoc)) ? vals.filter(v => v === ctx.hiddenBf) : vals;
   function filterChoosable(state, p, ids, ctx, spec) {
     if (ctx && ctx.hiddenBf) ids = hiddenScopeFilter(state, ids, ctx, spec);
-    ids = ids.filter(id => { const t = getCard(state, id); return !(t && t.controller !== p && t.mods.some(m => m.cantBeChosen)); });   // Mod "kann nicht von gegnerischen Zaubern/Faehigkeiten gewaehlt werden" (Twilight Shroud)
+    ids = ids.filter(id => { const t = getCard(state, id); return !(t && foe(t.controller, p) && t.mods.some(m => m.cantBeChosen)); });   // Mod "kann nicht von gegnerischen Zaubern/Faehigkeiten gewaehlt werden" (Twilight Shroud)
     if (!RB.Cards.flags.cantBeChosen) return ids;
     const srcs = sourceCards(state).filter(src => defs[src.defId].cantBeChosen); if (!srcs.length) return ids;
     return ids.filter(id => { const t = getCard(state, id); return !t || !srcs.some(src => defs[src.defId].cantBeChosen(state, src, p, t)); });
@@ -1312,6 +1350,10 @@
         finishTask(state, task); return;
       }
     }
+    if (isTeam(state) && def.chooseOpp && task.step === 0 && task.mem.__opp === undefined && task.controller !== undefined) {
+      state.decision = { player: task.controller, kind: 'option', prompt: def.name + ': choose an opponent.', options: foesOf(state, task.controller).map(q => pn(state, q)), values: foesOf(state, task.controller), canCancel: false, forCard: task.cardId, key: '__opp', cont: { t: 'effect', key: '__opp' } };
+      return;
+    }
     let steps = hook.steps || [hook.resolve || (() => {})];
     let guard = 0;
     for (;;) {
@@ -1378,7 +1420,7 @@
     { const pi = target.mods.findIndex(m => m.preventNext); if (pi >= 0) { target.mods.splice(pi, 1); L(state, o.controller, 'The next damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); return 0; } }   // einmalige Schadensverhinderung (Counter Strike), auch Kampfschaden
     let bonus = o.bonus || 0;
     if (o.kind !== 'combat') for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.bonusDamage) bonus += sd.bonusDamage(state, src, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }); }
-    if (o.kind !== 'combat') for (let p = 0; p < 2; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; if (gd) bonus += gd(state, g, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }) || 0; }   // angelegtes Gear (Rabadon's Deathcrown)
+    if (o.kind !== 'combat') for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; if (gd) bonus += gd(state, g, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }) || 0; }   // angelegtes Gear (Rabadon's Deathcrown)
     let total = amount + bonus; let mult = 1; for (const m of target.mods) if (m.damageMult) mult *= m.damageMult;   // Mod damageMult (Lotus Trap: doppelter Schaden bis Zugende)
     total *= mult;
     for (const m of target.mods) if (m.preventAmount > 0 && total > 0) { const cut = Math.min(m.preventAmount, total); m.preventAmount -= cut; total -= cut; L(state, o.controller, cut + ' damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); }   // "Prevent the next N damage" (Ki Barrier)
@@ -1464,6 +1506,7 @@
     if (!isGearCard(gear) || gear.unitGear || !isBoardZone(gear.zone)) return false;
     if (gear.attachedTo) unattach(state, gear);
     detach(state, gear); gear.unitGear = { might: might || 0, src: srcId || null };
+    if (isBfId(gear.zone) && bfClosed(state, gear.controller, gear.zone)) gear.zone = 'base';   // CR 449.2 / 464: no second team member's unit there -> base
     if (isBfId(gear.zone)) getBf(state, gear.zone).units.push(gear); else state.players[gear.controller].base.push(gear);
     L(state, gear.controller, cardName(gear) + ' becomes a unit gear (Might ' + (might || 0) + ').', { kind: 'effect' });
     if (isBfId(gear.zone)) stageContest(state, gear, gear.zone);   // 190.3.a: Gear wird am Battlefield zur Einheit -> umkaempft (Showdown/Eroberung nach der Aufloesung)
@@ -1493,6 +1536,10 @@
     const from = card.zone; if (from === to) return false;
     if (to === 'base' && blocksMoveToBase(state, card)) return false;
     { const by0 = (o && o.by !== undefined) ? o.by : (CAUSE ? CAUSE.ctrl : null); if (by0 !== null && by0 !== undefined && by0 !== card.controller && isUnitCard(card) && equipmentOf(state, card).some(g => defs[g.defId].cantBeMovedByEnemy)) { L(state, card.controller, cardName(card) + ' cannot be moved by enemy spells and abilities.', { kind: 'effect' }); return false; } }   // Jagged Cutlass
+    if (isUnitCard(card) && bfClosed(state, card.controller, to)) {   // CR 449.2.c / 464.2: recalled to base instead
+      L(state, card.controller, cardName(card) + ' cannot move to ' + bfName(state, to) + ' and is recalled to base instead.', { kind: 'effect' });
+      return from === 'base' ? false : recall(state, card);
+    }
     detach(state, card); card.zone = to; card.attacking = false; card.defending = false;
     if (to === 'base') state.players[card.controller].base.push(card); else getBf(state, to).units.push(card);
     card.moves = (card.moves || 0) + 1;
@@ -1551,14 +1598,14 @@
     return names.length;
   }
   function burnOut(state, p) {
-    const pl = state.players[p], opp = state.players[other(p)];
+    const pl = state.players[p], o = nextP(state, p);
     if (pl.trash.length) {
       const t = pl.trash.splice(0); shuffle(state, t);
       for (const c of t) { resetCard(c); c.zone = 'deck'; pl.deck.push(c); }
     }
-    opp.points += 1;
-    EV(state, { type: 'score', player: other(p), amount: 1, from: 'burnOut' });
-    L(state, p, 'Burn Out: ' + pn(state, p) + ' has no cards in their deck' + (pl.deck.length ? ' - the trash is shuffled into the deck' : '') + '. ' + pn(state, other(p)) + ' gains 1 point.', { kind: 'score' });
+    addTeamPoints(state, o, 1);
+    EV(state, { type: 'score', player: o, amount: 1, from: 'burnOut' });
+    L(state, p, 'Burn Out: ' + pn(state, p) + ' has no cards in their deck' + (pl.deck.length ? ' - the trash is shuffled into the deck' : '') + '. ' + pn(state, o) + ' gains 1 point.', { kind: 'score' });
   }
   // Oeffentliches Ereignis: BEIDE Spieler sehen die aufgedeckten Karten (view.events: type 'reveal', cards [{id, defId, name}], from 'deck'|'hand'); dazu eine Logzeile mit Namen.
   // Fuer Karten, die selbst Karten aus dem Deck aufdecken (nicht ueber revealTop), z. B. Dazzling Aurora.
@@ -1567,6 +1614,12 @@
     EV(state, { type: 'reveal', player: p, from: from || 'deck', targetIds: cards.map(c => c.id), amount: cards.length, cardName: cards.map(cardName).join(', '), sourceId: curSrc(), cards: cards.map(c => ({ id: c.id, defId: c.defId, name: cardName(c) })) });
     L(state, p, pn(state, p) + ' reveals: ' + cards.map(cardName).join(', ') + '.', { kind: 'effect' });
   }
+  // >>> UI-ADDITIVE (reveal-count): marks the latest 'reveal' event with the cards that count, so the UI can show reveal -> +1 per card -> effect
+  function tagReveal(state, info) {
+    const evs = state.events || [];
+    for (let i = evs.length - 1; i >= 0; i--) if (evs[i].type === 'reveal') { evs[i].count = { ids: info.ids.slice(), per: info.per || 1, label: info.label || '', targetId: info.targetId || null }; return; }
+  }
+  // <<< UI-ADDITIVE
   function revealTop(state, p, n) {
     TAINT = true;
     const pl = state.players[p]; if (!pl.deck.length) burnOut(state, p);
@@ -1643,6 +1696,21 @@
     return false;
   }
   function consumeEnterReady(state, p) { const m = plMods(state, p, 'enterReady').find(x => x.next); if (m) consumePlMod(state, p, m); }
+  // Regel 355.2: ein Effekt ohne Ortsangabe spielt Token-Einheiten in die Basis oder auf ein eigenes Battlefield (Wahl des Spielers)
+  function tokenDestinations(state, p, defId) {
+    const fake = { id: null, defId, owner: p, controller: p, zone: 'deck', mods: [] };
+    return state.battlefields.filter(b => b.controller === p && !bfClosed(state, p, b.id) && !(RB.Cards.flags.playBlock && sourceCards(state).some(src => defs[src.defId].playBlock && defs[src.defId].playBlock(state, src, p, fake, b.id)))).map(b => b.id).concat(['base']);
+  }
+  // Alle Orte werden VOR dem ersten Token erfragt (askRetry fuehrt den Schritt neu aus: davor darf der Schritt nichts veraendern)
+  function playTokens(state, p, defId, n, o, only) {
+    const dests = only && !bfClosed(state, p, only) ? [only] : tokenDestinations(state, p, defId), locs = [];
+    for (let i = 0; i < n; i++) {
+      let a = 0;
+      if (dests.length > 1) a = askRetry(state, { key: 'tok' + p + ':' + i, player: p, prompt: defs[defId].name + ' token' + (n > 1 ? ' ' + (i + 1) + '/' + n : '') + ': Where to?', options: dests.map(z => z === 'base' ? 'Base' : bfName(state, z)) });
+      locs.push(dests[a === null ? dests.length - 1 : a]);
+    }
+    return locs.map(loc => createToken(state, p, defId, loc, Object.assign({ played: true }, o))).filter(Boolean);
+  }
   function createToken(state, p, defId, loc, o) {
     const pl = state.players[p];
     if (loc !== 'base' && !isBfId(loc)) return null;
@@ -1663,6 +1731,7 @@
   }
   function createTokenOne(state, p, defId, loc, o) {
     const pl = state.players[p];
+    if (defs[defId].type === 'token' && defs[defId].might !== null && bfClosed(state, p, loc)) loc = 'base';
     const c = newCard(state, defId, p, loc); c.token = true; c.playedTurn = state.turn;
     if (state.phase === 'beginning') c.beginTurn = state.turn;   // Temporary-Token aus der Beginning Phase: Tod erst in der naechsten (Sprite Queen)
     c.exhausted = (o && o.exhausted) ? true : !((o && (o.played === false || o.ready)) || entersReady(state, p, c));   // o.exhausted: "... exhausted" (Gold)
@@ -1692,13 +1761,14 @@
   function addDelayed(state, d) { state.delayed.push(d); }
   function winGame(state, p) {
     if (state.phase === 'gameover') return;
+    if (isTeam(state)) state.winnerTeam = p & 1;   // CR 491.6.a: teammates win and lose together
     state.winner = p; state.phase = 'gameover'; state.decision = null; state.priority = null;
-    L(state, p, pn(state, p) + ' wins the game!', { kind: 'gameover' });
+    L(state, p, (isTeam(state) ? pn(state, p) + ' and ' + pn(state, mateOf(state, p)) + ' win' : pn(state, p) + ' wins') + ' the game!', { kind: 'gameover' });
   }
-  function addPoints(state, p, n, why) {
+  function addPoints(state, p, n, why) {   // 2v2: team total
     if (state.phase === 'gameover' || state.players[p].points >= winScore(state)) return;
     if (!canScore(state, p, null)) { L(state, p, pn(state, p) + ' cannot gain points.', { kind: 'score' }); return; }
-    state.players[p].points += n;
+    addTeamPoints(state, p, n);
     EV(state, { type: 'score', player: p, amount: n, from: 'effect', sourceId: curSrc() });
     L(state, p, pn(state, p) + ' gains ' + n + ' point' + (n === 1 ? '' : 's') + (why ? ' (' + why + ')' : '') + ' (' + state.players[p].points + '/' + winScore(state) + ').', { kind: 'score' });
     fire(state, { type: 'scored', player: p, bf: null, n, how: 'effect' });   // "When an opponent scores" (Sumpworks Map)
@@ -1722,7 +1792,7 @@
     if (!isUnitCard(card) || !isBoardZone(card.zone)) return false;
     if (replacedEffect(state, card, 'stun')) return false;
     card.stunned = true;
-    fire(state, { type: 'stun', player: by === undefined ? other(card.controller) : by, cardId: card.id, targetCtrl: card.controller, bf: card.zone });
+    fire(state, { type: 'stun', player: by === undefined ? nextP(state, card.controller) : by, cardId: card.id, targetCtrl: card.controller, bf: card.zone });
     return true;
   }
   // Bereit machen durch Zauber/Faehigkeit; by = verursachender Spieler (Mageseeker Warden: Gegner koennen nicht bereit machen)
@@ -1872,9 +1942,22 @@
   function becomeCopy(state, token, src) {
     if (!token || !src || !token.token) return false; token.copyOf = token.copyOf || token.defId; token.defId = src.defId; return true;
   }
-  const E = { markSpellBanished, addExtraLegend, removeExtraLegends, makeUnitGear, revertUnitGear, playedToBf: (state, p, bf) => turnFlag(state, 'playedBf:' + p + (bf ? ':' + bf : '')) || 0, banishTopPlayable, exhaustCard, showOffCandidates, gearAtZone, moveGear, setCopy, damagedThisTurn: (state, c) => c.damagedTurn === state.turn, gainXP, spendXP, hasLevel, xpGainedThisTurn: (state, p) => state.players[p].xpGained || 0, peekTop, announceLook, putOnTop, replaceBattlefield, swapBackBattlefield, addBattlefieldToken, becomeCopy, chosenThisTurn, joinAttack: (s, c) => joinAttack(s, c), unitsOnBoard, unitsAtBf, unitsAtZone, gearOnBoard, permanents, hiddenCards, getCard, getBf, getMight, hasKeyword: (s, c, k) => kwValue(s, c, k), cardName, bfName, dealDamage, kill: killUnit, draw, discard, moveToHand, returnToHand,
-    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
-    takeControl, controlUntilLeave, beginAttackAt, spellItems, counterSpell, gainControlOfSpell, extraTurn, recycleRuneCard, chainSpecs, chainSpecCands, setChainChoice, isMighty, winScore, addPlMod, plMods, consumePlMod, setTurnFlag, turnFlag, hiddenCount, shuffle, rand, other,
+  const playerChoices = (state, p) => isTeam(state) ? [0, 1, 2, 3].map(k => k === 0 ? 'You' : pn(state, (p + k) % 4) + (k === 2 ? ' (teammate)' : '')) : ['You', 'Opponent'];
+  // "Each opponent reveals the top card ... choose one": 1v1 = that card (mem.id); 2v2 = reveal both, the controller picks (mem.pick), the others are recycled
+  function revealFoeTops(c) {
+    const tops = []; for (const o of foesOf(c.state, c.controller)) { const t = revealTop(c.state, o, 1)[0]; if (t) tops.push(t); }
+    if (!tops.length) return; c.mem.id = tops[0].id;
+    if (c.def.code === 'ogn-025') c.log('reveals ' + cardName(tops[0]) + ' from the opponent' + (tops.length > 1 ? ' (and ' + tops.slice(1).map(cardName).join(', ') + ')' : '') + '.');
+    if (tops.length > 1) { c.mem.tops = tops.map(t => t.id); c.askCards({ key: 'pick', prompt: 'Choose one of the revealed cards.', candidates: c.mem.tops, min: 1, max: 1, cards: tops.map(t => ({ id: t.id, defId: t.defId })) }); }
+  }
+  function foeTopPick(c) {
+    const id = c.mem.pick && c.mem.pick[0] ? c.mem.pick[0] : c.mem.id;
+    for (const other of (c.mem.tops || [])) if (other !== id) { const x = getCard(c.state, other); if (x && x.zone === 'deck') recycleCard(c.state, x); }
+    return getCard(c.state, id);
+  }
+  const E = { deflectFor, ally, foe, foes: foesOf, mateOf, isTeam, playerChoices, revealFoeTops, foeTopPick, bfClosed, friends: c => unitsOnBoard(c.state).filter(u => ally(u.controller, c.controller)), markSpellBanished, addExtraLegend, removeExtraLegends, makeUnitGear, revertUnitGear, playedToBf: (state, p, bf) => turnFlag(state, 'playedBf:' + p + (bf ? ':' + bf : '')) || 0, banishTopPlayable, exhaustCard, showOffCandidates, gearAtZone, moveGear, setCopy, damagedThisTurn: (state, c) => c.damagedTurn === state.turn, gainXP, spendXP, hasLevel, xpGainedThisTurn: (state, p) => state.players[p].xpGained || 0, peekTop, announceLook, putOnTop, replaceBattlefield, swapBackBattlefield, addBattlefieldToken, becomeCopy, chosenThisTurn, joinAttack: (s, c) => joinAttack(s, c), unitsOnBoard, unitsAtBf, unitsAtZone, gearOnBoard, permanents, hiddenCards, getCard, getBf, getMight, hasKeyword: (s, c, k) => kwValue(s, c, k), cardName, bfName, dealDamage, kill: killUnit, draw, discard, moveToHand, returnToHand,
+    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, tagReveal, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
+    takeControl, controlUntilLeave, beginAttackAt, spellItems, counterSpell, gainControlOfSpell, extraTurn, recycleRuneCard, chainSpecs, chainSpecCands, setChainChoice, isMighty, winScore, addPlMod, plMods, consumePlMod, setTurnFlag, turnFlag, hiddenCount, shuffle, rand,
     isUnit: isUnitCard, isGear: isGearCard, isGearObj, isDualUnitGear, saveFromDeath, toChampionZone, recycleRune, fireConquerEffects, fire, moveCardTo,
     ready(c) { c.exhausted = false; }, exhaust(c) { c.exhausted = true; }, buff(c) { c.buffed = true; }, stun(c) { c.stunned = true; } };
   // ---- Neu fuer Spiritforged (siehe docs/CARD_AUTHORING.md)
@@ -1955,9 +2038,9 @@
   function startShowdown(state, attacker, bfId, movers) {
     const bf = getBf(state, bfId); bf.contested = true;
     if (state.staged) state.staged = state.staged.filter(x => x.bf !== bfId);
-    const enemies = bf.units.filter(u => u.controller !== attacker);
-    const combat = enemies.length > 0;
-    state.showdown = { bf: bfId, attacker, defender: combat ? other(attacker) : null, combat, focus: attacker, passes: 0, stage: 'focus' };
+    const enemies = bf.units.filter(u => foe(u.controller, attacker));
+    const combat = enemies.length > 0, defender = combat ? enemies[0].controller : null;
+    state.showdown = { bf: bfId, attacker, defender, combat, focus: attacker, passes: 0, stage: 'focus' };
     EV(state, { type: 'showdown', player: attacker, to: bfId, targetIds: movers.map(u => u.id), cardName: bfName(state, bfId), combat });
     fire(state, { type: 'showdownStart', player: attacker, bf: bfId, combat });   // "When a showdown begins here" (Diana, Lunari)
     for (const u of movers) u.attacking = true;
@@ -1965,7 +2048,7 @@
     L(state, attacker, 'Showdown at ' + bfName(state, bfId) + ': ' + pn(state, attacker) + (combat ? ' attacks (combat).' : ' claims the battlefield (no combat).'), { kind: 'showdown' });
     for (const u of movers) fire(state, { type: 'attack', player: attacker, cardId: u.id, bf: bfId });
     if (movers.length) fire(state, { type: 'attackAt', player: attacker, bf: bfId });
-    if (combat) { for (const u of enemies) fire(state, { type: 'defend', player: other(attacker), cardId: u.id, bf: bfId }); fire(state, { type: 'defendAt', player: other(attacker), bf: bfId }); }
+    if (combat) { for (const u of enemies) fire(state, { type: 'defend', player: defender, cardId: u.id, bf: bfId }); fire(state, { type: 'defendAt', player: defender, bf: bfId }); }
     state.priority = attacker; state.passes = 0;
   }
   function clearShowdown(state) {
@@ -1978,9 +2061,9 @@
   // Core Rules 316.8.b.1.a: Ein Showdown ohne Kampf wird zum Kampf-Showdown, wenn Einheiten des anderen Spielers am Battlefield eintreffen.
   function upgradeToCombat(state) {
     const sd = state.showdown; if (!sd || sd.combat) return false;
-    const bf0 = getBf(state, sd.bf), foes = bf0.units.filter(u => u.controller !== sd.attacker), mine0 = bf0.units.filter(u => u.controller === sd.attacker);
+    const bf0 = getBf(state, sd.bf), foes = bf0.units.filter(u => foe(u.controller, sd.attacker)), mine0 = bf0.units.filter(u => u.controller === sd.attacker);
     if (!foes.length || !mine0.length) return false;
-    sd.combat = true; sd.defender = other(sd.attacker); for (const u of foes) u.defending = true; for (const u of mine0) u.attacking = true;
+    sd.combat = true; sd.defender = foes.length ? foes[0].controller : nextP(state, sd.attacker); for (const u of foes) u.defending = true; for (const u of mine0) u.attacking = true;
     L(state, sd.attacker, 'Enemy units are at the showdown location - the showdown becomes combat.', { kind: 'showdown' });
     for (const u of foes) fire(state, { type: 'defend', player: sd.defender, cardId: u.id, bf: sd.bf }); fire(state, { type: 'defendAt', player: sd.defender, bf: sd.bf });
     return true;
@@ -1990,7 +2073,7 @@
     if (!sd.combat) upgradeToCombat(state);
     if (sd.combat) { sd.stage = 'damage'; state.tasks.push({ t: 'combat', mem: { stage: 0 } }); return; }
     const bf = getBf(state, sd.bf);
-    const mine = bf.units.filter(u => u.controller === sd.attacker), theirs = bf.units.filter(u => u.controller !== sd.attacker);
+    const mine = bf.units.filter(u => u.controller === sd.attacker), theirs = bf.units.filter(u => foe(u.controller, sd.attacker));
     L(state, sd.attacker, 'Showdown at ' + bfName(state, sd.bf) + ' ends.', { kind: 'showdown' });
     clearShowdown(state);
     if (mine.length && !theirs.length && bf.controller !== sd.attacker) conquer(state, sd.attacker, bf, { attack: true, open: !sd.combat });
@@ -2012,15 +2095,15 @@
     const pl = state.players[p];
     if (state.phase === 'gameover' || pl.points >= winScore(state)) return;   // Sieg steht fest (wird im Cleanup gewertet): keine weiteren Punkte
     if (!canScore(state, p, bf.id)) { L(state, p, pn(state, p) + ' cannot score at ' + bfName(state, bf.id) + '.', { kind: 'score' }); return; }
-    if (pl.scoredThisTurn.indexOf(bf.id) >= 0) { L(state, p, pn(state, p) + ' has already scored ' + bfName(state, bf.id) + ' this turn - no point.', { kind: 'score' }); return; }
+    if (teamScored(state, p, bf.id) || mateHeld(state, p, bf.id)) { L(state, p, pn(state, p) + ' has already scored ' + bfName(state, bf.id) + ' this turn - no point.', { kind: 'score' }); return; }
     if (replaceScoreFor(state, p, 'conquer', bf.id) === 'draw') { L(state, p, pn(state, p) + ' would score by conquering ' + bfName(state, bf.id) + ' - draws 1 card instead.', { kind: 'score' }); draw(state, p, 1); return; }
     pl.scoredThisTurn.push(bf.id);
     // Letzter-Punkt-Regel: ein Conquer-Punkt auf 8 zaehlt nur, wenn in diesem Zug jedes Battlefield gepunktet wurde.
-    if (pl.points + 1 >= winScore(state) && !state.battlefields.every(b => pl.scoredThisTurn.indexOf(b.id) >= 0)) {
+    if (pl.points + 1 >= winScore(state) && !state.battlefields.every(b => teamScored(state, p, b.id) || (ally(state.active, p) && mateHeld(state, p, b.id)))) {   // CR 491.8.g.1: not the ones the ally occupied in this turn's Scoring Step (own team's turns only)
       L(state, p, pn(state, p) + ' would conquer the final point without having scored every battlefield - draws 1 card instead.', { kind: 'score' });
       draw(state, p, 1); return;
     }
-    pl.points++;
+    addTeamPoints(state, p, 1);
     EV(state, { type: 'score', player: p, amount: 1, from: 'conquer', to: bf.id });
     L(state, p, pn(state, p) + ' scores by conquering ' + bfName(state, bf.id) + ' (' + pl.points + '/' + winScore(state) + ').', { kind: 'score' });
     fire(state, { type: 'scored', player: p, bf: bf.id, n: 1, how: 'conquer' });
@@ -2034,7 +2117,7 @@
     fire(state, { type: 'conquer', player: p, bf: bf.id, excess: (info && info.excess) || 0, attack: !!(info && info.attack), open: !!(info && info.open) });   // open: kein Kampf (offenes Battlefield, Yone)
   }
   // [Deploy]: "When an opponent holds here, kill this."
-  function deployKill(state, p, bf) { for (const g of (bf.gear || []).concat(bf.units.filter(isGearCard))) if (g.controller !== p && g.zone === bf.id && defs[g.defId].keywords.Deploy) { L(state, g.controller, cardName(g) + ' is killed (' + pn(state, p) + ' holds ' + bfName(state, bf.id) + ').', { kind: 'death' }); killUnit(state, g, { by: 'rule', ctrl: p }); } }
+  function deployKill(state, p, bf) { for (const g of (bf.gear || []).concat(bf.units.filter(isGearCard))) if (foe(g.controller, p) && g.zone === bf.id && defs[g.defId].keywords.Deploy) { L(state, g.controller, cardName(g) + ' is killed (' + pn(state, p) + ' holds ' + bfName(state, bf.id) + ').', { kind: 'death' }); killUnit(state, g, { by: 'rule', ctrl: p }); } }
   function scoreHold(state, p, bf) {
     const pl = state.players[p];
     if (state.phase === 'gameover' || pl.points >= winScore(state)) return;   // Sieg steht fest: kein weiterer Hold-Punkt (sonst 9/8)
@@ -2043,7 +2126,7 @@
     if (!canScore(state, p, bf.id)) { L(state, p, pn(state, p) + ' cannot score at ' + bfName(state, bf.id) + '.', { kind: 'score' }); fire(state, { type: 'hold', player: p, bf: bf.id }); return; }
     if (replaceScoreFor(state, p, 'hold', bf.id) === 'draw') { L(state, p, pn(state, p) + ' would score by holding ' + bfName(state, bf.id) + ' - draws 1 card instead.', { kind: 'score' }); draw(state, p, 1); fire(state, { type: 'hold', player: p, bf: bf.id }); return; }
     pl.heldThisTurn = (pl.heldThisTurn || 0) + 1;
-    pl.scoredThisTurn.push(bf.id); pl.points++;
+    pl.scoredThisTurn.push(bf.id); addTeamPoints(state, p, 1);
     EV(state, { type: 'score', player: p, amount: 1, from: 'hold', to: bf.id });
     L(state, p, pn(state, p) + ' scores by holding ' + bfName(state, bf.id) + ' (' + pl.points + '/' + winScore(state) + ').', { kind: 'score' });
     fire(state, { type: 'scored', player: p, bf: bf.id, n: 1, how: 'hold' });
@@ -2174,7 +2257,7 @@
     for (let guard = 0; guard < 60; guard++) {
       if (state.phase === 'gameover') return changed;
       const ws = winScore(state);
-      for (const p of [state.active, other(state.active)]) if (state.players[p].points >= ws) { winGame(state, p); return true; }
+      for (const p of [state.active, nextP(state, state.active)]) if (state.players[p].points >= ws) { winGame(state, p); return true; }
       let died = false;
       for (const u of unitsOnBoard(state)) {
         if (!isBoardZone(u.zone)) continue;
@@ -2187,8 +2270,8 @@
         if (m5 && !u.mighty) { u.mighty = true; fire(state, { type: 'mighty', player: u.controller, cardId: u.id, bf: u.zone }); } else if (!m5 && u.mighty) u.mighty = false;
       }
       // Gear, dessen Einheit nicht mehr auf dem Brett ist, loest sich
-      for (let q = 0; q < 2; q++) for (const g of state.players[q].base) if (g.attachedTo) { const ho = getCard(state, g.attachedTo); if (!ho || !isUnitCard(ho) || !isBoardZone(ho.zone)) { unattach(state, g); ctlFix = true; } }
-      for (let q = 0; q < 2; q++) for (const g of state.players[q].base.slice()) if (g.ctlUntil) { const sc = getCard(state, g.ctlUntil.src); if (!sc || !isBoardZone(sc.zone)) { const to = g.ctlUntil.to; g.ctlUntil = null; takeControl(state, g, to); ctlFix = true; } }
+      for (let q = 0; q < state.players.length; q++) for (const g of state.players[q].base) if (g.attachedTo) { const ho = getCard(state, g.attachedTo); if (!ho || !isUnitCard(ho) || !isBoardZone(ho.zone)) { unattach(state, g); ctlFix = true; } }
+      for (let q = 0; q < state.players.length; q++) for (const g of state.players[q].base.slice()) if (g.ctlUntil) { const sc = getCard(state, g.ctlUntil.src); if (!sc || !isBoardZone(sc.zone)) { const to = g.ctlUntil.to; g.ctlUntil = null; takeControl(state, g, to); ctlFix = true; } }
       for (const b of state.battlefields) for (const u of b.units.slice()) if (u.ctlUntil) { const sc = getCard(state, u.ctlUntil.src); if (!sc || !isBoardZone(sc.zone)) { const to = u.ctlUntil.to; u.ctlUntil = null; takeControl(state, u, to); ctlFix = true; } }
       let ctl = false;
       for (const b of state.battlefields) if (b.controller !== null && !b.units.some(u => u.controller === b.controller)) {
@@ -2233,18 +2316,19 @@
         }
         // Stufe 1: Temporary-Karten sterben, dann Hold-Punkte
         for (const u of permanents(state)) if (u.controller === p && kwValue(state, u, 'Temporary') && isBoardZone(u.zone) && u.beginTurn !== state.turn && !(defs[u.defId].temporaryUnattached && u.attachedTo) && !temporarySuppressed(state, u)) { L(state, p, cardName(u) + ' (Temporary) dies.', { kind: 'death' }); killUnit(state, u); }
+        if (isTeam(state)) { const m = mateOf(state, p); state.allyHeld = { team: p & 1, bfs: state.battlefields.filter(b => b.controller === m).map(b => b.id) }; }
         for (const b of state.battlefields) if (b.controller === p && b.units.some(u => u.controller === p)) scoreHold(state, p, b);   // Kontrolle ist nach dem Tod von Temporary-Einheiten evtl. noch nicht neu bestimmt: ohne eigene Einheit kein Hold-Punkt
         state.beginStage = 0; state.phase = 'channel'; break;
       }
       case 'channel': {
-        let n = 2 + ((!pl.firstTurnDone && p !== state.firstPlayer) ? 1 : 0);
+        let n = 2 + ((!pl.firstTurnDone && p === prevP(state, state.firstPlayer)) ? 1 : 0);
         if (RB.Cards.flags.channelCount) for (const src of sourceCards(state)) if (defs[src.defId].channelCount) { const n0 = n; n = defs[src.defId].channelCount(state, src, p, n); if (n !== n0) staticEffect(state, src, /channel|rune/i, []); }   // Sandstone Chimera: nur 1 Rune
         channel(state, p, n, false); pl.firstTurnDone = true;
         state.phase = 'draw'; break;
       }
       case 'draw': {
         const skipSrc = RB.Cards.flags.skipDraw ? sourceCards(state).find(src => defs[src.defId].skipDraw && defs[src.defId].skipDraw(state, src, p)) : null;
-        if (skipSrc) { staticEffect(state, skipSrc, /draw/i, []); L(state, p, pn(state, p) + ' skips the Draw Phase.', { kind: 'phase' }); } else draw(state, p, 1);   // Endless Riches
+        if (skipSrc) { staticEffect(state, skipSrc, /draw/i, []); L(state, p, pn(state, p) + ' skips the Draw Phase.', { kind: 'phase' }); } else if (!(isTeam(state) && p === state.firstPlayer && pl.turnCount === 1)) draw(state, p, 1);   // Endless Riches; CR 491.7: 2v2 first player skips the first draw
         for (const q of state.players) resetPool(q);
         L(state, p, pn(state, p) + ': Main Phase.', { kind: 'phase' });
         state.phase = 'main';
@@ -2276,7 +2360,8 @@
         for (const q of state.players) for (const c of q.banished) if (c.playUntil && c.playUntil.turn <= state.turn) delete c.playUntil;   // "until your next Ending Phase"
         state.turnFlags = {};
         for (const b of state.battlefields) b.contested = false;
-        const nxt = state.extraTurns && state.extraTurns.length ? state.extraTurns.shift() : other(p);
+        const nxt = state.extraTurns && state.extraTurns.length ? state.extraTurns.shift() : nextP(state, p);
+        delete state.allyHeld; if (isTeam(state)) { state.invited = null; state.inviteUsed = false; }
         if (nxt === p) L(state, p, pn(state, p) + ' takes an extra turn.', { kind: 'phase' });
         state.active = nxt; state.turn += 1; state.phase = 'awaken'; state.endStage = 0; state.passes = 0; break;
       }
@@ -2293,7 +2378,7 @@
   const isPubZone = z => !!PUBLIC_ZONES[z] || /^bf[0-9]$/.test(z);
   function buildZoneMap(state) {
     const m = {};
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < state.players.length; p++) {
       const pl = state.players[p];
       m[pl.legend.id] = 'legend'; for (const x of (pl.extraLegends || [])) m[x.id] = 'legend';
       if (pl.championZone) m[pl.championZone.id] = 'championZone';
@@ -2401,6 +2486,8 @@
   // ============================ 9. Aktionen, legalActions, Hauptschleife ============================
   function timingOk(state, p, d, fromHidden, card) {
     const has = k => card ? !!kwValue(state, card, k) : !!d.keywords[k];   // effektive Schluesselwoerter (verliehen/Mods), nicht nur aufgedruckte
+    const invited = state.invited === p && !state.chain.length && !state.showdown && state.phase === 'main';   // 316.5.b.1: invited teammate may play spells, also without Action/Reaction
+    if (invited) return d.type === 'spell';
     const neutral = !state.chain.length && !state.showdown && state.phase === 'main' && state.active === p;
     const sdOpen = !state.chain.length && !!state.showdown && state.showdown.stage === 'focus';
     const hg = card ? handGrant(state, p, card) : null;   // handGrants: 'Reaction' / 'Action' fuer Handkarten (Kai'Sa, Rebel; Jarvan IV)
@@ -2456,14 +2543,14 @@
     const aura = RB.Cards.flags.openAura ? sourceCards(state).some(src => src.controller === p && defs[src.defId].openAura && defs[src.defId].openAura(state, src, card)) : false;
     for (const b of state.battlefields) {
       if (b.controller === p) out.push(b.id);
-      else if ((d.openBattlefield || aura) && b.controller !== other(p) && !b.units.some(u => u.controller !== p)) out.push(b.id);
-      else if (d.playEnemyBf && b.units.some(u => u.controller !== p)) out.push(b.id);
+      else if ((d.openBattlefield || aura) && b.controller === null && !b.units.some(u => u.controller !== p)) out.push(b.id);
+      else if (d.playEnemyBf && b.units.some(u => foe(u.controller, p))) out.push(b.id);
     }
     if (d.extraDest) for (const to of (d.extraDest(state, p, card) || [])) if (out.indexOf(to) < 0 && getBf(state, to)) out.push(to);   // z.B. Rengar: Battlefield, das du angreifst
     if (RB.Cards.flags.playDestAura) for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.playDestAura && ctrlOfSource(state, src) === p) for (const to of (sd.playDestAura(state, src, p, card) || [])) if (out.indexOf(to) < 0 && getBf(state, to)) out.push(to); }   // Arachnoid Horror
-    let res = out.filter((x, i) => out.indexOf(x) === i);
+    let res = out.filter((x, i) => out.indexOf(x) === i && !bfClosed(state, p, x));
     if (d.destOk) res = res.filter(to => d.destOk(state, p, card, to));                                                              // z.B. Perched Grimwyrm: nur ein in diesem Zug erobertes Battlefield
-    if (RB.Cards.flags.playRestrict) res = res.filter(to => !sourceCards(state).some(src => src.controller !== p && defs[src.defId].playRestrict && defs[src.defId].playRestrict(state, src, p, card, to)));
+    if (RB.Cards.flags.playRestrict) res = res.filter(to => !sourceCards(state).some(src => foe(src.controller, p) && defs[src.defId].playRestrict && defs[src.defId].playRestrict(state, src, p, card, to)));
     if (RB.Cards.flags.playBlock) res = res.filter(to => !sourceCards(state).some(src => defs[src.defId].playBlock && defs[src.defId].playBlock(state, src, p, card, to)));   // gilt fuer alle Spieler (Rockfall Path)
     return res;
   }
@@ -2494,7 +2581,7 @@
   // Verdeckte Karte darf nicht aufgedeckt werden (Noxus Saboteur)
   function hiddenBlocked(state, card) {
     if (!RB.Cards.flags.blocksReveal) return false;
-    return sourceCards(state).some(src => src.controller !== card.owner && isBoardZone(src.zone) && defs[src.defId].blocksReveal && defs[src.defId].blocksReveal(state, src, card.hiddenAt, card.owner));
+    return sourceCards(state).some(src => foe(src.controller, card.owner) && isBoardZone(src.zone) && defs[src.defId].blocksReveal && defs[src.defId].blocksReveal(state, src, card.hiddenAt, card.owner));
   }
   // def.playGrants(state, src, card) -> ['Accelerate']: Schluesselwoerter fuer Karten, die NICHT aus der Hand gespielt werden (Rek'Sai, Breacher: Champion-Zone, Effekte)
   function grantsAccelerate(state, p, card) {
@@ -2531,7 +2618,7 @@
     // [Ambush]: darf als Reaction auf ein Battlefield gespielt werden, auf dem man bereits Einheiten hat (auch ein gegnerisch kontrolliertes / umkaempftes)
     const timingNormal = timingOk(state, p, d, fromHidden, card);
     const ambush = d.type === 'unit' && !fromHidden && !!kwValue(state, card, 'Ambush');
-    const reactionOk = !state.chain.length ? (!state.showdown ? (state.phase === 'main' && state.active === p) : state.showdown.stage === 'focus') : true;
+    const reactionOk = state.invited === p && !state.showdown && !state.chain.length ? false : !state.chain.length ? (!state.showdown ? (state.phase === 'main' && state.active === p) : state.showdown.stage === 'focus') : true;
     if (!timingNormal && !(ambush && reactionOk)) return out;
     const alts = alt ? (fromTrash ? (tp ? [false, true] : [true]) : [false, true]) : (tp ? [false] : [false]);
     const accs = ((kwValue(state, card, 'Accelerate') || grantsAccelerate(state, p, card)) && d.type === 'unit') ? [false, true] : [false];
@@ -2539,7 +2626,7 @@
     const deploy = d.type === 'gear' && !!d.keywords.Deploy;
     let dests = d.type === 'unit' ? unitDestinations(state, p, card, d) : deploy ? deployDestinations(state, p, card, d) : null;
     if (ambush) {
-      const amb = state.battlefields.filter(b => b.units.some(u => u.controller === p)).map(b => b.id).filter(id => !(RB.Cards.flags.playBlock && sourceCards(state).some(src => defs[src.defId].playBlock && defs[src.defId].playBlock(state, src, p, card, id))));
+      const amb = state.battlefields.filter(b => b.units.some(u => u.controller === p)).map(b => b.id).filter(id => !bfClosed(state, p, id) && !(RB.Cards.flags.playBlock && sourceCards(state).some(src => defs[src.defId].playBlock && defs[src.defId].playBlock(state, src, p, card, id))));
       dests = timingNormal ? dests.concat(amb.filter(id => dests.indexOf(id) < 0)) : amb;
     }
     for (const al of alts) for (const acc of accs) for (const ext of exts) {
@@ -2608,7 +2695,7 @@
     if (u.mods.some(m => m.cantMove)) return false;   // "they can't move it this turn" (Vex, Apathetic)
     if (!isBoardZone(u.zone) || u.zone === to) return false;
     if (to === 'base') return isBfId(u.zone) && !blocksMoveToBase(state, u);
-    if (!isBfId(to)) return false;
+    if (!isBfId(to) || bfClosed(state, p, to)) return false;
     if (u.zone === 'base') return true;
     if (getBf(state, to) && defs[getBf(state, to).card.defId].moveHereFromAnywhere) return true;   // Baron Pit: "Units can move here from anywhere"
     return !!kwValue(state, u, 'Ganking');
@@ -2624,6 +2711,7 @@
   // --- Aktivierte Faehigkeiten ---
   function abilityTimingOk(state, p, ab) {
     if (ab.mana) return true;
+    if (state.invited === p && !state.chain.length && !state.showdown && state.phase === 'main') return true;
     const neutral = !state.chain.length && !state.showdown && state.phase === 'main' && state.active === p;
     const sdOpen = !state.chain.length && !!state.showdown && state.showdown.stage === 'focus';
     if (ab.timing === 'reaction') return neutral || sdOpen || state.chain.length > 0;
@@ -2690,8 +2778,8 @@
     return ids;
   }
   function reorderInfo(state, me) {
-    const mine = reorderIds(state, me), other_ = reorderIds(state, 1 - me);
-    return mine ? { player: me, ids: mine } : other_ ? { player: 1 - me, ids: other_ } : null;
+    for (let k = 0; k < state.players.length; k++) { const q = (me + k) % state.players.length, ids = reorderIds(state, q); if (ids) return { player: q, ids }; }
+    return null;
   }
   function reorderActions(state, p) { const ids = reorderIds(state, p); return ids ? [{ type: 'reorder', order: ids.slice().reverse() }] : []; }   // Vorlage: aktuelle Reihenfolge umgekehrt; jede Permutation der ids ist erlaubt
   function doReorder(state, p, a) {
@@ -2711,7 +2799,7 @@
       case 'option': { const o = d.options.map((_, i) => ({ type: 'option', index: i })); if (d.canCancel) o.push({ type: 'cancel' }); return o; }
       case 'assign': return [{ type: 'assign', map: Object.assign({}, d.suggested) }];
       case 'pay': return [{ type: 'pay', auto: true }, { type: 'cancel' }];
-      case 'main': return playActions(state, p).concat(moveActions(state, p), hideActions(state, p), activateActions(state, p), runeActions(state, p), [{ type: 'endTurn' }, { type: 'concede' }]);
+      case 'main': return playActions(state, p).concat(moveActions(state, p), hideActions(state, p), activateActions(state, p), runeActions(state, p), isTeam(state) && !state.inviteUsed ? [{ type: 'invite' }] : [], [{ type: 'endTurn' }, { type: 'concede' }]);
       case 'priority': return playActions(state, p).concat(activateActions(state, p), runeActions(state, p), reorderActions(state, p), [{ type: 'pass' }, { type: 'concede' }]);
     }
     return [];
@@ -2736,16 +2824,42 @@
     if (hasPlaySpecs(d) || extraCostSpecs(state, p, card).length) startSelection(state, sel); else finalizePlay(state, sel);
   }
   // Karte durch einen Effekt spielen (aus Trash/Verbannung/Deck/Hand): o = {to, ignoreEnergy, ignorePower, reduceEnergy, reducePower, ready}. Gibt false zurueck, wenn nicht spielbar.
+  // Regel 355.2 / 420.3.b: nennt ein Effekt keinen Ort, gelten beim Spielen die normalen gueltigen Orte: Basis, eigene Battlefields und was die Karte selbst erlaubt
+  // ([Ambush] 822.1.c, "open/occupied enemy battlefield", Auren). o.alsoTo: zusaetzlich erlaubter Ort ("you may play it here"); o.only: Text schraenkt auf diese Orte ein.
+  function effectDestinations(state, p, card, d, o) {
+    const open = id => !bfClosed(state, p, id) && !(RB.Cards.flags.playBlock && sourceCards(state).some(src => defs[src.defId].playBlock && defs[src.defId].playBlock(state, src, p, card, id)));
+    let res = d.type === 'unit' ? unitDestinations(state, p, card, d) : deployDestinations(state, p, card, d);
+    if (d.type === 'unit' && kwValue(state, card, 'Ambush')) for (const b of state.battlefields) if (res.indexOf(b.id) < 0 && b.units.some(u => u.controller === p) && open(b.id)) res.push(b.id);
+    for (const a of auraDests(state, p, card)) if (res.indexOf(a.to) < 0 && open(a.to)) res.push(a.to);
+    if (o.alsoTo && isBfId(o.alsoTo) && res.indexOf(o.alsoTo) < 0 && open(o.alsoTo)) res.push(o.alsoTo);
+    if (o.only) res = res.filter(x => o.only.indexOf(x) >= 0);
+    // Reihenfolge = Vorschlag: zuerst ein laufender Kampf / Showdown, dann Battlefields, dann die Basis
+    const rank = id => id === 'base' ? 2 : ((state.showdown && state.showdown.bf === id) || getBf(state, id).contested ? 0 : 1);
+    return res.sort((a, b) => rank(a) - rank(b));
+  }
   function playCheck(state, p, card, o) {
+    const d0 = defs[card.defId];
+    if (!o.to && card.zone !== 'hidden' && (d0.type === 'unit' || (d0.type === 'gear' && d0.keywords.Deploy))) {   // kein Ort vorgegeben: Spieler waehlt (Auswahl '_to')
+      const basic = unitOrGear => effectDestinations(state, p, card, unitOrGear, o);
+      const ok = [], aura = {};
+      for (const to of basic(d0)) {
+        const normal = d0.type !== 'unit' || unitDestinations(state, p, card, d0).indexOf(to) >= 0 || kwValue(state, card, 'Ambush') || to === o.alsoTo;
+        const au = !normal && auraDests(state, p, card).find(x => x.to === to);
+        if (playCheck(state, p, card, Object.assign({}, o, { to, auraAny: au ? au.any : 0 }))) { ok.push(to); if (au) aura[to] = au.any; }
+      }
+      if (!ok.length) return null;
+      const sel = playCheck(state, p, card, Object.assign({}, o, { to: ok[0], auraAny: aura[ok[0]] || 0 }));
+      sel.dests = ok; sel.destAura = aura; return sel;
+    }
     const d = defs[card.defId]; if (d.type !== 'unit' && d.type !== 'spell' && d.type !== 'gear') return null;
     if (RB.Cards.flags.playBlockCard && sourceCards(state).some(src => defs[src.defId].playBlockCard && defs[src.defId].playBlockCard(state, src, p, card))) return null;
     const sel = { kind: 'play', hookKind: 'spell', hookIndex: 0, player: p, defId: d.id, cardId: card.id, accelerate: !!o.accelerate && d.type === 'unit', extra: !!o.extra, hidden: false, to: d.type === 'unit' ? (o.to || 'base') : (d.type === 'gear' && d.keywords.Deploy ? (o.to || null) : null), idx: 0, chosen: {}, ev: null,
-      alt: o.altCost || null, effect: true, recycleAfter: !!o.recycleAfter, ignoreEnergy: !!o.ignoreEnergy, ignorePower: !!o.ignorePower, reduceEnergy: o.reduceEnergy || 0, reducePower: o.reducePower || 0, ready: !!o.ready, fromZone: card.zone };
+      alt: o.altCost || null, auraAny: o.auraAny || 0, effect: true, recycleAfter: !!o.recycleAfter, ignoreEnergy: !!o.ignoreEnergy, ignorePower: !!o.ignorePower, reduceEnergy: o.reduceEnergy || 0, reducePower: o.reducePower || 0, ready: !!o.ready, fromZone: card.zone };
     if (d.type === 'unit' && sel.to !== 'base' && !isBfId(sel.to)) return null;
     if (d.type === 'gear' && d.keywords.Deploy && !(isBfId(sel.to) && deployDestinations(state, p, card, d).indexOf(sel.to) >= 0)) return null;
     const out = {}; const ex = minExtra(state, p, card, d, undefined, undefined, undefined, out, !!o.extra); if (ex < 0) return null;
     const po = playOpts(state, sel, {}), fx = out.fx || { reduceEnergy: 0, reducePower: 0, free: false };
-    const cost = costOf(state, p, card, Object.assign(po, { ignoreEnergy: po.ignoreEnergy || fx.free, ignorePower: po.ignorePower || fx.free, reduceEnergy: po.reduceEnergy + fx.reduceEnergy, reducePower: po.reducePower + fx.reducePower })); cost.any += ex;
+    const cost = costOf(state, p, card, Object.assign(po, { ignoreEnergy: po.ignoreEnergy || fx.free, ignorePower: po.ignorePower || fx.free, reduceEnergy: po.reduceEnergy + fx.reduceEnergy, reducePower: po.reducePower + fx.reducePower })); cost.any += ex + (sel.auraAny || 0);
     if (!canPay(state, p, cost, payKind(card))) return null;
     return sel;
   }
@@ -2762,7 +2876,7 @@
     }
     const sel = playCheck(state, p, card, o); if (!sel) return false;
     const d = defs[card.defId];
-    if (hasPlaySpecs(d) || extraCostSpecs(state, p, card).length) startSelection(state, sel); else finalizePlay(state, sel);
+    if (hasPlaySpecs(d) || extraCostSpecs(state, p, card).length || (sel.dests && sel.dests.length > 1)) startSelection(state, sel); else finalizePlay(state, sel);
     return true;
   }
   // "Wenn du ... waehlst": Ereignis 'chosen' je gewaehlter Einheit/Gear (by: 'spell' | 'ability'; src/srcType: Quelle). Tokens/Gear mit ctype.
@@ -2771,7 +2885,7 @@
     { const cs = ids.map(id => getCard(state, id)).filter(t => t && isBoardZone(t.zone) && (isUnitCard(t) || isGearCard(t)));
       const srcKind = by === 'spell' ? 'spell' : (host && isUnitCard(host) ? 'unit ability' : 'other');
       const add = (k) => { state.turnFlags = state.turnFlags || {}; state.turnFlags[k] = (state.turnFlags[k] || 0) + 1; };
-      if (cs.some(t => t.controller !== p)) { add('chosen:' + p + ':enemy:' + srcKind); add('chosen:' + p + ':enemy:any'); }
+      if (cs.some(t => foe(t.controller, p))) { add('chosen:' + p + ':enemy:' + srcKind); add('chosen:' + p + ':enemy:any'); }
       if (cs.some(t => t.controller === p)) { add('chosen:' + p + ':own:' + srcKind); add('chosen:' + p + ':own:any'); } }
     for (const id of ids) {
       const t = getCard(state, id); if (!t || !isBoardZone(t.zone) || !(isUnitCard(t) || isGearCard(t))) continue;
@@ -2799,6 +2913,7 @@
   }
   function finalizePlay(state, sel) {
     const p = sel.player, card = getCard(state, sel.cardId), d = defs[card.defId], pl = state.players[p];
+    if (sel.dests && sel.chosen._to && sel.chosen._to.length) { sel.to = sel.chosen._to[0]; sel.auraAny = sel.destAura[sel.to] || 0; }
     const isSpell = d.type === 'spell';
     if (card.link) delete card.link;   // Gear: Merkliste verbannter Einheiten (The Zero Drive) gilt nur fuer die vorige Verwendung
     const flowPlay = isSpell && card.zone === 'trash' && !!(sel.alt && sel.alt.flow);   // [Flow]: aus dem Trash gespielt -> danach verbannt statt Trash
@@ -2841,6 +2956,7 @@
       consumeEnterReady(state, p);
       if (state.phase === 'beginning') card.beginTurn = state.turn;   // Temporary-Karten, die waehrend der Beginning Phase gespielt werden, sterben erst in der naechsten
       { const eb = plMods(state, p, 'enterBuff').find(x => x.next); if (eb) { consumePlMod(state, p, eb); card.pendingBuff = true; } }   // Nami: "ready it and Buff it" (Buff nach dem Platzieren)
+      if (bfClosed(state, p, sel.to)) { L(state, p, cardName(card) + ' cannot be played to ' + bfName(state, sel.to) + ' and is played to base instead.', { kind: 'effect' }); sel.to = 'base'; card.zone = 'base'; }   // CR 464.2.a
       if (sel.to === 'base') pl.base.push(card); else getBf(state, sel.to).units.push(card);
       const sdOn = state.showdown && state.showdown.bf === sel.to;   // in einen laufenden Showdown dieses Battlefields gespielt (Reaction/Ambush): schliesst sich der Seite des Spielers an
       const sdSide = sdOn ? (state.showdown.attacker === p ? 'attack' : (state.showdown.combat ? 'defend' : null)) : null;
@@ -2957,6 +3073,9 @@
         if (!inMain) return 'You cannot end the turn now.';
         state.decision = null; state.phase = 'ending'; state.endStage = 0; return null;
       case 'reorder': return doReorder(state, p, a);
+      case 'invite':
+        if (!inMain || !isTeam(state) || state.inviteUsed) return 'You cannot invite your teammate now.';
+        state.decision = null; state.invited = mateOf(state, p); L(state, p, pn(state, p) + ' invites ' + pn(state, state.invited) + ' to act.', { kind: 'phase' }); return null;
       case 'pass':
         if (inMain) return 'You cannot pass here.';
         state.decision = null; passFor(state, p); return null;
@@ -2980,8 +3099,9 @@
     return null;
   }
   function passFor(state, p) {
-    if (state.chain.length) { state.passes += 1; state.priority = other(p); }
-    else { const sd = state.showdown; sd.passes += 1; sd.focus = other(p); state.priority = sd.focus; }
+    if (state.chain.length) { state.passes += 1; state.priority = nextP(state, p); }
+    else if (!state.showdown) { state.invited = null; state.inviteUsed = true; }   // teammate declines the invitation
+    else { const sd = state.showdown; sd.passes += 1; sd.focus = nextP(state, p); state.priority = sd.focus; }
   }
   // confirmAlways (state.confirm[p]): der Spieler bestaetigt Fenster auch ohne spielbare Karte, wenn der Gegner etwas auf die Kette legt, ein Trigger auf die Kette geht
   // oder ein Showdown beginnt. Liefert die Fensterbeschreibung (fuer die UI) oder null.
@@ -2992,7 +3112,7 @@
       const sc = top.cardId ? getCard(state, top.cardId) : null, nm = top.defId ? defs[top.defId].name : (top.text || 'Effekt');
       const src = sc && state.battlefields.some(b => b.card === sc) ? 'battlefield' : (sc && sc.zone === 'legend' ? 'legend' : 'card');
       const w = { kind: 'chain', itemId: top.id, itemKind: top.kind, sourceId: top.cardId || null, sourceName: nm, source: src, text: top.text || null, controller: top.controller, targetIds: (top.targets || []).slice(), phase: state.phase };
-      w.prompt = (top.controller === p ? 'Your' : 'Opponent\'s') + ' ' + (top.kind === 'trigger' ? 'Ability' : top.kind === 'spell' ? 'Spell' : 'Ability') + ' on the chain: ' + nm + (top.text && top.kind === 'trigger' ? ' – ' + top.text : '') + '.';
+      w.prompt = (top.controller === p ? 'Your' : ally(top.controller, p) ? 'Teammate\'s' : 'Opponent\'s') + ' ' + (top.kind === 'trigger' ? 'Ability' : top.kind === 'spell' ? 'Spell' : 'Ability') + ' on the chain: ' + nm + (top.text && top.kind === 'trigger' ? ' – ' + top.text : '') + '.';
       return on && (top.controller !== p || top.kind === 'trigger') ? w : null;
     }
     const sd = state.showdown; if (!sd || !on) return null;
@@ -3022,7 +3142,7 @@
     if (state.chain.length) state.priority = state.chain[state.chain.length - 1].controller;
     else if (state.showdown) {   // Regeln 346/347: ist die Kette leer, geht der Fokus an den naechsten Spieler - ausser die Kette wurde von einem Trigger eroeffnet (346.1): dann bleibt Fokus (und Passzaehler) unveraendert
       const sd = state.showdown;
-      if (item.kind === 'trigger') { sd.passes = sd.passes || 0; state.priority = sd.focus; } else { sd.focus = other(sd.focus); sd.passes = 0; state.priority = sd.focus; }
+      if (item.kind === 'trigger') { sd.passes = sd.passes || 0; state.priority = sd.focus; } else { sd.focus = nextP(state, sd.focus); sd.passes = 0; state.priority = sd.focus; }
     }
     else state.priority = state.active;
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
@@ -3038,14 +3158,19 @@
     else throw new Error('Unknown task ' + t.t);
   }
   function mulliganStep(state) {
-    if (state.mulligan.next >= 2) {
+    if (state.mulligan.next >= nPl(state)) {
       state.phase = 'awaken'; state.active = state.firstPlayer;
       EV(state, { type: 'phase', player: state.firstPlayer, from: 'mulligan', to: 'awaken', amount: state.turn });
       L(state, state.firstPlayer, 'The game begins. ' + pn(state, state.firstPlayer) + ' takes the first turn.', { kind: 'phase' });
       return;
     }
-    const p = state.mulligan.next === 0 ? state.firstPlayer : other(state.firstPlayer);   // Mulligan in Zugreihenfolge (Regel 117)
+    const p = (state.firstPlayer + state.mulligan.next) % nPl(state);   // Mulligan in Zugreihenfolge (Regel 117)
     state.decision = { player: p, kind: 'mulligan', prompt: 'Mulligan: choose up to 2 cards in hand to put under your deck and replace.', candidates: state.players[p].hand.map(c => c.id), min: 0, max: 2, cont: { t: 'mulligan' } };
+  }
+  const addBf = (state, defId, p, id) => { const c = newCard(state, defId, p, id); state.battlefields.push({ id, card: c, controller: null, contested: false, units: [], gear: [], hidden: [] }); return c; };
+  function revealBfs(state) {
+    L(state, 0, 'Battlefields revealed: ' + state.battlefields.map(b => bfName(state, b.id) + ' (' + pn(state, b.card.owner) + ')').join(', ') + '.', { kind: 'phase' });
+    for (const b of state.battlefields) EV(state, { type: 'bfChosen', player: b.card.owner, to: b.id, cardName: bfName(state, b.id), targetIds: [b.card.id] });
   }
   // ---- Spielstart (offizielle Reihenfolge): Wuerfeln (W20, bei Gleichstand neu) -> Gewinner entscheidet ueber den Start -> verdeckte Battlefield-Wahl -> Mulligan
   function setupStep(state) {
@@ -3060,14 +3185,18 @@
       }
       if (state.dice.winner === null) state.dice.winner = randInt(state, 2);
       su.winner = state.dice.winner; su.stage = 'first';
-      L(state, su.winner, pn(state, su.winner) + ' wins the roll and decides who goes first.', { kind: 'phase' });
+      L(state, su.winner, pn(state, su.winner) + (isTeam(state) ? '\'s team' : '') + ' wins the roll and decides who goes first.', { kind: 'phase' });
     }
     if (su.stage === 'first') {
-      state.decision = { player: su.winner, kind: 'option', setupStep: 'first', prompt: 'You won the roll: do you want to go first?', options: ['I go first', 'The opponent goes first'], cont: { t: 'setup' } };
+      state.decision = { player: su.winner, kind: 'option', setupStep: 'first', prompt: 'You won the roll: do you want to go first?', options: isTeam(state) ? [0, 1, 2, 3].map(k => k === 0 ? 'I go first' : pn(state, (su.winner + k) % 4) + (k === 2 ? ' (teammate)' : '') + ' goes first') : ['I go first', 'The opponent goes first'], cont: { t: 'setup' } };
       return;
     }
+    if (su.stage === 'bf' && isTeam(state)) {   // CR 491.5.a/b: everyone but the first player keeps one of their three at random; the first player removes theirs
+      for (let k = 1; k < 4; k++) { const p = (state.firstPlayer + k) % 4, opts = su.options[p]; addBf(state, opts[randInt(state, opts.length)], p, 'bf' + (k - 1)); }
+      revealBfs(state); state.setup = null; return;
+    }
     if (su.stage === 'bf') {
-      for (let p = 0; p < 2; p++) {
+      for (let p = 0; p < state.players.length; p++) {
         if (su.choice[p] !== null) continue;
         const opts = su.options[p];
         if (opts.length < 2) { su.choice[p] = opts[0]; L(state, p, pn(state, p) + ' has only one battlefield to choose from (chosen automatically, hidden).', { kind: 'phase' }); continue; }
@@ -3076,9 +3205,9 @@
       }
       // beide gewaehlt: aufdecken
       const bfCards = [];
-      for (let p = 0; p < 2; p++) { const c = newCard(state, su.choice[p], p, 'bf' + p); bfCards.push(c); state.battlefields.push({ id: 'bf' + p, card: c, controller: null, contested: false, units: [], gear: [], hidden: [] }); }
+      for (let p = 0; p < state.players.length; p++) { const c = newCard(state, su.choice[p], p, 'bf' + p); bfCards.push(c); state.battlefields.push({ id: 'bf' + p, card: c, controller: null, contested: false, units: [], gear: [], hidden: [] }); }
       L(state, 0, 'Battlefields revealed: ' + bfName(state, 'bf0') + ' (' + pn(state, 0) + ') and ' + bfName(state, 'bf1') + ' (' + pn(state, 1) + ').', { kind: 'phase' });
-      for (let p = 0; p < 2; p++) EV(state, { type: 'bfChosen', player: p, to: 'bf' + p, cardName: bfName(state, 'bf' + p), targetIds: [bfCards[p].id] });
+      for (let p = 0; p < state.players.length; p++) EV(state, { type: 'bfChosen', player: p, to: 'bf' + p, cardName: bfName(state, 'bf' + p), targetIds: [bfCards[p].id] });
       state.setup = null;
     }
   }
@@ -3087,7 +3216,7 @@
     if (a.type !== 'option' || !Number.isInteger(a.index) || a.index < 0 || a.index >= d.options.length) return 'Please choose an option.';
     state.decision = null;
     if (d.setupStep === 'first') {
-      const first = a.index === 0 ? p : other(p);
+      const first = (p + a.index) % nPl(state);
       state.firstPlayer = first; state.active = first; su.stage = 'bf';
       L(state, p, pn(state, p) + ' decides: ' + pn(state, first) + ' goes first.', { kind: 'phase' });
     } else { su.choice[p] = su.options[p][a.index]; L(state, p, pn(state, p) + ' has chosen a battlefield (hidden).', { kind: 'phase' }); }
@@ -3106,15 +3235,22 @@
       if (state.pendingTriggers.length) { placeTrigger(state); continue; }
       if (state.setup) { setupStep(state); continue; }
       if (state.phase === 'mulligan') { mulliganStep(state); continue; }
-      if (state.chain.length) { state.grpOpen = false; if (state.passes >= 2) resolveTop(state); else makePriority(state, state.priority, 'chain'); continue; }
+      if (state.chain.length) { state.grpOpen = false; if (state.passes >= nPl(state)) resolveTop(state); else makePriority(state, state.priority, 'chain'); continue; }
       if (state.showdown) {
         const sd = state.showdown;
         if (sd.stage === 'damage') throw new Error('Showdown in damage step without a task');
-        if (sd.passes >= 2) { endShowdown(state); continue; }
+        if (sd.passes >= nPl(state)) { endShowdown(state); continue; }
         state.priority = sd.focus; makePriority(state, sd.focus, 'showdown'); continue;
       }
       if (state.staged && state.staged.length && !state.holdStaged && startStaged(state)) continue;   // Showdown durch Effekt-Bewegung (neutral/offen: Kette leer, kein Showdown)
       if (state.phase !== 'main') { const ph0 = state.phase, tu0 = state.turn; advancePhase(state); if (state.phase !== ph0 || state.turn !== tu0) EV(state, { type: 'phase', player: state.active, from: ph0, to: state.phase, amount: state.turn }); continue; }
+      if (isTeam(state) && state.invited !== null && state.invited !== undefined) {
+        const m = state.invited;
+        if (legalFor(state, m, 'priority').some(a => (a.type === 'play') || (a.type === 'activate' && !isManaActivation(state, a)))) {
+          state.priority = m; state.decision = { player: m, kind: 'priority', context: 'invite', prompt: pn(state, state.active) + ' invites you: play a spell / use an ability, or pass.' }; return;
+        }
+        L(state, m, pn(state, m) + ' passes the invitation.', { kind: 'phase' }); state.invited = null; state.inviteUsed = true;
+      }
       state.priority = state.active;
       state.decision = { player: state.active, kind: 'main', prompt: 'Your turn: play a card, move units or end the turn.' };
     }
@@ -3124,12 +3260,13 @@
   const fail = error => ({ ok: false, error });
   function applyAction(state, p, action) {
     if (!action || typeof action !== 'object' || typeof action.type !== 'string') return fail('Invalid action.');
-    if (p !== 0 && p !== 1) return fail('Invalid player.');
+    if (!(Number.isInteger(p) && p >= 0 && p < state.players.length)) return fail('Invalid player.');
     if (state.phase === 'gameover') return fail('The game is already over.');
     if (action.type === 'concede') {
       L(state, p, pn(state, p) + ' concedes.', { kind: 'gameover' });
-      winGame(state, other(p)); return { ok: true };
+      winGame(state, nextP(state, p)); return { ok: true };
     }
+    if (action.type === 'shareHand') { if (!isTeam(state)) return fail('No teammate.'); setShareHand(state, p, action.on !== false); return { ok: true }; }
     const d = state.decision;
     if (!d) return fail('No decision pending.');
     if (action.type === 'reorder' && d.player !== p) { const e0 = doReorder(state, p, action); return e0 ? fail(e0) : { ok: true }; }   // ohne Prioritaet, kein Undo-Eintrag
@@ -3160,7 +3297,7 @@
     } catch (ex) { TAINT = prevTaint; if (!rollback()) throw ex; return fail('Internal error: action rolled back.'); }
     // Undo-Stapel: nur wenn nichts Verdecktes/Zufälliges passiert ist und der Spieler weiter entscheidet
     // Grund, warum Rueckgaengig nicht (mehr) geht: state.undoWhy = {p, code} (nicht im Undo-Snapshot; viewFor macht daraus undoReason auf Deutsch)
-    const why = (code) => { const w = state.undoWhy = state.undoWhy || {}; w[p] = code; if (action.type === 'endTurn') w[other(p)] = 'none'; };
+    const why = (code) => { const w = state.undoWhy = state.undoWhy || {}; w[p] = code; if (action.type === 'endTurn') for (let q = 0; q < state.players.length; q++) if (q !== p) w[q] = 'none'; };
     if (TAINT || d.kind === 'mulligan' || (d.cont && d.cont.t === 'setup') || state.phase === 'gameover' || !state.decision || state.decision.player !== p) {
       const code = state.phase === 'gameover' ? 'gameover' : (d.kind === 'mulligan' || (d.cont && d.cont.t === 'setup')) ? 'setup' : TAINT ? 'hidden' : (state.decision && state.decision.player !== p) ? 'opponent' : 'turn';
       delete state.undo; why(code);
@@ -3209,14 +3346,18 @@
   // ============================ Spielaufbau ============================
   function createGame(opts) {
     const seed = opts.seed == null ? 1 : opts.seed;
+    const N = opts.players.length === 4 ? 4 : 2, seats = opts.players.slice(0, N).map((x, i) => i);
+    const flag = (a, v) => seats.map(p => !!(a && (v === undefined ? a[p] : a[p] === v)));
     const state = { version: 1, seed, rng: seed | 0, turn: 1, active: 0, firstPlayer: 0, phase: 'mulligan', winner: null, players: [], battlefields: [], chain: [],
-      showdown: null, priority: null, passes: 0, decision: null, log: [], nextId: 1, tasks: [], pendingTriggers: [], pendingSel: null, delayed: [], mulligan: { next: 0 }, endStage: 0, beginStage: 0, turnFlags: {}, extraTurns: [], events: [], evSeq: 0, confirm: [!!(opts.confirmAlways && opts.confirmAlways[0]), !!(opts.confirmAlways && opts.confirmAlways[1])], setup: null, dice: null, goldOff: [!!(opts.goldPay && opts.goldPay[0] === false), !!(opts.goldPay && opts.goldPay[1] === false)], manualPay: [!!(opts.manualPay && opts.manualPay[0]), !!(opts.manualPay && opts.manualPay[1])] };
+      showdown: null, priority: null, passes: 0, decision: null, log: [], nextId: 1, tasks: [], pendingTriggers: [], pendingSel: null, delayed: [], mulligan: { next: 0 }, endStage: 0, beginStage: 0, turnFlags: {}, extraTurns: [], events: [], evSeq: 0, confirm: flag(opts.confirmAlways), setup: null, dice: null, goldOff: flag(opts.goldPay, false), manualPay: flag(opts.manualPay) };
+    if (N === 4) { state.mode = '2v2'; state.invited = null; state.inviteUsed = false; if (!opts.skipValidation) { const e = teamDeckErrors(opts.players.map(po => po.deck || decks[po.deckId])); if (e.length) throw new Error('Invalid 2v2 decks: ' + e.join(' | ')); } }
     // Spielstart: Standard = offizielle Reihenfolge (Wuerfeln, Startspieler-Entscheidung, Battlefield-Wahl, Mulligan). quickStart (oder feste firstPlayer): zufaellig wie frueher.
-    const quick = !!opts.quickStart || opts.firstPlayer === 0 || opts.firstPlayer === 1;
-    state.firstPlayer = opts.firstPlayer === 0 || opts.firstPlayer === 1 ? opts.firstPlayer : (quick ? randInt(state, 2) : 0);
+    const fixedFirst = seats.indexOf(opts.firstPlayer) >= 0;
+    const quick = !!opts.quickStart || fixedFirst;
+    state.firstPlayer = fixedFirst ? opts.firstPlayer : (quick ? randInt(state, N) : 0);
     state.active = state.firstPlayer;
     const bfCards = [];
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < N; p++) {
       const po = opts.players[p], dk = po.deck || decks[po.deckId];
       if (!dk) throw new Error('Unknown deck: ' + po.deckId);
       if (po.deck && !opts.skipValidation) { const v = RB.Cards.validateDeck(po.deck, { allowTodo: !!opts.allowTodo }); if (!v.ok) throw new Error('Invalid deck (' + (po.name || 'Player ' + (p + 1)) + '): ' + v.errors.join(' | ')); }
@@ -3232,7 +3373,7 @@
       }
       for (const dom of DOMS) for (let i = 0; i < (dk.runes[dom] || 0); i++) pl.runeDeck.push(newCard(state, 'rune_' + dom.toLowerCase(), p, 'runeDeck'));
       shuffle(state, pl.deck); shuffle(state, pl.runeDeck);
-      if (quick) { const pick = dk.battlefields[randInt(state, dk.battlefields.length)]; bfCards.push(newCard(state, pick, p, 'bf' + p)); }
+      if (quick) { if (!(N === 4 && p === state.firstPlayer)) { const pick = dk.battlefields[randInt(state, dk.battlefields.length)], at = N === 4 ? (p - state.firstPlayer + 3) % 4 : p; bfCards[at] = newCard(state, pick, p, 'bf' + at); } }
       else { (state.bfOptions = state.bfOptions || [])[p] = dk.battlefields.slice(); }
       state.players.push(pl);
     }
@@ -3243,13 +3384,13 @@
     const perm = shuffle(state, all.map((_, i) => i + 1));
     all.forEach((c, i) => { c.id = 'c' + perm[i]; });
     state.nextId = all.length + 1;
-    if (quick) for (let i = 0; i < 2; i++) state.battlefields.push({ id: 'bf' + i, card: bfCards[i], controller: null, contested: false, units: [], gear: [], hidden: [] });
-    for (let p = 0; p < 2; p++) { const pl = state.players[p]; for (let i = 0; i < 4; i++) { const c = pl.deck.shift(); c.zone = 'hand'; pl.hand.push(c); } }
-    L(state, state.firstPlayer, 'Game created: ' + pn(state, 0) + ' (' + (state.players[0].deckName || state.players[0].deckId) + ') vs ' + pn(state, 1) + ' (' + (state.players[1].deckName || state.players[1].deckId) + ').', { kind: 'phase' });
+    if (quick) for (let i = 0; i < bfCards.length; i++) state.battlefields.push({ id: 'bf' + i, card: bfCards[i], controller: null, contested: false, units: [], gear: [], hidden: [] });
+    for (let p = 0; p < state.players.length; p++) { const pl = state.players[p]; for (let i = 0; i < 4; i++) { const c = pl.deck.shift(); c.zone = 'hand'; pl.hand.push(c); } }
+    L(state, state.firstPlayer, 'Game created: ' + state.players.map((q, p) => pn(state, p) + ' (' + (q.deckName || q.deckId) + ')').join(N === 4 ? ', ' : ' vs ') + (N === 4 ? ' - 2v2 (' + pn(state, 0) + ' & ' + pn(state, 2) + ' vs ' + pn(state, 1) + ' & ' + pn(state, 3) + ').' : '.'), { kind: 'phase' });
     if (quick) {
-      L(state, 0, 'Battlefields: ' + bfName(state, 'bf0') + ' and ' + bfName(state, 'bf1') + '.', { kind: 'phase' });
-      for (let i = 0; i < 2; i++) EV(state, { type: 'bfChosen', player: i, to: 'bf' + i, cardName: bfName(state, 'bf' + i), targetIds: [bfCards[i].id] });
-    } else state.setup = { stage: 'dice', winner: null, choice: [null, null], options: state.bfOptions };
+      L(state, 0, 'Battlefields: ' + state.battlefields.map(b => bfName(state, b.id)).join(' and ') + '.', { kind: 'phase' });
+      for (let i = 0; i < bfCards.length; i++) EV(state, { type: 'bfChosen', player: bfCards[i].owner, to: 'bf' + i, cardName: bfName(state, 'bf' + i), targetIds: [bfCards[i].id] });
+    } else state.setup = { stage: 'dice', winner: null, choice: seats.map(() => null), options: state.bfOptions };
     delete state.bfOptions;
     run(state);
     return state;
@@ -3327,7 +3468,7 @@
       for (const src of sourceCards(state)) {
         const sd = defs[src.defId], cs2 = ctrlOfSource(state, src); try {
           if (sd.costAura && cs2 === me) { const r = sd.costAura(state, src, me, card, {}); if (r && !r.oncePerTurn || (r && !turnFlag(state, 'costOnce:' + src.id))) push(r, sd.name, 'while active', src.id); }
-          if (sd.enemyCostAura && cs2 === other(me)) push(sd.enemyCostAura(state, src, me, card, {}), sd.name, 'while active', src.id);
+          if (sd.enemyCostAura && foe(cs2, me)) push(sd.enemyCostAura(state, src, me, card, {}), sd.name, 'while active', src.id);
           if (sd.allCostAura) push(sd.allCostAura(state, src, me, card, {}), sd.name, 'while active', src.id);
         } catch (e) { /* Aura braucht Kontext */ }
       }
@@ -3368,21 +3509,24 @@
     v.setup = state.setup ? { stage: state.setup.stage, winner: state.setup.winner, chosen: state.setup.choice.map(x => x !== null), options: state.setup.options[me].slice() } : null;
     // Vor dem Wuerfeln/Battlefield-Wahl: Gegner-Infos (Legende, Champion, Domaenen sind oeffentlich; Hand/Deck/Battlefield-Optionen nicht)
     v.opponentInfo = null;
-    if (state.setup) { const op = state.players[1 - me], ld = op.legend && defs[op.legend.defId], ch = op.championZone && defs[op.championZone.defId];
-      v.opponentInfo = { player: 1 - me, name: op.name, deckName: op.deckName || null, deckId: op.deckId || null,
+    if (isTeam(state)) { v.mate = mateOf(state, me); v.opponents = foesOf(state, me); }
+    if (state.setup) { const oi = nextP(state, me), op = state.players[oi], ld = op.legend && defs[op.legend.defId], ch = op.championZone && defs[op.championZone.defId];
+      v.opponentInfo = { player: oi, name: op.name, deckName: op.deckName || null, deckId: op.deckId || null,
         legend: ld ? { defId: op.legend.defId, name: ld.name } : null, champion: ch ? { defId: op.championZone.defId, name: ch.name } : null,
         domains: ld ? ld.domains.slice() : [] }; }
-    v.confirm = (state.confirm || [false, false]).slice(); v.manualPay = (state.manualPay || [false, false]).slice(); v.goldPay = [goldPayOn(state, 0), goldPayOn(state, 1)];
+    v.confirm = (state.confirm || [false, false]).slice(); v.manualPay = (state.manualPay || [false, false]).slice(); v.goldPay = state.players.map((q, p) => goldPayOn(state, p));
     v.events = (state.events || []).filter(e => e.private === undefined || e.private === me || e.pub).map(e => { if (e.private === undefined) return e; const o = e.private === me ? Object.assign({}, e) : Object.assign({ n: e.n, turn: e.turn }, e.pub); delete o.private; delete o.pub; return o; }).map(e => JSON.parse(JSON.stringify(e)));
     v.eventSeq = state.evSeq || 0;
     v.reorderable = reorderInfo(state, me);
     v.canUndo = canUndo(state, me); v.undoReason = undoReason(state, me); delete v.undoWhy;
     const sees = plMods(state, me, 'seeFacedown').length > 0;   // Mod seeFacedown (Scuttle Crab): verdeckte Karten des Gegners sind in diesem Zug sichtbar
-    for (const b of v.battlefields) b.hidden = (b.hidden || []).map(h => (h.owner === me || sees) ? h : hid(h));
-    for (let i = 0; i < 2; i++) {
+    const shown = q => q === me || (ally(q, me) && !!state.players[q].shareHand);   // 2v2: hands are private unless the teammate shows them (CR 491.8.f)
+    for (const b of v.battlefields) b.hidden = (b.hidden || []).map(h => (shown(h.owner) || sees) ? h : hid(h));
+    for (let i = 0; i < v.players.length; i++) {
       const pl = v.players[i];
       pl.handCount = pl.hand.length; pl.deckCount = pl.deck.length; pl.runeDeckCount = pl.runeDeck.length;
-      if (i !== me) { pl.hand = pl.hand.map(hid); delete pl.neeko; }   // Neeko: die drei gewaehlten Legenden sind privat
+      if (!shown(i)) pl.hand = pl.hand.map(hid);
+      if (i !== me) delete pl.neeko;   // Neeko: die drei gewaehlten Legenden sind privat
       pl.deck = pl.deck.map(hid); pl.runeDeck = pl.runeDeck.map(hid);
     }
     v.log = v.log.map(e => {
@@ -3424,11 +3568,11 @@
       const al = altCostOf(state, me, c); if (!al) continue; const cs = costOf(state, me, c, { alt: al }); comp[c.id] = Object.assign(comp[c.id] || { might: defs[c.defId].might || 0, keywords: kwList(state, c), canPlay: true, canMove: false }, { cost: { energy: cs.energy, power: cs.power + cs.any }, flow: !!al.flow });
     }
     if (state.players[me].championZone) add(state.players[me].championZone, true);
-    const op = state.players[other(me)]; if (op.championZone) add(op.championZone, false);
+    for (let q = 0; q < state.players.length; q++) if (q !== me && state.players[q].championZone) add(state.players[q].championZone, false);
     // explain je Karte (Brett, Gear, eigene Hand, Legenden, Champion)
     const exp = (c, create) => { if (!c) return; let ex; try { ex = explainFor(state, c, me); } catch (e) { ex = []; } if (comp[c.id]) comp[c.id].explain = ex; else if (create && ex.length) comp[c.id] = { explain: ex }; };
     for (const id of Object.keys(comp)) exp(getCard(state, id), false);
-    for (let i = 0; i < 2; i++) { exp(state.players[i].legend, true); for (const x of (state.players[i].extraLegends || [])) exp(x, true); }
+    for (let i = 0; i < state.players.length; i++) { exp(state.players[i].legend, true); for (const x of (state.players[i].extraLegends || [])) exp(x, true); }
     for (const b of state.battlefields) for (const g of (b.gear || [])) exp(g, true);
     // Aktuelle Kosten aktivierter Faehigkeiten eigener Karten (nach costDyn/Auren): computed[id].abilityCost = [{idx, energy, power, any}] (nur Faehigkeiten mit Kosten)
     for (const c of [].concat(unitsOnBoard(state), gearOnBoard(state), [state.players[me].legend], state.players[me].extraLegends || [])) {
@@ -3445,7 +3589,7 @@
   function checkInvariants(state) {
     const errs = []; const seen = new Map();
     const reg = (c, where) => { if (seen.has(c.id)) errs.push('Card ' + c.id + ' duplicated: ' + seen.get(c.id) + ' and ' + where); else seen.set(c.id, where); };
-    for (let p = 0; p < 2; p++) {
+    for (let p = 0; p < state.players.length; p++) {
       const pl = state.players[p]; let main = 0, runes = 0; if (p === 0) for (const q of state.players) q._main = 0;
       reg(pl.legend, 'legend' + p); for (const x of (pl.extraLegends || [])) { reg(x, 'extraLegend' + p); if (x.zone !== 'legend') errs.push('Zusatzlegende falsche Zone ' + x.id); }
       if (pl.championZone) { reg(pl.championZone, 'championZone' + p); main++; if (pl.championZone.zone !== 'championZone') errs.push('championZone-Zone falsch'); }
@@ -3469,24 +3613,44 @@
     }
     for (const it of state.chain) if (it.card) { reg(it.card, 'chain'); if (!it.card.token) state.players[it.card.owner]._main++; }
     for (const t of state.tasks) if (t.card) { reg(t.card, 'task'); state.players[t.card.owner]._main++; }
-    for (let p = 0; p < 2; p++) { if (state.players[p]._main !== 40) errs.push('Main deck cards player ' + p + ': ' + state.players[p]._main); delete state.players[p]._main; }
-    for (let p = 0; p < 2; p++) for (const g of state.players[p].base) if (g.attachedTo) {
+    for (let p = 0; p < state.players.length; p++) { if (state.players[p]._main !== 40) errs.push('Main deck cards player ' + p + ': ' + state.players[p]._main); delete state.players[p]._main; }
+    for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) if (g.attachedTo) {
       const ho = getCard(state, g.attachedTo);
       if (!isGearCard(g)) errs.push('attachedTo on non-gear ' + g.id); else if (!ho || !isUnitCard(ho) || !isBoardZone(ho.zone)) errs.push('Gear ' + g.id + ' is attached to a unit that is not on the board (' + g.attachedTo + ')');
     }
-    for (let p = 0; p < 2; p++) for (const z of ['hand', 'trash', 'deck', 'banished']) for (const c of state.players[p][z]) if (c.attachedTo) errs.push('attachedTo outside the board: ' + c.id);
+    for (let p = 0; p < state.players.length; p++) for (const z of ['hand', 'trash', 'deck', 'banished']) for (const c of state.players[p][z]) if (c.attachedTo) errs.push('attachedTo outside the board: ' + c.id);
     if (state.phase !== 'gameover' && !state.decision) errs.push('No decision pending');
     if (state.phase === 'gameover' && state.decision) errs.push('Entscheidung trotz Spielende');
-    for (const b of state.battlefields) for (const u of b.units) if (b.controller !== null && b.controller !== 0 && b.controller !== 1) errs.push('controller');
+    for (const b of state.battlefields) for (const u of b.units) if (b.controller !== null && !(b.controller >= 0 && b.controller < state.players.length)) errs.push('controller');
+    if (isTeam(state)) {
+      for (let p = 0; p < 2; p++) if (state.players[p].points !== state.players[p + 2].points) errs.push('team points differ');
+      for (const b of state.battlefields) { const who = b.units.map(u => u.controller); if (who.some(q => who.some(r => q !== r && ally(q, r)))) errs.push('units of teammates at ' + b.id); }
+    }
     return errs;
   }
 
+  function setShareHand(state, p, v) { state.players[p].shareHand = !!v; EV(state, { type: 'shareHand', player: p, on: !!v }); }
+  // 2v2 deck rules: CR 491.8.h (no shared Champion Legend), 491.8.i (no shared battlefields), Tournament ban list (Standard + Master Yi, Wuju Bladesman)
+  const BANNED_2V2 = /^Master Yi, Wuju Bladesman$/i;
+  function teamDeckErrors(dks) {
+    const errs = [];
+    dks.forEach((dk, p) => { if (!dk) return; const l = defs[dk.legend]; if (l && BANNED_2V2.test(l.name)) errs.push('Player ' + (p + 1) + ': ' + l.name + ' is banned in 2v2.'); });
+    for (const [a, b] of [[0, 2], [1, 3]]) {
+      const x = dks[a], y = dks[b]; if (!x || !y) continue;
+      const nm = id => (defs[id] || {}).name || id;
+      if (nm(x.legend) === nm(y.legend)) errs.push('Teammates ' + (a + 1) + ' and ' + (b + 1) + ' may not use the same Legend (' + nm(x.legend) + ').');
+      const dup = x.battlefields.map(nm).filter(n => y.battlefields.map(nm).indexOf(n) >= 0);
+      if (dup.length) errs.push('Teammates ' + (a + 1) + ' and ' + (b + 1) + ' may not use the same battlefields (' + dup.join(', ') + ').');
+    }
+    return errs;
+  }
   const Engine = {
+    teamDeckErrors, setShareHand,
     createGame, applyAction, canUndo, legalActions, viewFor, clone, setConfirmAlways: setConfirm, setManualPay, setGoldPay, explainCard, getMight: (s, c) => getMight(s, c), hasKeyword: (s, c, k) => kwValue(s, c, k), cardInfo,
     canAfford: (s, p, cost) => canAffordPublic(s, p, cost), checkInvariants, WIN, winScore,
     // Interna fuer Tests/Werkzeuge
     _: { run, resolveTop, cleanup, newCard, getCard, unitsOnBoard, draw, fire, L, costOf, canPay, planPay, pay, playOptions, validAssign, hasAssignChoice, suggestAssign, E, rand, shuffle, kwList, getBf, conquer, startShowdown, killUnit, abilityTimingOk, spellDiscount,
-      kwValue, abilitiesOf, buildZoneMapForTests: buildZoneMap, grantsAccelerate, altCostOf, activateActions, hideActions, playCardEffect, winScore, grantedKws, tierOf, sideInfo, resetPool }
+      kwValue, abilitiesOf, buildZoneMapForTests: buildZoneMap, grantsAccelerate, altCostOf, activateActions, hideActions, playCardEffect, effectDestinations, tokenDestinations, winScore, grantedKws, tierOf, sideInfo, resetPool }
   };
   RB.Engine = Engine;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
