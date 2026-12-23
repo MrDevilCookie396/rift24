@@ -46,7 +46,7 @@
   define('ven-041', { textDe: 'Weaponmaster. Wenn ich angreife: Wähle eine gegnerische Einheit hier. Füge ihr 2 Schaden für jedes an mir angelegte Equipment zu.',
     triggers: [{ on: 'attack', text: 'I attack: 2 damage for each Equipment to an enemy unit here.',
       targets: [{ key: 'unit', prompt: 'Riven: choose an enemy unit here.', min: 1, max: 1, cand: c => c.E.unitsAtZone(c.state, c.ev.bf || (c.card && c.card.zone)).filter(u => RB.foe(u.controller, c.controller)).map(u => u.id) }],
-      resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.equipmentOf(c.state, c.card).length; if (n > 0) c.damage(u, 2 * n); } }] });
+      resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.equipmentOf(c.state, c.card).length; if (n > 0) { c.E.tallyNext({ ids: c.E.equipmentOf(c.state, c.card).map(g => g.id), per: 2, label: 'Equipment' }); c.damage(u, 2 * n); } } }] });   // tallyNext: UI only
   // Shen, Scourge of Shadows: Wenn ich halte und genau eine andere eigene Einheit hier ist, ziehe 1.
   define('ven-042', { textDe: 'Wenn ich halte und genau eine andere Einheit von dir hier ist: Ziehe 1 Karte.',
     triggers: [{ on: 'hold', text: 'I hold (exactly one other unit here): Draw 1.',

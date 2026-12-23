@@ -46,8 +46,8 @@
     triggers: [{ on: 'play', text: 'I am played: Bird token here.', resolve(c) { c.E.createToken(c.state, c.controller, 'bird', c.ev.to, { played: true }); } }] });
   // Mirror Image: Waehle eine Einheit. Spiele einen bereiten Reflection-Token in deine Basis; er wird zur Kopie dieser Einheit und erhaelt Temporary.
   define('unl-200', { textDe: 'Wähle eine Einheit. Spiele einen bereiten Reflection-Token in deine Basis. Er wird zu einer Kopie dieser Einheit und erhält Temporary.', targets: [unitAny(1)],
-    resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const t = c.E.createToken(c.state, c.controller, 'reflection', 'base', { ready: true }); if (!t) return;
-      c.E.becomeCopy(c.state, t, u); c.E.addMod(t, { keywords: ['Temporary'], until: 'permanent' }); c.log('plays a Reflection token as a copy of ' + c.E.cardName(u) + ' (Temporary).'); } });
+    resolve(c) { const u = c.tc('unit')[0]; const t = c.E.createToken(c.state, c.controller, 'reflection', 'base', { ready: true }); if (!t) return;
+      if (u) c.E.becomeCopy(c.state, t, u); c.E.addMod(t, { keywords: ['Temporary'], until: 'permanent' }); c.log('plays a Reflection token' + (u ? ' as a copy of ' + c.E.cardName(u) : '') + ' (Temporary).'); } });
   // Ivern, Green Father (Legende): Wenn du eroberst oder haeltst, darfst du mich erschoepfen: ersetze das Battlefield durch einen Brush-Token.
   const ivernBrush = on => ({ on, who: 'you', text: 'You score: exhaust Ivern, replace a battlefield with Brush?', condition: c => !!c.card && !c.card.exhausted && !c.E.getBf(c.state, c.ev.bf).replaced,
     steps: [c => c.askMay({ key: 'b', prompt: 'Ivern: exhaust and replace ' + c.E.bfName(c.state, c.ev.bf) + ' with Brush?' }),

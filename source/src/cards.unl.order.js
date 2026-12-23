@@ -63,7 +63,7 @@
   // Shadow's Call: Eigene Einheit ohne Temporary erhaelt Temporary. Ziehe 2.
   define('unl-165', { textDe: 'Wähle eine eigene Einheit ohne Temporary. Sie erhält Temporary. Ziehe 2.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit without Temporary.', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !c.E.hasKeyword(c.state, u, 'Temporary'))) }],
-    resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Temporary'], until: 'permanent' }); c.log('gives ' + c.E.cardName(u) + ' Temporary.'); c.draw(2); } } });
+    resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Temporary'], until: 'permanent' }); c.log('gives ' + c.E.cardName(u) + ' Temporary.'); } c.draw(2); } });
   // Starhound: Wenn du mich spielst, nimm einen Bird/Cat/Dog/Poro aus deinem Trash auf die Hand.
   define('unl-167', { textDe: 'Wenn du mich spielst, nimm einen Bird, Cat, Dog oder Poro aus deinem Trash auf die Hand.',
     triggers: [{ on: 'play', text: 'I am played: return a Bird/Cat/Dog/Poro from your trash to hand.',

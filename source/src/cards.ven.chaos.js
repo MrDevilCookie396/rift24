@@ -69,8 +69,9 @@
     triggers: [{ on: 'play', text: 'Additional cost paid: banish a card from a trash; a unit gets Assault 2.', condition: c => c.paid,
       targets: [unitAny(1, 'Gust Monk: choose a unit (Assault 2 this turn).')],
       steps: [c => { const cs = c.state.players.reduce((a, pl) => a.concat(pl.trash), []); if (cs.length) c.askCards({ key: 't', prompt: 'Gust Monk: banish a card from a trash.', candidates: ids(cs), min: 1, max: 1 }); },
-        c => { const t = c.E.getCard(c.state, (c.mem.t || [])[0]), u = c.tc('unit')[0]; if (!t || t.zone !== 'trash' || !u) return;
-          c.E.banish(c.state, t); c.E.addMod(u, { keywords: ['Assault 2'], until: 'endOfTurn' }); c.log('banishes ' + nm(c, t) + ': ' + nm(c, u) + ' gains Assault 2 (this turn).'); }] }] });
+        c => { const t = c.E.getCard(c.state, (c.mem.t || [])[0]), u = c.tc('unit')[0]; if (!t || t.zone !== 'trash') return;
+          c.E.banish(c.state, t); if (!u) { c.log('banishes ' + nm(c, t) + '.'); return; }
+          c.E.addMod(u, { keywords: ['Assault 2'], until: 'endOfTurn' }); c.log('banishes ' + nm(c, t) + ': ' + nm(c, u) + ' gains Assault 2 (this turn).'); }] }] });
 
   // Ravenbloom Prefect: Wenn ein Gegner ein Gear spielt, darfst du mich verbannen, um es zu verbannen.
   define('ven-102', { textDe: 'Wenn ein Gegner ein Gear spielt, darfst du mich verbannen, um es zu verbannen.',

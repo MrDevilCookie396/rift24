@@ -20,7 +20,7 @@
   const othersPlayed = c => c.me.playedThisTurn - (c.card && c.card.playedTurn === c.state.turn ? 1 : 0) >= 1;
   const discardN = (n, key) => [c => { const k = Math.min(n, c.me.hand.length); if (k) c.askCards({ key, prompt: 'Choose ' + k + ' hand card(s) to discard.', candidates: ids(c.me.hand), min: k, max: k }); },
     c => { for (const id of (c.mem[key] || [])) c.E.discard(c.state, c.controller, id); }];
-  const dmgSpell = (n, extra) => ({ keywords: { Action: true }, targets: [unitAtBf], resolve(c) { const u = c.tc('unit')[0]; if (u) { c.damage(u, n); if (extra) extra(c); } } });
+  const dmgSpell = (n, extra) => ({ keywords: { Action: true }, targets: [unitAtBf], resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, n); if (extra) extra(c); } });
 
   define('ogn-001', { textDe: 'Accelerate: für 1 Energie + 1 Power extra kommt sie bereit ins Spiel.' });
   define('ogn-002', { textDe: 'Beim Spielen darfst du als Zusatzkosten 1 Karte abwerfen; dann kostet sie 2 weniger.',

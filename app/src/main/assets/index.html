@@ -2658,6 +2658,41 @@ html.is-mobile .revbtn .dl { display: none; }
 .evt .ev-who { font-style: normal; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 0 6px; margin: 0 6px 0 4px; border-radius: 7px; background: rgba(74, 168, 255, .2); color: #9fd0ff; }
 .evt .ev-who.opp { background: rgba(255, 107, 95, .22); color: #ffb0a6; }
 
+/* ===== fxstory.css ===== */
+/* effect storytelling (fxstory.js): all inside .fx-layer, never clickable */
+.fxs { position: fixed; z-index: 86; pointer-events: none; transform: translate(-50%, -50%); white-space: nowrap; font-family: Georgia, serif; font-weight: 900; line-height: 1; }
+.fxs-chip { z-index: 91; padding: .25em .55em; border-radius: 999px; font-size: clamp(13px, 2.4vh, 21px); color: #fff; background: #1b2138; border: 2px solid #e6c477; box-shadow: 0 2px 8px rgba(0,0,0,.7); }
+.fxs-chip.plus { background: #4a2d75; border-color: #d9b3ff; }
+.fxs-chip.plus.bonus { background: #6d4a08; border-color: #ffe27a; }
+.fxs-chip.plus.might { background: #15335e; border-color: #8fd0ff; }
+.fxs-chip.up, .fxs-chip.heal { background: #10502c; border-color: #6ff0a0; }
+.fxs-chip.down { background: #66160f; border-color: #ff7d66; }
+.fxs-chip.kw.up { background: #14465a; border-color: #7fe6ff; font-family: system-ui, sans-serif; }
+.fxs-chip.draw { background: #16386a; border-color: #8fc6ff; }
+.fxs-chip.rune { background: #5a4410; border-color: #ffd35a; }
+.fxs-chip.score { background: #7a5606; border-color: #fff2c9; color: #fff2c9; font-size: clamp(16px, 3.2vh, 28px); }
+.fxs-counter { z-index: 90; min-width: 1.7em; padding: .12em .25em; text-align: center; border-radius: 999px; font-size: clamp(22px, 4.6vh, 40px); color: #fff; background: rgba(10,14,28,.94); border: 3px solid #e6c477; box-shadow: 0 0 .7em rgba(0,0,0,.8); }
+.fxs-dmgtally { border-color: #d9b3ff; box-shadow: 0 0 .8em rgba(190,130,255,.8); }
+.fxs-total { font-size: clamp(30px, 7vh, 60px); }
+.fxs-total.me { border-color: #5cb8ff; box-shadow: 0 0 .6em rgba(92,184,255,.8); }
+.fxs-total.opp { border-color: #ff7d66; box-shadow: 0 0 .6em rgba(255,125,102,.8); }
+.fxs-total.win { color: #fff2c9; border-color: #ffd35a; box-shadow: 0 0 1.1em .25em #ffd35a; }
+.fxs-total.lose { opacity: .6; filter: grayscale(.6); }
+.fxs-badge { font-size: clamp(16px, 3vh, 26px); border-width: 2px; }
+.fxs-badge.up { color: #7dffa8; border-color: #6ff0a0; }
+.fxs-badge.down { color: #ff8a7a; border-color: #ff5a4d; }
+.fxs-orb { z-index: 89; width: clamp(16px, 3vh, 26px); height: clamp(16px, 3vh, 26px); border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, var(--fxc, #fa5) 55%, transparent 72%); }
+.fxf.dmgnum.lethal { color: #ff2a1a; -webkit-text-stroke-color: #fff3d0; }
+.fxs-crack svg { width: 100%; height: 100%; overflow: visible; }
+.fxs-crack path { fill: none; stroke: #ff3b28; stroke-width: 3; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px #000); }
+.fxs-slash { background: linear-gradient(to top right, transparent 46%, #000 48.5%, #ff2a3c 50%, #000 51.5%, transparent 54%); filter: drop-shadow(0 0 6px #ff2a3c); }
+.fxs-vortex { border-radius: 50%; background: conic-gradient(from 0deg, transparent, #b86bff, #2a0a50, transparent 45%, #b86bff, #2a0a50, transparent 90%); -webkit-mask: radial-gradient(circle, #000 35%, rgba(0,0,0,.7) 55%, transparent 70%); mask: radial-gradient(circle, #000 35%, rgba(0,0,0,.7) 55%, transparent 70%); }
+.fxs-return { border: 3px solid #8fe3ff; border-radius: 10px; box-shadow: 0 0 18px #8fe3ff, inset 0 0 18px rgba(143,227,255,.5); }
+
+/* hide moment: ownership colour */
+.caption.k-hide-foe { border-color: #ff5a4d; background: rgba(70, 10, 16, .94); color: #ffd9d2; box-shadow: 0 0 16px rgba(255, 70, 60, .6); }
+.caption.k-hide-ally { border-color: #6ff0a0; }
+
 /* ===== handsplit.css ===== */
 /* Hand: Typ-Reiter (immer) + Gruppenmodus (Units | Spells | Gear) */
 :root { --ty-unit: #22c3a6; --ty-spell: #9a82ff; --ty-gear: #f2a33a; --ty-other: #98a3b3; }
@@ -4137,6 +4172,22 @@ html.is-mobile .bsx-col { display: none; }
 /* deployed gear stands next to the hidden strip in the lane's left column (bottom), clear of units and labels */
 html:not(.is-mobile) .bf-gear { left: calc(var(--bfw) + 26px); right: auto; top: calc(50% + var(--bfw) * .5 + 14px); bottom: auto; transform: none; max-width: calc(var(--bfw) * .42 + 8px); gap: 4px 8px; }
 html:not(.is-mobile) .bf-gear .cw.gear { --cw: calc(var(--bfw) * .3); }
+
+/* ===== Hidden ownership: mine = violet/sapphire veil + my blue rim; enemy = crimson/ember veil, red rim, enemy badge, on the far side of the lane ===== */
+html .hid-slot.own-me, html .hid-slot.own-opp { box-shadow: 0 0 0 2px var(--hid-rim), 0 0 12px 1px var(--hid-rim); }
+html .hid-slot.own-opp > .card.back { border-color: #ff5a4d; filter: sepia(1) hue-rotate(-50deg) saturate(3); }
+html .hid-slot.own-opp .hid-cover { background: radial-gradient(ellipse at 50% 40%, rgba(255, 150, 90, .55), rgba(120, 20, 20, 0) 62%), repeating-linear-gradient(-45deg, rgba(255, 190, 150, .13) 0 2px, transparent 2px 8px), linear-gradient(165deg, #8c1f1a, #48090d 62%, #260406);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 140, 110, .9), inset 0 0 0 4px rgba(46, 4, 6, .85), inset 0 0 0 5px rgba(255, 90, 60, .5), inset 0 0 16px rgba(255, 70, 40, .55); }
+.hid-slot.own-opp .hid-rune { border-style: dotted; border-color: rgba(255, 170, 130, .85); box-shadow: 0 0 8px rgba(255, 80, 40, .75), inset 0 0 8px rgba(255, 80, 40, .75); }
+.hid-slot.own-opp .hid-emb { color: #ffd2bd; filter: drop-shadow(0 0 7px #ff4a2a); }
+.hid-slot.own-opp .hid-ribbon { background: linear-gradient(90deg, transparent, #b8261c 14%, #e0412e 50%, #b8261c 86%, transparent); }
+html .hid-slot.own-opp .hid-badge { background: #a3170f; border-color: #ffb3a3; }
+.hid-slot .hid-foe { font: 900 10px/1 system-ui, sans-serif; }
+html .bf-hid.opp-side { background: linear-gradient(180deg, rgba(120, 22, 22, .85), rgba(46, 6, 10, .88)); border-color: #ff6a55; box-shadow: 0 0 16px rgba(255, 80, 60, .4), 0 4px 10px rgba(0, 0, 0, .55); }
+html .bf-hid.opp-side .hid-lab { color: #ffd2c8; }
+html:not(.is-mobile) .bf .bf-hid.opp-side { top: auto; bottom: calc(50% + var(--bfw) * .5 + 14px); }
+html.is-mobile .bf .bf-hid.opp-side { top: 18px !important; bottom: auto !important; }
+html .bf-tag.hid.foe, html .bsx.hid.foe { background: rgba(140, 26, 22, .95); border-color: #ff9a86; }
 </style>
 </head>
 <body>
@@ -6258,7 +6309,7 @@ RB.CardData = [["ogn-001","Blazing Scorcher","Unit",[],
   const othersPlayed = c => c.me.playedThisTurn - (c.card && c.card.playedTurn === c.state.turn ? 1 : 0) >= 1;
   const discardN = (n, key) => [c => { const k = Math.min(n, c.me.hand.length); if (k) c.askCards({ key, prompt: 'Choose ' + k + ' hand card(s) to discard.', candidates: ids(c.me.hand), min: k, max: k }); },
     c => { for (const id of (c.mem[key] || [])) c.E.discard(c.state, c.controller, id); }];
-  const dmgSpell = (n, extra) => ({ keywords: { Action: true }, targets: [unitAtBf], resolve(c) { const u = c.tc('unit')[0]; if (u) { c.damage(u, n); if (extra) extra(c); } } });
+  const dmgSpell = (n, extra) => ({ keywords: { Action: true }, targets: [unitAtBf], resolve(c) { const u = c.tc('unit')[0]; if (u) c.damage(u, n); if (extra) extra(c); } });
 
   define('ogn-001', { textDe: 'Accelerate: für 1 Energie + 1 Power extra kommt sie bereit ins Spiel.' });
   define('ogn-002', { textDe: 'Beim Spielen darfst du als Zusatzkosten 1 Karte abwerfen; dann kostet sie 2 weniger.',
@@ -8030,8 +8081,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const burnCand = c => ids(c.E.unitsOnBoard(c.state).filter(u => c.E.getMight(c.state, u) <= 3).concat(c.E.gearOnBoard(c.state)));
   define('rad-124', { type: 'spell', textDe: 'Verbanne eine Einheit mit Macht 3 oder weniger oder ein Gear. Burn 2.',
     targets: [{ key: 't', prompt: 'Burn Away: choose a unit with Might 3 or less or a gear (banish).', min: 1, max: 1, cand: burnCand }],
-    resolve(c) { const t = c.tc('t')[0]; if (!t || (c.E.isUnit(t) && c.E.getMight(c.state, t) > 3)) return;
-      c.E.banish(c.state, t); c.log('banishes ' + nm(c, t) + '.'); c.E.burn(c.state, c.controller, 2); } });
+    resolve(c) { const t = c.tc('t')[0]; if (t && !(c.E.isUnit(t) && c.E.getMight(c.state, t) > 3)) { c.E.banish(c.state, t); c.log('banishes ' + nm(c, t) + '.'); }
+      c.E.burn(c.state, c.controller, 2); } });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -9761,8 +9812,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
         if (g && u) {
           if (g.attachedTo === u.id) { if (c.mem.m === 0) { c.E.detach(c.state, g); c.log('detaches ' + c.E.cardName(g) + ' from ' + c.E.cardName(u) + '.'); } }
           else if (g.controller === u.controller) { c.E.attach(c.state, g, u, c.controller); c.log('puts ' + c.E.cardName(g) + ' an ' + c.E.cardName(u) + ' an.'); }
-          c.draw(1);
-        } }] });
+        }
+        c.draw(1); }] });
 
   // Battering Ram: kostet [1] weniger fuer jede in diesem Zug gespielte Karte, mindestens [1].
   define('sfd-012', { textDe: 'Ich kosten [1] weniger für jede Karte, die du in diesem Zug gespielt hast (mindestens [1]).',
@@ -10166,9 +10217,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     targets: [{ key: 'dead', prompt: 'Deathgrip: which friendly unit do you kill?', min: 1, max: 1, cand: c => ids(friendly(c)) },
       { key: 'to', prompt: 'Deathgrip: which other friendly unit gets the Might?', min: 1, max: 1, cand: c => ids(friendly(c)).filter(id => id !== (c.choices.dead || [])[0]) }],
     resolve(c) {
-      const a = c.tc('dead')[0], b = c.tc('to')[0]; if (!a || !b || a === b) return;
-      const m = mightOf(c, a); c.E.kill(c.state, a);
-      if (!onBoard(c, a) && onBoard(c, b)) { c.E.addMod(b, { might: m, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(b) + ' +' + m + ' Might (this turn).'); }
+      const a = c.tc('dead')[0], b = c.tc('to')[0]; if (a && a === b) return;   // an illegal target only drops its own part (359.3.e); Draw 1 always happens
+      const m = a ? mightOf(c, a) : 0; if (a) c.E.kill(c.state, a);
+      if (a && b && !onBoard(c, a) && onBoard(c, b)) { c.E.addMod(b, { might: m, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(b) + ' +' + m + ' Might (this turn).'); }
       c.draw(1);
     } });
   define('sfd-164', { textDe: 'Action. Ich koste [2] weniger, wenn ich von einem anderen Ort als deiner Hand gespielt werde. Töte eine Einheit auf einem Battlefield.',   // Drag Under
@@ -10566,8 +10617,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   define('unl-107', { textDe: 'Wähle eine eigene Einheit und ein Battlefield. Alle gegnerischen Einheiten dort mit weniger Macht als die gewählte gehen in ihre Basis. Erhalte 1 XP.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) }, H.pickBf({ prompt: 'Stare Down: choose a battlefield.', verb: 'Stare Down at' })],
     steps: [
-      c => { const u = c.tc('unit')[0]; if (!u) return; const bf = H.chosenBf(c, '_bf'), m = c.E.getMight(c.state, u);
-        for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller) && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
+      c => { const u = c.tc('unit')[0], bf = H.chosenBf(c, '_bf'), m = u ? c.E.getMight(c.state, u) : 0;
+        if (u) for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller) && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
         c.E.gainXP(c.state, c.controller, 1, 'Stare Down'); }
     ] });
 
@@ -10945,8 +10996,8 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     triggers: [{ on: 'play', text: 'I am played: Bird token here.', resolve(c) { c.E.createToken(c.state, c.controller, 'bird', c.ev.to, { played: true }); } }] });
   // Mirror Image: Waehle eine Einheit. Spiele einen bereiten Reflection-Token in deine Basis; er wird zur Kopie dieser Einheit und erhaelt Temporary.
   define('unl-200', { textDe: 'Wähle eine Einheit. Spiele einen bereiten Reflection-Token in deine Basis. Er wird zu einer Kopie dieser Einheit und erhält Temporary.', targets: [unitAny(1)],
-    resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const t = c.E.createToken(c.state, c.controller, 'reflection', 'base', { ready: true }); if (!t) return;
-      c.E.becomeCopy(c.state, t, u); c.E.addMod(t, { keywords: ['Temporary'], until: 'permanent' }); c.log('plays a Reflection token as a copy of ' + c.E.cardName(u) + ' (Temporary).'); } });
+    resolve(c) { const u = c.tc('unit')[0]; const t = c.E.createToken(c.state, c.controller, 'reflection', 'base', { ready: true }); if (!t) return;
+      if (u) c.E.becomeCopy(c.state, t, u); c.E.addMod(t, { keywords: ['Temporary'], until: 'permanent' }); c.log('plays a Reflection token' + (u ? ' as a copy of ' + c.E.cardName(u) : '') + ' (Temporary).'); } });
   // Ivern, Green Father (Legende): Wenn du eroberst oder haeltst, darfst du mich erschoepfen: ersetze das Battlefield durch einen Brush-Token.
   const ivernBrush = on => ({ on, who: 'you', text: 'You score: exhaust Ivern, replace a battlefield with Brush?', condition: c => !!c.card && !c.card.exhausted && !c.E.getBf(c.state, c.ev.bf).replaced,
     steps: [c => c.askMay({ key: 'b', prompt: 'Ivern: exhaust and replace ' + c.E.bfName(c.state, c.ev.bf) + ' with Brush?' }),
@@ -11277,7 +11328,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Shadow's Call: Eigene Einheit ohne Temporary erhaelt Temporary. Ziehe 2.
   define('unl-165', { textDe: 'Wähle eine eigene Einheit ohne Temporary. Sie erhält Temporary. Ziehe 2.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit without Temporary.', min: 1, max: 1, cand: c => ids(friendly(c).filter(u => !c.E.hasKeyword(c.state, u, 'Temporary'))) }],
-    resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Temporary'], until: 'permanent' }); c.log('gives ' + c.E.cardName(u) + ' Temporary.'); c.draw(2); } } });
+    resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Temporary'], until: 'permanent' }); c.log('gives ' + c.E.cardName(u) + ' Temporary.'); } c.draw(2); } });
   // Starhound: Wenn du mich spielst, nimm einen Bird/Cat/Dog/Poro aus deinem Trash auf die Hand.
   define('unl-167', { textDe: 'Wenn du mich spielst, nimm einen Bird, Cat, Dog oder Poro aus deinem Trash auf die Hand.',
     triggers: [{ on: 'play', text: 'I am played: return a Bird/Cat/Dog/Poro from your trash to hand.',
@@ -11343,7 +11394,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Assault 4'], until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' Assault 4 (this turn).'); } } });
   define('unl-020', { textDe: '2 Schaden an eine Einheit. Ihr Kontrolleur darf diesen Zauber für [A] erneut spielen; dann +1 Bonusschaden für jedes Mal, das er diesen Zug Schaden verursacht hat.', targets: [unitAny(1)],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const k = 'dg:' + c.cardId, n = (c.state.turnFlags && c.state.turnFlags[k]) || 0, owner = u.controller;
-      const dealt = c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n });
+      const dealt = c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n, tally: n ? { count: n, per: 1, label: 'repeat', isBonus: true } : null });   // tally: UI only
       if (dealt > 0) c.E.setTurnFlag(c.state, k, n + 1);
       if (c.task) c.task.replay = { player: owner, cost: { energy: 0, power: 0, any: 1 }, prompt: 'Play Dancing Grenade again for [A]?' }; } });
   define('unl-025', { textDe: 'Legion: Du darfst mich für [3][C] aus dem Trash spielen.',
@@ -11931,7 +11982,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   define('ven-041', { textDe: 'Weaponmaster. Wenn ich angreife: Wähle eine gegnerische Einheit hier. Füge ihr 2 Schaden für jedes an mir angelegte Equipment zu.',
     triggers: [{ on: 'attack', text: 'I attack: 2 damage for each Equipment to an enemy unit here.',
       targets: [{ key: 'unit', prompt: 'Riven: choose an enemy unit here.', min: 1, max: 1, cand: c => c.E.unitsAtZone(c.state, c.ev.bf || (c.card && c.card.zone)).filter(u => RB.foe(u.controller, c.controller)).map(u => u.id) }],
-      resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.equipmentOf(c.state, c.card).length; if (n > 0) c.damage(u, 2 * n); } }] });
+      resolve(c) { const u = c.tc('unit')[0]; if (!u || !c.card) return; const n = c.E.equipmentOf(c.state, c.card).length; if (n > 0) { c.E.tallyNext({ ids: c.E.equipmentOf(c.state, c.card).map(g => g.id), per: 2, label: 'Equipment' }); c.damage(u, 2 * n); } } }] });   // tallyNext: UI only
   // Shen, Scourge of Shadows: Wenn ich halte und genau eine andere eigene Einheit hier ist, ziehe 1.
   define('ven-042', { textDe: 'Wenn ich halte und genau eine andere Einheit von dir hier ist: Ziehe 1 Karte.',
     triggers: [{ on: 'hold', text: 'I hold (exactly one other unit here): Draw 1.',
@@ -12076,8 +12127,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     triggers: [{ on: 'play', text: 'Additional cost paid: banish a card from a trash; a unit gets Assault 2.', condition: c => c.paid,
       targets: [unitAny(1, 'Gust Monk: choose a unit (Assault 2 this turn).')],
       steps: [c => { const cs = c.state.players.reduce((a, pl) => a.concat(pl.trash), []); if (cs.length) c.askCards({ key: 't', prompt: 'Gust Monk: banish a card from a trash.', candidates: ids(cs), min: 1, max: 1 }); },
-        c => { const t = c.E.getCard(c.state, (c.mem.t || [])[0]), u = c.tc('unit')[0]; if (!t || t.zone !== 'trash' || !u) return;
-          c.E.banish(c.state, t); c.E.addMod(u, { keywords: ['Assault 2'], until: 'endOfTurn' }); c.log('banishes ' + nm(c, t) + ': ' + nm(c, u) + ' gains Assault 2 (this turn).'); }] }] });
+        c => { const t = c.E.getCard(c.state, (c.mem.t || [])[0]), u = c.tc('unit')[0]; if (!t || t.zone !== 'trash') return;
+          c.E.banish(c.state, t); if (!u) { c.log('banishes ' + nm(c, t) + '.'); return; }
+          c.E.addMod(u, { keywords: ['Assault 2'], until: 'endOfTurn' }); c.log('banishes ' + nm(c, t) + ': ' + nm(c, u) + ' gains Assault 2 (this turn).'); }] }] });
 
   // Ravenbloom Prefect: Wenn ein Gegner ein Gear spielt, darfst du mich verbannen, um es zu verbannen.
   define('ven-102', { textDe: 'Wenn ein Gegner ein Gear spielt, darfst du mich verbannen, um es zu verbannen.',
@@ -12274,7 +12326,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Consuming Curse: 2 Schaden, +1 Bonusschaden je Karte gleichen Namens im eigenen Trash.
   define('ven-010', { textDe: 'Aktion. 2 Schaden an eine Einheit auf einem Battlefield; +1 Bonusschaden für jede Karte mit diesem Namen in deinem Trash.', targets: [unitAtBf],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const n = c.me.trash.filter(x => x.defId === c.defId).length;
-      c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n + ((c.task && c.task.bonus) || 0) }); } });
+      c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n + ((c.task && c.task.bonus) || 0), tally: n && !(c.task && c.task.bonus) ? { count: n, per: 1, label: 'in trash', from: 'trash', isBonus: true } : null }); } });   // tally: UI only
 
   // Pendulum Blade: reines Equipment (Equip [C], +1 Macht).
   define('ven-011', { ...RB.EquipFx['ven-011'], textDe: 'Equip [C]. +1 Macht.' });
@@ -12992,6 +13044,13 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (!d) throw new Error('2v2 ally trigger: unknown card ' + code);
     for (const t of d.triggers) if (t.who === 'you' && (!on || t.on === on)) t.who = 'ally';
   }
+  // ===== Rules 359.3.e: cards with instructions that don't depend on their targets still resolve when every target became illegal =====
+  for (const id of ['stupefy', 'discipline', 'void_seeker', 'stand_united', 'get_excited', 'hunker_down', 'counter_strike', 'angle_shot', 'cataclysm', 'burn_away', 'consult_the_heavens', 'eclipse', 'abandon',
+    'battle_preparations', 'supernova', 'back_off', 'forbidden_technique', 'wages_of_pain', 'smoke_and_mirrors', 'shadows_call', 'deathgrip', 'arcane_shift', 'satchel_charge', 'mirror_image', 'stare_down', 'encore']) {
+    if (!defs[id]) throw new Error('partial resolution: unknown card ' + id);
+    defs[id].partial = true;
+  }
+  for (const id of ['teemo_strategist', 'gust_monk', 'bomb']) defs[id].triggers[0].partial = true;
   // "Choose an opponent" / "an opponent reveals": in 2v2 the controller picks which one before the effect runs (engine: def.chooseOpp)
   for (const d of Object.values(defs)) if (/choose an opponent|an opponent reveals/i.test(d.text || '')) d.chooseOpp = true;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -13131,7 +13190,13 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (z === 'hand' || z === 'deck' || z === 'trash' || z === 'banished' || z === 'base' || z === 'runes' || z === 'runeDeck') return state.players[z === 'base' ? card.controller : card.owner][z];
     return null;
   }
+  // Rule 124: a zone change to or from a Non-Board Zone makes a new object. The card keeps its id (UI/animation); `zc` counts its object generations.
+  // Chain items remember the generation of each target (item.tz) - a target with another generation is illegal (rules 359.3.e.2/.4). Board -> board (move, recall) keeps the object.
+  const newObject = card => { card.zc = (card.zc || 0) + 1; };
+  const targetStamps = (state, ids) => { const o = {}; for (const id of ids) { const c = getCard(state, id); if (c) o[id] = c.zc || 0; } return o; };
+  const sameObject = (state, stamps, id) => { if (!stamps || stamps[id] === undefined) return true; const c = getCard(state, id); return !!c && (c.zc || 0) === stamps[id]; };
   function detach(state, card) {
+    if (!isBoardZone(card.zone)) newObject(card);   // leaves a Non-Board Zone
     const arr = containerOf(state, card);
     if (arr) { const i = arr.indexOf(card); if (i >= 0) arr.splice(i, 1); return; }
     const pl = state.players[card.owner];
@@ -13154,6 +13219,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (isBoardZone(from)) { if (isUnitCard(card)) releaseEquipment(state, card); else if (card.attachedTo) unattach(state, card); }
     detach(state, card);
     resetCard(card);
+    if (isBoardZone(from) && !isBoardZone(zone)) newObject(card);
     if (card.token && zone !== 'base' && !isBfId(zone)) { card.zone = 'void'; if (wasBoard) fire(state, { type: 'leave', player: ctrl, cardId: card.id, from, to: zone, ctype: defs[card.defId].type, token: true }, card); return; }
     card.zone = zone; card.controller = card.owner;
     const arr = containerOf(state, card);
@@ -13690,6 +13756,13 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // deadCard: eine Karte, die das Brett/die Hand schon verlassen hat und deren eigene (who:'self') Trigger noch ausloesen (Tod, Abwurf, Verlassen).
   function selfScoped(d, type) { const k = '_self_' + type; if (d[k] === undefined) d[k] = d.type === 'unit' && new RegExp('When I ' + type + '\\b', 'i').test(d.text || '') && !new RegExp('When you ' + type + '\\b', 'i').test(d.text || ''); return d[k]; }
   function fire(state, ev, deadCard) {
+    const first = state.pendingTriggers.length;
+    fireAll(state, ev, deadCard);
+    for (let i = first; i < state.pendingTriggers.length; i++) { const pe = state.pendingTriggers[i]; if (pe.srcId && pe.sz === undefined) pe.sz = sourceStamp(state, pe.srcId); }
+  }
+  // Object generation of an ability's source when it triggered/was activated (undefined: not on the board or in the trash - nothing to compare).
+  function sourceStamp(state, id) { const c = getCard(state, id); return c && (isBoardZone(c.zone) || c.zone === 'trash') ? c.zc || 0 : undefined; }
+  function fireAll(state, ev, deadCard) {
     const sources = [];
     for (let p = 0; p < state.players.length; p++) { sources.push({ card: state.players[p].legend, ctrl: p, kind: 'legend' }); for (const x of (state.players[p].extraLegends || [])) sources.push({ card: x, ctrl: p, kind: 'legend' }); }
     for (const u of permanents(state)) {
@@ -13903,6 +13976,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   }
   function putOnChain(state, item, entry) {
     item.id = 'i' + (state.nextId++);
+    item.tz = targetStamps(state, item.targets || []);
     if (item.kind === 'trigger') { if (!state.grpOpen) { state.grpSeq = (state.grpSeq || 0) + 1; state.grpOpen = true; } item.grp = state.grpSeq; } else state.grpOpen = false;   // Trigger-Gruppe: gleichzeitig ausgeloeste Trigger (Reihenfolge-Wahl, reorderGroup)
     Object.assign(item, chainOrigin(state, item));
     Object.assign(item, chainMeta(state, item, entry));
@@ -13939,7 +14013,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     for (const sp of specs) if (!sp.cost) for (const id of (chosen[sp.key] || [])) extra += deflectFor(state, id, entry.controller, getCard(state, entry.srcId));
     if (extra > 0) { pay(state, entry.controller, { energy: 0, power: 0, domains: [], any: extra }, false); L(state, entry.controller, pn(state, entry.controller) + ' pays ' + extra + ' Power for Deflect.', { kind: 'cost' }); }
     const flat = []; for (const k in chosen) if (k[0] !== '_') for (const id of chosen[k]) flat.push(id);
-    putOnChain(state, { kind: 'trigger', cardId: entry.srcId, defId: entry.defId, controller: entry.controller, abilityIndex: entry.idx, targets: flat, choices: chosen, text: entry.text, ev: entry.ev }, entry);
+    putOnChain(state, { kind: 'trigger', cardId: entry.srcId, defId: entry.defId, controller: entry.controller, abilityIndex: entry.idx, sz: entry.sz, targets: flat, choices: chosen, text: entry.text, ev: entry.ev }, entry);
     { const it = state.chain[state.chain.length - 1]; L(state, entry.controller, 'Ability of ' + defs[entry.defId].name + ' (' + entry.text + ') goes on the chain' + (it && it.why ? ' - ' + it.why.replace(/\.$/, '') : '') + (it && it.extra ? ' [' + it.extra + ']' : '') + '.', { kind: 'trigger' }); }
     if (flat.length) fireChosen(state, entry.controller, flat, 'ability', getCard(state, entry.srcId));
   }
@@ -13950,11 +14024,14 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function makeCtx(state, o) {
     const controller = o.controller;
     const src = o.cardId ? getCard(state, o.cardId) : null;
-    let card = src;
-    if (src && o.kind === 'trigger' && !(isBoardZone(src.zone) || src.zone === 'legend') && !(o.ev && DEAD_EVENTS[o.ev.type]) && !(defs[src.defId].zoneTriggers && (src.zone === 'trash' || src.zone === 'deck'))) card = null;
+    // Rules 124 / 359.3.f: the source left and came back since the ability triggered - "me" is not that new object (referents return null).
+    const stale = o.stale !== undefined ? o.stale : !!(src && o.sz !== undefined && (src.zc || 0) !== o.sz);
+    let card = stale ? null : src;
+    if (card && o.kind === 'trigger' && !(isBoardZone(src.zone) || src.zone === 'legend') && !(o.ev && DEAD_EVENTS[o.ev.type]) && !(defs[src.defId].zoneTriggers && (src.zone === 'trash' || src.zone === 'deck'))) card = null;
     const ctx = {
-      state, E, controller, oppIdx: oppOf(state, controller, o), me: state.players[controller], opp: state.players[oppOf(state, controller, o)],
-      defId: o.defId, def: defs[o.defId], cardId: o.cardId, card, src, ev: o.ev || null, mem: o.mem || {}, choices: o.choices || {}, kind: o.kind, task: o.task || null
+      state, E: stale ? Object.assign(Object.create(E), { getCard: (s, id) => (id === o.cardId ? null : getCard(s, id)) }) : E,
+      controller, oppIdx: oppOf(state, controller, o), me: state.players[controller], opp: state.players[oppOf(state, controller, o)],
+      stale, defId: o.defId, def: defs[o.defId], cardId: o.cardId, card, src: stale ? Object.assign({}, src, { zone: 'gone', attacking: false, defending: false, mods: [] }) : src, ev: o.ev || null, mem: o.mem || {}, choices: o.choices || {}, kind: o.kind, task: o.task || null
     };
     // HIDDEN-SCOPE (Regel 811.1.d / 355.6): aus Hidden gespielt -> alle Zielwahlen dieser Karte nur an dem Battlefield, an dem sie gespielt wird
     ctx.hiddenBf = o.hiddenBf || (o.ev && o.ev.type === 'play' && o.ev.fromHidden && o.ev.hiddenAt && o.ev.cardId === o.cardId ? o.ev.hiddenAt : null)
@@ -14193,8 +14270,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function repeatChosen(state, sel) {
     const task = repeatTask(state, sel); if (!task) return;
     const extra = selExtra(state, sel, []); if (extra > 0) pay(state, sel.player, { energy: 0, power: 0, domains: [], any: extra }, false);
-    task.choices = sel.chosen; task.card && 0;
+    task.choices = sel.chosen;
     const flat = []; for (const k in sel.chosen) if (k[0] !== '_') for (const id of sel.chosen[k]) flat.push(id);
+    task.tz = targetStamps(state, flat);
     L(state, task.controller, 'The effect of ' + defs[task.defId].name + ' is repeated (Repeat) - new choice.', { kind: 'effect' });
     if (flat.length) fireChosen(state, task.controller, flat, 'spell', getCard(state, task.cardId));
   }
@@ -14274,22 +14352,28 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function pushEffect(state, o) {
     state.tasks.push(Object.assign({ t: 'effect', step: 0, mem: {}, validated: false, choices: {} }, o));
   }
-  const taskCtx = (state, task) => makeCtx(state, { controller: task.controller, defId: task.hookDef || task.defId, cardId: task.cardId, choices: task.choices, ev: task.ev, kind: task.kind, mem: task.mem, task, legion: task.legion, paid: task.extra, bonus: task.bonus, repeating: !!task.repeated, from: task.from });
+  const taskCtx = (state, task) => makeCtx(state, { stale: task.stale, sz: task.sz, controller: task.controller, defId: task.hookDef || task.defId, cardId: task.cardId, choices: task.choices, ev: task.ev, kind: task.kind, mem: task.mem, task, legion: task.legion, paid: task.extra, bonus: task.bonus, repeating: !!task.repeated, from: task.from });
   function validateTargets(state, task, hook) {
     const specs = hook.targets || []; if (!specs.length) return true;
     const ctx = taskCtx(state, task);
-    let mandatory = false, left = false;
+    let mandatory = false, left = false, lost = false;
     for (const sp of specs) {
       if (sp.cost) continue;
-      const cands = sp.cand(ctx); const valid = (task.choices[sp.key] || []).filter(id => cands.indexOf(id) >= 0);
+      const cands = sp.cand(ctx); const valid = (task.choices[sp.key] || []).filter(id => cands.indexOf(id) >= 0 && sameObject(state, task.tz, id));
+      if (valid.length < (task.choices[sp.key] || []).length) lost = true;
       task.choices[sp.key] = valid;
-      if (sp.min >= 1) { mandatory = true; if (valid.length) left = true; }
+      if (sp.min >= 1) mandatory = true;
+      if (valid.length) left = true;
     }
-    return !mandatory || left;
+    if (!mandatory || left) return true;
+    // Rules 359.3.e: the spell/ability still resolves; only instructions about illegal targets are ignored.
+    // hook.partial = it has instructions that don't depend on a target (its steps must cope with empty target lists).
+    if (hook.partial && lost) L(state, task.controller, 'Illegal target of ' + defs[task.defId].name + ' is ignored; the rest still happens.', { kind: 'effect' });
+    return !!hook.partial;
   }
   function finishTask(state, task) {
     if (task.kind === 'spell' && task.card && task.card.zone === 'chain') {
-      const c = task.card; task.card = null; resetCard(c); c.controller = c.owner;
+      const c = task.card; task.card = null; resetCard(c); newObject(c); c.controller = c.owner;
       if (task.toZone === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); }
       else if (task.toZone === 'recycle') { c.zone = 'deck'; state.players[c.owner].deck.push(c); L(state, c.owner, cardName(c) + ' is recycled.', { kind: 'effect' }); fire(state, { type: 'recycled', player: c.owner, cardId: c.id, from: 'chain' }); batchAdd(state, 'recycled', c.owner, c.id); }
       else if (trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); }
@@ -14357,8 +14441,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     let hook = task.kind === 'spell' ? spellHook(def, task.choices) : hookOf(def, task.kind, task.hookIndex);
     if (!task.validated) {
       task.validated = true;
+      // decided once, when resolution starts: what the effect itself does to its source afterwards is not affected
+      { const c = task.sz !== undefined && task.cardId ? getCard(state, task.cardId) : null; task.stale = !!c && (c.zc || 0) !== task.sz; }
       let ok = validateTargets(state, task, hook);
-      if (ok && task.kind === 'trigger' && hook.condition) {
+      if (ok && task.kind === 'trigger' && hook.condition && !task.stale) {   // stale source: the condition was met when it triggered
         const c0 = taskCtx(state, task);
         try { ok = !!hook.condition(c0); } catch (e) { if (c0.src) throw e; ok = true; }   // Quelle (z. B. ein Token) ist schon verschwunden: die Bedingung wurde beim Ausloesen geprueft
       }
@@ -14407,16 +14493,16 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   const DELAYED = {
     // Hostile Takeover: am Zugende verliert der Spieler die Kontrolle ueber die Einheit; sie kommt in die Basis ihres Besitzers (d.unitId)
     returnControl(state, d) {
-      const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || u.controller === d.to) return;
+      const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || u.controller === d.to || !sameObject(state, d.tz, d.unitId)) return;
       if (isUnitCard(u)) { const ctrl = u.controller; takeControl(state, u, d.to); u.exhausted = !!d.exhausted; L(state, ctrl, 'Control of ' + cardName(u) + ' ends.', { kind: 'effect' }); }
     },
     // Sanction: Empower/Disempower am Zugende (d.unitId)
-    empower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone)) empower(state, u, d.player); },
-    disempower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone)) disempower(state, u, d.player); },
+    empower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone) && sameObject(state, d.tz, d.unitId)) empower(state, u, d.player); },
+    disempower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone) && sameObject(state, d.tz, d.unitId)) disempower(state, u, d.player); },
     playGold(state, d) { playGold(state, d.player, 1); },
     // Ashe, Focused: die verbannte Karte kehrt auf die Hand ihres Besitzers zurueck
     returnBanished(state, d) {
-      const c = getCard(state, d.cardId); if (!c || c.zone !== 'banished') return;
+      const c = getCard(state, d.cardId); if (!c || c.zone !== 'banished' || !sameObject(state, d.tz, d.cardId)) return;
       moveCardTo(state, c, 'hand'); L(state, d.player, cardName(c) + ' returns to the hand of ' + pn(state, d.player) + '.', { kind: 'effect' });
     },
     readyRunes(state, d) {
@@ -14428,6 +14514,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
 
   // ============================ 6. Engine-Helfer fuer Karteneffekte (E.*) ============================
   // o: {controller, kind: 'spell'|'ability'|'unit'|'combat', bonus (zusaetzlicher Bonusschaden, z.B. Ravenborn Tome)}
+  // >>> UI-ADDITIVE (fxstory): a card effect can name what its number counts: {ids|count, per, label, from, isBonus}; consumed by the next damage
+  let NEXT_TALLY = null;
+  function tallyNext(t) { NEXT_TALLY = t; }
+  // <<< UI-ADDITIVE
   function dealDamage(state, target, amount, o) {
     if (amount <= 0 || !target || !isBoardZone(target.zone) || !isUnitCard(target)) return 0;
     if (o.kind !== 'combat') {
@@ -14439,12 +14529,21 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     let bonus = o.bonus || 0;
     if (o.kind !== 'combat') for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.bonusDamage) bonus += sd.bonusDamage(state, src, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }); }
     if (o.kind !== 'combat') for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; if (gd) bonus += gd(state, g, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }) || 0; }   // angelegtes Gear (Rabadon's Deathcrown)
+    // >>> UI-ADDITIVE (fxstory): why is the number what it is (no rule effect)
+    const tally = o.tally || NEXT_TALLY; NEXT_TALLY = null;
+    const bonusParts = [];
+    if (o.kind !== 'combat' && bonus !== (o.bonus || 0)) {
+      const info = { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null };
+      for (const src of sourceCards(state)) { const sd = defs[src.defId]; const n = sd.bonusDamage ? sd.bonusDamage(state, src, info) : 0; if (n) bonusParts.push({ id: src.id, n }); }
+      for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; const n = gd ? gd(state, g, info) || 0 : 0; if (n) bonusParts.push({ id: g.id, n }); }
+    }
+    // <<< UI-ADDITIVE
     let total = amount + bonus; let mult = 1; for (const m of target.mods) if (m.damageMult) mult *= m.damageMult;   // Mod damageMult (Lotus Trap: doppelter Schaden bis Zugende)
     total *= mult;
     for (const m of target.mods) if (m.preventAmount > 0 && total > 0) { const cut = Math.min(m.preventAmount, total); m.preventAmount -= cut; total -= cut; L(state, o.controller, cut + ' damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); }   // "Prevent the next N damage" (Ki Barrier)
     if (total <= 0) return 0;
     target.damagedTurn = state.turn; target.damage += total; target.lastDmg = { by: o.kind, ctrl: o.controller };
-    EV(state, Object.assign({ type: 'damage', player: o.controller, targetIds: [target.id], amount: total, cardName: cardName(target), from: o.kind, to: target.zone }, o.kind === 'combat' ? { sourceIds: o.sourceIds || [] , sourceId: (o.sourceIds || [])[0] || null } : { sourceId: o.source || curSrc(), sourceName: nameOfId(state, o.source || curSrc()) }));
+    EV(state, Object.assign({ type: 'damage', player: o.controller, targetIds: [target.id], amount: total, cardName: cardName(target), from: o.kind, to: target.zone }, o.kind === 'combat' ? { sourceIds: o.sourceIds || [] , sourceId: (o.sourceIds || [])[0] || null } : { sourceId: o.source || curSrc(), sourceName: nameOfId(state, o.source || curSrc()), base: amount, cardBonus: o.bonus || 0, bonusParts, mult, tally: tally || null }));
     L(state, o.controller, cardName(target) + ' takes ' + total + ' damage' + (bonus ? ' (incl. ' + bonus + ' bonus damage)' : '') + (mult !== 1 ? ' (x' + mult + ')' : '') + '.', { kind: 'damage' });
     if (turnFlag(state, 'killOnDamage') || target.mods.some(m => m.killOnDamage) || killsOnAnyDamage(state, o.controller, target)) target.damageKill = true;
     return total;
@@ -14597,7 +14696,21 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function joinAttack(state, card) {
     const sd = state.showdown;
     if (!sd || sd.bf !== card.zone || sd.attacker !== card.controller || card.attacking) return false;
-    card.attacking = true; return true;
+    if (sd.combat) { card.attacking = true; designate(state, card); } return true;
+  }
+  // Attacker/Defender designation (rules 383.4.e/f): attack/defend triggers fire the FIRST time an object gains it in this combat.
+  // sd.des: {cardId: object generation} - a replayed card (rule 124) is a new object and may trigger again.
+  function markDesignated(sd, card) { (sd.des = sd.des || {})[card.id] = card.zc || 0; }
+  function designate(state, u) {
+    const sd = state.showdown, side = u.controller === sd.attacker ? 'attack' : (u.controller === sd.defender ? 'defend' : null); if (!side) return false;
+    u[side === 'attack' ? 'attacking' : 'defending'] = true;
+    if (sd.des && sd.des[u.id] === (u.zc || 0)) return false;
+    markDesignated(sd, u); fire(state, { type: side, player: u.controller, cardId: u.id, bf: sd.bf }); return true;
+  }
+  // Rules 323.2 / 464.2.c.3.a: in every Cleanup during a combat, units that arrived gain the designation, units that left lose it.
+  function syncDesignations(state) {
+    const sd = state.showdown; if (!sd || !sd.combat || sd.stage !== 'focus') return;
+    for (const u of unitsOnBoard(state)) { if (u.zone !== sd.bf) { u.attacking = false; u.defending = false; } else designate(state, u); }
   }
   function draw(state, p, n) {
     TAINT = true;
@@ -14671,7 +14784,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function recycleCard(state, card) {
     const from = card.zone, ctrl = card.owner; const wasBoard = isBoardZone(from);
     if (wasBoard) { if (isUnitCard(card)) releaseEquipment(state, card); else if (card.attachedTo) unattach(state, card); }
-    detach(state, card); if (wasBoard) resetCard(card);
+    detach(state, card); if (wasBoard) { resetCard(card); newObject(card); }
     if (card.token) { card.zone = 'void'; return; }
     card.zone = 'deck'; state.players[card.owner].deck.push(card);
     fire(state, { type: 'recycled', player: ctrl, cardId: card.id, from }); batchAdd(state, 'recycled', ctrl, card.id);
@@ -14776,7 +14889,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function removeExtraLegends(state, addedBy) {
     for (const pl of state.players) if (pl.extraLegends) { const gone = pl.extraLegends.filter(x => x.addedBy === addedBy); pl.extraLegends = pl.extraLegends.filter(x => x.addedBy !== addedBy); for (const x of gone) L(state, x.owner, defs[x.defId].name + ' leaves the Legend Zone.', { kind: 'effect' }); }
   }
-  function addDelayed(state, d) { state.delayed.push(d); }
+  function addDelayed(state, d) { const id = d.unitId || d.cardId; if (id) d.tz = targetStamps(state, [id]); state.delayed.push(d); }   // tz: applies only to this object (rule 124)
   function winGame(state, p) {
     if (state.phase === 'gameover') return;
     if (isTeam(state)) state.winnerTeam = p & 1;   // CR 491.6.a: teammates win and lose together
@@ -14864,7 +14977,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function counterSpell(state, cardId) {
     const i = state.chain.findIndex(it => it.kind === 'spell' && it.cardId === cardId); if (i < 0) return false;
     const it0 = state.chain[i]; if (cantBeCountered(state, it0)) { L(state, it0.controller, defs[it0.defId].name + ' cannot be countered.', { kind: 'effect' }); return false; }
-    const it = state.chain.splice(i, 1)[0], c = it.card; resetCard(c); c.controller = c.owner; if (it.toZone === 'banished' || trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); } else { c.zone = 'trash'; state.players[c.owner].trash.push(c); }
+    const it = state.chain.splice(i, 1)[0], c = it.card; resetCard(c); newObject(c); c.controller = c.owner; if (it.toZone === 'banished' || trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); } else { c.zone = 'trash'; state.players[c.owner].trash.push(c); }
     state.passes = 0; EV(state, { type: 'counter', player: c.owner, sourceId: curSrc(), targetIds: [c.id], cardName: cardName(c), itemId: it.id }); L(state, c.owner, cardName(c) + ' is countered.', { kind: 'effect' }); return true;
   }
   function gainControlOfSpell(state, cardId, p) {
@@ -14876,12 +14989,13 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   function chainSpecs(state, cardId) { const it = chainSpell(state, cardId); return it ? (defs[it.defId].targets || []).filter(sp => !sp.cost) : []; }
   function chainSpecCands(state, cardId, spec) { const it = chainSpell(state, cardId); return it ? spec.cand(makeCtx(state, { controller: it.controller, defId: it.defId, cardId: it.cardId, choices: it.choices || {}, kind: 'spell' })) : []; }
   function setChainChoice(state, cardId, key, ids) {
-    const it = chainSpell(state, cardId); if (!it) return false; it.choices = it.choices || {}; it.choices[key] = ids.slice();
+    const it = chainSpell(state, cardId); if (!it) return false; it.choices = it.choices || {}; it.choices[key] = ids.slice(); it.tz = Object.assign(it.tz || {}, targetStamps(state, ids));
     const flat = []; for (const k in it.choices) if (k[0] !== '_') for (const id of it.choices[k]) flat.push(id); it.targets = flat; return true;
   }
   function extraTurn(state, p) { state.extraTurns = state.extraTurns || []; state.extraTurns.push(p); }
   function toChampionZone(state, card) {
     const pl = state.players[card.owner]; if (pl.championZone) return false;
+    if (isBoardZone(card.zone)) newObject(card);
     detach(state, card); resetCard(card); card.zone = 'championZone'; card.controller = card.owner; pl.championZone = card; return true;
   }
   // Eine eigene Rune recyceln (erschoepfte zuerst); gibt die Rune zurueck
@@ -14974,7 +15088,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     return getCard(c.state, id);
   }
   const E = { deflectFor, ally, foe, foes: foesOf, mateOf, isTeam, playerChoices, revealFoeTops, foeTopPick, bfClosed, friends: c => unitsOnBoard(c.state).filter(u => ally(u.controller, c.controller)), markSpellBanished, addExtraLegend, removeExtraLegends, makeUnitGear, revertUnitGear, playedToBf: (state, p, bf) => turnFlag(state, 'playedBf:' + p + (bf ? ':' + bf : '')) || 0, banishTopPlayable, exhaustCard, showOffCandidates, gearAtZone, moveGear, setCopy, damagedThisTurn: (state, c) => c.damagedTurn === state.turn, gainXP, spendXP, hasLevel, xpGainedThisTurn: (state, p) => state.players[p].xpGained || 0, peekTop, announceLook, putOnTop, replaceBattlefield, swapBackBattlefield, addBattlefieldToken, becomeCopy, chosenThisTurn, joinAttack: (s, c) => joinAttack(s, c), unitsOnBoard, unitsAtBf, unitsAtZone, gearOnBoard, permanents, hiddenCards, getCard, getBf, getMight, hasKeyword: (s, c, k) => kwValue(s, c, k), cardName, bfName, dealDamage, kill: killUnit, draw, discard, moveToHand, returnToHand,
-    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, tagReveal, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
+    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, tagReveal, tallyNext, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
     takeControl, controlUntilLeave, beginAttackAt, spellItems, counterSpell, gainControlOfSpell, extraTurn, recycleRuneCard, chainSpecs, chainSpecCands, setChainChoice, isMighty, winScore, addPlMod, plMods, consumePlMod, setTurnFlag, turnFlag, hiddenCount, shuffle, rand,
     isUnit: isUnitCard, isGear: isGearCard, isGearObj, isDualUnitGear, saveFromDeath, toChampionZone, recycleRune, fireConquerEffects, fire, moveCardTo,
     ready(c) { c.exhausted = false; }, exhaust(c) { c.exhausted = true; }, buff(c) { c.buffed = true; }, stun(c) { c.stunned = true; } };
@@ -15020,7 +15134,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
   // Eine Einheit schliesst sich einem laufenden Showdown ihres Spielers am selben Battlefield als Verteidiger an (Loyal Pup)
   function joinDefense(state, card) {
     const sd = state.showdown; if (!sd || !sd.combat || sd.bf !== card.zone || sd.defender !== card.controller || card.defending) return false;
-    card.defending = true; fire(state, { type: 'defend', player: card.controller, cardId: card.id, bf: sd.bf }); return true;
+    designate(state, card); return true;
   }
   // Elemente der Kette (Zauber, aktivierte Faehigkeiten, Trigger): {id, kind, cardId, defId, controller, targets}; counterItem kontert Faehigkeiten und Zauber
   // Zauber auf der Kette: nach der Aufloesung verbannt statt im Trash (Jhin, Virtuoso)
@@ -15061,11 +15175,10 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     state.showdown = { bf: bfId, attacker, defender, combat, focus: attacker, passes: 0, stage: 'focus' };
     EV(state, { type: 'showdown', player: attacker, to: bfId, targetIds: movers.map(u => u.id), cardName: bfName(state, bfId), combat });
     fire(state, { type: 'showdownStart', player: attacker, bf: bfId, combat });   // "When a showdown begins here" (Diana, Lunari)
-    for (const u of movers) u.attacking = true;
-    for (const u of enemies) u.defending = true;
+    // Rules 383.4.e/f, 740.2.c: Attacker/Defender designations (and their triggers) exist only in combat; a non-combat showdown has none.
+    if (combat) { for (const u of movers) u.attacking = true; for (const u of enemies) u.defending = true; for (const u of movers.concat(enemies)) markDesignated(state.showdown, u); }
     L(state, attacker, 'Showdown at ' + bfName(state, bfId) + ': ' + pn(state, attacker) + (combat ? ' attacks (combat).' : ' claims the battlefield (no combat).'), { kind: 'showdown' });
-    for (const u of movers) fire(state, { type: 'attack', player: attacker, cardId: u.id, bf: bfId });
-    if (movers.length) fire(state, { type: 'attackAt', player: attacker, bf: bfId });
+    if (combat) { for (const u of movers) fire(state, { type: 'attack', player: attacker, cardId: u.id, bf: bfId }); if (movers.length) fire(state, { type: 'attackAt', player: attacker, bf: bfId }); }
     if (combat) { for (const u of enemies) fire(state, { type: 'defend', player: defender, cardId: u.id, bf: bfId }); fire(state, { type: 'defendAt', player: defender, bf: bfId }); }
     state.priority = attacker; state.passes = 0;
   }
@@ -15081,9 +15194,12 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     const sd = state.showdown; if (!sd || sd.combat) return false;
     const bf0 = getBf(state, sd.bf), foes = bf0.units.filter(u => foe(u.controller, sd.attacker)), mine0 = bf0.units.filter(u => u.controller === sd.attacker);
     if (!foes.length || !mine0.length) return false;
-    sd.combat = true; sd.defender = foes.length ? foes[0].controller : nextP(state, sd.attacker); for (const u of foes) u.defending = true; for (const u of mine0) u.attacking = true;
+    sd.combat = true; sd.defender = foes.length ? foes[0].controller : nextP(state, sd.attacker); 
     L(state, sd.attacker, 'Enemy units are at the showdown location - the showdown becomes combat.', { kind: 'showdown' });
-    for (const u of foes) fire(state, { type: 'defend', player: sd.defender, cardId: u.id, bf: sd.bf }); fire(state, { type: 'defendAt', player: sd.defender, bf: sd.bf });
+    for (const u of mine0) designate(state, u);   // the units already there become Attackers now: "When I attack" triggers here (383.4.e)
+    fire(state, { type: 'attackAt', player: sd.attacker, bf: sd.bf });
+    for (const u of foes) designate(state, u);
+    fire(state, { type: 'defendAt', player: sd.defender, bf: sd.bf });
     return true;
   }
   function endShowdown(state) {
@@ -15222,6 +15338,9 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (!m.dmgDone) {
       // Ueberschuss (Schaden ueber "toedlich" hinaus) des Angreifers, fuer Conquer-Effekte (Tryndamere)
       m.excess = 0; for (const u of m.att.units) m.excess += Math.max(0, ((m.att.map || {})[u.id] || 0) - u.lethal);
+      // >>> UI-ADDITIVE (fxstory): both sides' Might, unit by unit, for the tally before the clash
+      EV(state, { type: 'combatTotals', player: sd.attacker, to: sd.bf, targetIds: m.involved.slice(), sides: ['att', 'def'].map(k => { const p = k === 'att' ? sd.attacker : sd.defender; return { player: p, total: m[k].total, units: bf.units.filter(u => u.controller === p).map(u => ({ id: u.id, might: u.stunned || defs[u.defId].noCombatDamage || suppressedCombat(state, u) ? 0 : Math.max(0, getMight(state, u)) })) }; }) });
+      // <<< UI-ADDITIVE
       // Schaden gleichzeitig anwenden
       for (const side of ['att', 'def']) for (const id in m[side].map) {
         const c = getCard(state, id); if (c) dealDamage(state, c, m[side].map[id], { controller: side === 'att' ? sd.attacker : sd.defender, kind: 'combat', sourceIds: (m[side === 'att' ? 'def' : 'att'].units || []).map(x => x.id) });
@@ -15277,6 +15396,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       const ws = winScore(state);
       for (const p of [state.active, nextP(state, state.active)]) if (state.players[p].points >= ws) { winGame(state, p); return true; }
       let died = false;
+      syncDesignations(state);
       for (const u of unitsOnBoard(state)) {
         if (!isBoardZone(u.zone)) continue;
         const mt = getMight(state, u);
@@ -15979,7 +16099,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
       if (bfClosed(state, p, sel.to)) { L(state, p, cardName(card) + ' cannot be played to ' + bfName(state, sel.to) + ' and is played to base instead.', { kind: 'effect' }); sel.to = 'base'; card.zone = 'base'; }   // CR 464.2.a
       if (sel.to === 'base') pl.base.push(card); else getBf(state, sel.to).units.push(card);
       const sdOn = state.showdown && state.showdown.bf === sel.to;   // in einen laufenden Showdown dieses Battlefields gespielt (Reaction/Ambush): schliesst sich der Seite des Spielers an
-      const sdSide = sdOn ? (state.showdown.attacker === p ? 'attack' : (state.showdown.combat ? 'defend' : null)) : null;
+      const sdSide = sdOn && state.showdown.combat ? (state.showdown.attacker === p ? 'attack' : 'defend') : null;   // no designation in a non-combat showdown
       if (sdSide === 'attack') card.attacking = true; else if (sdSide === 'defend') card.defending = true;
       
       if (card.pendingBuff) { delete card.pendingBuff; buffCard(state, card, p); }
@@ -16194,7 +16314,7 @@ RB.Cards.addData([["ven-001","Baccai Sandspinner","Unit",[],["Fury"],6,0,6,["Shu
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
     EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, defId: item.defId || null, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
     L(state, item.controller, (item.kind === 'spell' ? defs[item.defId].name + ' resolves.' : 'Ability of ' + defs[item.defId].name + ' resolves.'), { kind: 'resolve' });
-    pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, cardId: item.cardId, controller: item.controller, choices: item.choices, ev: item.ev, card: item.card || null,
+    pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, sz: item.sz, cardId: item.cardId, controller: item.controller, choices: item.choices, tz: item.tz || null, ev: item.ev, card: item.card || null,
       legion: item.legion, extra: item.paidExtra, bonus: item.bonus || 0, repeat: !!item.repeat, toZone: item.toZone || null, from: item.from || null });
   }
   function stepTask(state) {
@@ -25384,6 +25504,193 @@ void main(){
 })();
 </script>
 <script>
+// ===== fxstory.js =====
+// Effect storytelling (cosmetic only): turns engine events into "who did what to whom, and why that number".
+// Damage (tally -> shot -> impact -> lethal crack), combat totals, stat chips into the Might badge, resource/score chips, heal/slash/vortex/return signatures.
+// Everything lives in the .fx layer (pointer-events: none) and never touches game DOM. ui.js supplies the helpers: RB.FxStory.create(ctx).
+(function (root) {
+'use strict';
+const RB = root.RB = root.RB || {};
+RB.FxStory = { create(X) {
+  const { S, h, EFX } = X;
+  const CAP = 4200;                                   // ms: one story never runs longer
+  const ctr = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const rectAt = (x, y, w, hh) => ({ left: x - (w || 0) / 2, top: y - (hh || 0) / 2, width: w || 0, height: hh || 0 });
+  const low = () => S.fx === 'aus';                   // Low graphics: numbers only
+  const still = () => !S.fxOn;                        // reduced motion: numbers, nothing moves
+  const plain = () => low() || still();
+  const later = (fn, ms) => { (S.rcT = S.rcT || []).push(setTimeout(() => { try { fn(); } catch (e) { S.fxErr = e; } }, Math.max(0, ms))); };
+  const anim = (el, kf, o) => X.track(el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.22,.8,.3,1)' }, o)));
+  const node = (cls, text, x, y) => { const n = h('div', { class: 'fxs ' + cls }, text == null ? null : String(text)); n.style.left = x + 'px'; n.style.top = y + 'px'; return n; };
+  const T = (dx, dy, k) => 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')';
+  // element that exists from `at` to `at+dur`
+  function show(n, at, dur, kf) {
+    later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n);
+      anim(n, plain() || !kf ? [{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(0, 0, 1), offset: .8 }, { opacity: 0, transform: T(0, 0, 1) }] : kf, { duration: dur }).addEventListener('finish', () => n.remove()); }, at);
+    return n;
+  }
+  // chip pops at `from` and flies into `to`; onArrive runs when it lands
+  function chip(cls, text, from, to, at, fly, onArrive) {
+    const a = ctr(from), b = ctr(to);
+    if (plain()) { if (onArrive) later(onArrive, at); show(node('fxs-chip ' + cls, text, b.x, b.y - 18), at, 700); return; }
+    const dx = b.x - a.x, dy = b.y - a.y;
+    show(node('fxs-chip ' + cls, text, a.x, a.y), at, fly, [{ opacity: 0, transform: T(0, 0, .3) }, { opacity: 1, transform: T(0, -10, 1.35), offset: .22 }, { opacity: 1, transform: T(0, -14, 1.1), offset: .45 }, { opacity: 1, transform: T(dx, dy, .7) }]);
+    if (onArrive) later(onArrive, at + fly);
+  }
+  function counter(cls, value, x, y, at) {
+    const n = node('fxs-counter ' + cls, value, x, y); n.setAttribute('data-n', String(value));
+    later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n); if (!plain()) anim(n, [{ opacity: 0, transform: T(0, 0, .4) }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 180 }); else n.style.transform = T(0, 0, 1); }, at);
+    return {
+      el: n, val: value,
+      add(v) { this.val += v; this.set(this.val); },
+      set(v) { this.val = v; n.textContent = String(v); n.setAttribute('data-n', String(v)); if (!plain() && n.isConnected) anim(n, [{ scale: '1.4', filter: 'brightness(1.8)' }, { scale: '1', filter: 'none' }], { duration: 240, fill: 'none' }); },
+      close(t) { later(() => { if (!n.isConnected) return; const a = anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }); a.addEventListener('finish', () => n.remove()); }, t); }
+    };
+  }
+  const speed = opp => { const q = S.vq.length; return (opp ? Math.max(.65, Math.min(1.1, X.kk())) : 1) * (q > 3 ? .4 : q > 1 ? .65 : 1); };
+
+  /* ---------------- damage ---------------- */
+  // why is it this number? -> list of parts {n, text, rect}
+  function parts(e, c) {
+    const out = [], src = e.sourceId != null ? c.rectOf(e.sourceId) : null;
+    const defId = c.defOf(e.sourceId) || e.sourceDefId, txt = defId ? String(X.ci(defId).text || '') : '';
+    const base = e.base != null ? e.base : e.amount;
+    if (e.tally) {
+      const t = e.tally, ids = t.ids || [], per = t.per || 1;
+      if (ids.length) ids.slice(0, 6).forEach(id => out.push({ n: per, text: '+' + per, rect: c.rectOf(id) || src }));
+      else for (let i = 0; i < Math.min(t.count || 0, 6); i++) out.push({ n: per, text: '+' + per + (t.label ? ' ' + t.label : ''), rect: (t.from && c.pile(t.from, e.player)) || src });
+    }
+    if (!out.length && /equal to (my|its|their|that unit'?s|our) (\[)?(Might|Mights|Shield|Assault)/i.test(txt) && base > 0) {
+      const from = c.mightSource(e, base);
+      out.push({ n: base, text: base + (/Shield\]? /i.test(txt) ? ' Shield' : /Assault\]? /i.test(txt) ? ' Assault' : ' Might'), rect: (from && c.rectOf(from)) || src, from });
+    }
+    const bon = (e.bonusParts || []).slice(), cardBonus = e.cardBonus || 0, fromTally = e.tally && e.tally.isBonus;
+    if (bon.length || (cardBonus && !fromTally)) {
+      if (!out.length) out.push({ n: base, text: base + ' base', rect: src });
+      bon.forEach(b => out.push({ n: b.n, text: '+' + b.n + ' Bonus', rect: c.rectOf(b.id) || src, bonus: true }));
+      if (cardBonus && !fromTally) out.push({ n: cardBonus, text: '+' + cardBonus + ' Bonus', rect: src, bonus: true });
+    } else if (out.length && fromTally) out.unshift({ n: base, text: base + ' base', rect: src });
+    if (e.mult && e.mult !== 1) { if (!out.length) out.push({ n: base, text: base + ' base', rect: src }); out.push({ mult: e.mult, text: '×' + e.mult, rect: c.rectOf((e.targetIds || [])[0]) || src }); }
+    return out;
+  }
+  // plan(damageEvents, c) -> { dur, play(delay), hit:{targetId: ms}, ids }
+  function planDamage(evs, c) {
+    const items = []; let t = 0, prevSrc = null;
+    evs.slice(0, 10).forEach(e => {
+      const tid = (e.targetIds || [])[0], tr = tid && c.rectOf(tid); if (!tr || !e.amount) return;
+      const ps = parts(e, c), fan = prevSrc === e.sourceId && !ps.length;
+      const it = { e, tid, tr, ps, lethal: c.lethal(tid), at: fan && items.length ? items[items.length - 1].at + 170 : t };
+      it.shot = it.at + (ps.length && !plain() ? 120 + (ps.length - 1) * 240 + 420 + 260 : 0);
+      it.hit = it.shot + (plain() ? 0 : 340);
+      items.push(it); t = it.hit + 180; prevSrc = e.sourceId;
+    });
+    if (!items.length) return null;
+    const total = Math.max.apply(null, items.map(i => i.hit)) + 600;
+    const s = Math.min(c.speed, CAP / total);
+    const hit = {}; items.forEach(i => { hit[i.tid] = Math.max(hit[i.tid] || 0, i.hit * s); });
+    return { dur: total * s, hit, items, play(d) {
+      items.forEach(it => {
+        const e = it.e, at = d + it.at * s, hitAt = d + it.hit * s, to = ctr(it.tr);
+        const mightFrom = it.ps.length && it.ps[0].from;                       // "equal to its Might": the unit that hits is the source
+        const own = e.sourceId != null && e.sourceId !== it.tid ? c.rectOf(e.sourceId) : null;
+        const sr = (mightFrom && c.rectOf(mightFrom)) || own || c.stage();
+        const sdef = c.defOf(e.sourceId) || e.sourceDefId, col = sdef ? X.defRgb(sdef) : [255, 170, 90];
+        if (it.ps.length && !plain()) {
+          const bx = sr.left + sr.width / 2, by = Math.max(30, sr.top - 8);
+          const ctn = counter('fxs-dmgtally', 0, bx, by, at); ctn.el.setAttribute('data-tid', it.tid);
+          it.ps.forEach((p, i) => chip('plus' + (p.bonus || p.mult ? ' bonus' : ''), p.text, p.rect || sr, rectAt(bx, by), at + (120 + i * 240) * s, 420 * s, () => { if (p.mult) ctn.set(ctn.val * p.mult); else ctn.add(p.n); X.sfx('trigger', 0, {}); }));
+          later(() => { if (ctn.val !== e.amount) ctn.set(e.amount); }, d + (it.shot - 200) * s);   // prevention etc.: the counter always ends on the real amount
+          ctn.close(d + it.hit * s + 120);
+        }
+        if (!plain()) {
+          if (e.sourceId != null) { const orbA = ctr(sr); const o = node('fxs-orb', '', orbA.x, orbA.y); o.style.setProperty('--fxc', 'rgb(' + col + ')');
+            show(o, d + it.shot * s, (it.hit - it.shot) * s, [{ opacity: 0, transform: T(0, 0, .5) }, { opacity: 1, transform: T((to.x - orbA.x) * .3, (to.y - orbA.y) * .3 - 26, 1.2), offset: .35 }, { opacity: 1, transform: T(to.x - orbA.x, to.y - orbA.y, 1) }]); }
+          EFX.projectile(ctr(sr), to, col, { delay: d + it.shot * s, dur: (it.hit - it.shot) * s, size: 10 });
+          X.burstAt(it.tr, { n: 14, color: col, speed: 3.8, g: .1, life: 26, size: 2.4 }, hitAt);
+          EFX.impact(to.x, to.y, col, { delay: hitAt, big: e.amount >= 3 || it.lethal });
+          if (sdef) EFX.flavor(X.domOf(sdef), to.x, to.y, { delay: hitAt, big: e.amount >= 3 });
+        }
+        number(e.amount, it.tr, hitAt, it.lethal);
+        later(() => { const el = c.cur[it.tid]; if (el && !plain()) X.hitFx(el, 0, false); X.sfx('damage', 0, { pan: X.panX(it.tr), intensity: X.dmgIntensity(e.amount) }); }, hitAt);
+      });
+    } };
+  }
+  function number(amount, rect, at, lethal) {
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height * .3;
+    later(() => {
+      if (!S.el.fx) return;
+      if (plain()) { const n = node('fxf dmg dmgnum' + (lethal ? ' lethal' : ''), '-' + amount, x, y); show(n, 0, 1000); return; }
+      X.floatText('-' + amount, 'dmg' + (lethal ? ' lethal' : ''), rect, 0, amount >= 3 || lethal);
+      if (lethal) { const c = node('fxs-crack', null, x, rect.top + rect.height / 2); c.style.width = rect.width + 'px'; c.style.height = rect.height + 'px';
+        c.innerHTML = '<svg viewBox="0 0 100 140" preserveAspectRatio="none"><path d="M52 0 L44 34 L60 52 L40 78 L56 96 L46 140 M44 34 L14 46 M60 52 L92 40 M40 78 L8 96 M56 96 L90 112"/></svg>';
+        show(c, 0, 760, [{ opacity: 0, transform: T(0, 0, .8) }, { opacity: 1, transform: T(0, 0, 1.06), offset: .12 }, { opacity: 1, transform: T(0, 0, 1), offset: .7 }, { opacity: 0, transform: T(0, 0, 1) }]); }
+    }, at);
+  }
+
+  /* ---------------- combat: both sides tally their Might, then the clash ---------------- */
+  function planTally(ev, c) {
+    const sides = (ev.sides || []).map(sd => ({ player: sd.player, total: sd.total, units: (sd.units || []).filter(u => c.rectOf(u.id)) }));
+    const n = Math.max(1, ...sides.map(sd => sd.units.length));
+    const dur = plain() ? 500 : (250 + (n - 1) * 220 + 460 + 380) * c.speed;
+    let ctns = [];
+    return { dur, play(d, avail, endAt) {
+      const s = plain() ? 1 : Math.min(c.speed, avail / (dur / c.speed)), br = c.bfRect(ev.to);
+      // each counter sits next to its own units, on the side facing the enemy; the two never overlap
+      const pos = sides.map(sd => { const mine = sd.player === c.me, rs = sd.units.map(u => c.rectOf(u.id)), avg = f => rs.reduce((a, r) => a + f(r), 0) / rs.length;
+        return rs.length ? { x: avg(r => r.left + r.width / 2), y: avg(r => r.top + r.height / 2) + (mine ? -1 : 1) * avg(r => r.height) * .72 } : { x: br.left + br.width / 2, y: br.top + br.height * (mine ? .7 : .3) }; });
+      const gap = Math.max(72, window.innerHeight * .11);
+      if (pos.length === 2 && Math.abs(pos[0].y - pos[1].y) < gap && Math.abs(pos[0].x - pos[1].x) < gap) { const top = sides[0].player === c.me ? 1 : 0, mid = (pos[0].y + pos[1].y) / 2; pos[top].y = mid - gap / 2; pos[1 - top].y = mid + gap / 2; }
+      ctns = sides.map((sd, k) => {
+        const mine = sd.player === c.me, x = pos[k].x, y = pos[k].y;
+        const ctn = counter('fxs-total ' + (mine ? 'me' : 'opp'), plain() ? sd.total : 0, x, y, d); ctn.el.setAttribute('data-p', String(sd.player));
+        if (!plain()) {
+          sd.units.slice(0, 8).forEach((u, i) => chip('plus might', '+' + u.might, c.rectOf(u.id), rectAt(x, y), d + (250 + i * 220) * s, 460 * s, () => { ctn.add(u.might); X.sfx('trigger', 0, {}); }));
+          later(() => { if (ctn.val !== sd.total) ctn.set(sd.total); }, d + (250 + (n - 1) * 220 + 520) * s);
+        }
+        ctn.close(endAt + 700);
+        return { ctn, sd };
+      });
+    }, win(at, winner) { later(() => ctns.forEach(o => o.ctn.el.classList.add(o.sd.player === winner ? 'win' : 'lose')), at); } };
+  }
+
+  /* ---------------- buffs / debuffs / keywords ---------------- */
+  function planStats(evs, c) {
+    const list = evs.filter(e => e.delta && c.cur[e.cardId] && c.wasThere(e.cardId) && (e.stat === 'might' || !/^Ended:/.test(e.reason || ''))).slice(0, 6);
+    if (!list.length) return null;
+    const s = c.speed, dur = plain() ? 300 : Math.min(CAP, (list.length - 1) * 180 + 1100) * s;
+    return { dur, play(d) {
+      list.forEach((e, i) => {
+        const el = c.cur[e.cardId], tr = el.getBoundingClientRect(); if (!tr.width) return;
+        const badge = el.querySelector('.mbadge'), br = (e.stat === 'might' && badge && badge.getBoundingClientRect()) || null;
+        const to = br && br.width ? br : rectAt(tr.left + tr.width * (e.stat === 'might' ? .85 : .5), tr.top + tr.height * (e.stat === 'might' ? .1 : .55));
+        const up = e.delta > 0, sr = e.sourceId != null && e.sourceId !== e.cardId && c.rectOf(e.sourceId);
+        const from = sr || rectAt(to.left + to.width / 2, to.top + (up ? 70 : -70));
+        const label = e.stat === 'might' ? (up ? '+' : '') + e.delta + ' Might' : (up ? '+ ' : '− ') + e.stat + (Math.abs(e.delta) > 1 ? ' ' + Math.abs(e.delta) : '');
+        const at = d + i * 180 * s; let tick = null;
+        if (e.stat === 'might') { const p = ctr(to); tick = counter('fxs-badge', e.from, p.x, p.y, at); tick.el.setAttribute('data-card', e.cardId); tick.close(at + 1150 * s); }
+        chip((e.stat === 'might' ? 'stat ' : 'kw ') + (up ? 'up' : 'down'), label, from, to, at, 560 * s, () => {
+          if (tick) { tick.el.classList.add(up ? 'up' : 'down'); tick.set(e.to); }
+          if (!plain()) { X.hitFx(el, 0, true); if (up && X.fxFull()) EFX.rise(tr, [120, 240, 150], {}); }
+        });
+      });
+    } };
+  }
+
+  /* ---------------- signatures ---------------- */
+  function heal(rect, amount, at) {
+    chip('heal', '+' + amount, rectAt(rect.left + rect.width / 2, rect.top + rect.height * .75), rectAt(rect.left + rect.width / 2, rect.top + rect.height * .3), at, 600);
+    if (!plain()) for (let i = 0; i < (X.fxFull() ? 14 : 6); i++) EFX.part(rect.left + Math.random() * rect.width, rect.top + rect.height * (.35 + Math.random() * .65), { shape: '+', c: [110, 255, 150], r: 3 + Math.random() * 3, vx: (Math.random() - .5) * .4, vy: -.5 - Math.random(), g: -.005, life: 800 }, at);
+  }
+  function mark(cls, rect, at, dur, kf) { if (plain() || !rect) return; const n = node(cls, null, rect.left + rect.width / 2, rect.top + rect.height / 2); n.style.width = rect.width + 'px'; n.style.height = rect.height + 'px'; show(n, at, dur, kf); }
+  const slash = (rect, at) => mark('fxs-slash', rect, at, 520, [{ opacity: 0, transform: T(-rect.width * .5, -rect.height * .4, .2) }, { opacity: 1, transform: T(0, 0, 1.15), offset: .25 }, { opacity: 1, transform: T(0, 0, 1.15), offset: .65 }, { opacity: 0, transform: T(0, 0, 1.25) }]);
+  const vortex = (rect, at) => mark('fxs-vortex', rect, at, 900, [{ opacity: 0, transform: T(0, 0, 1.5) + ' rotate(0deg)' }, { opacity: 1, transform: T(0, 0, 1) + ' rotate(220deg)', offset: .35 }, { opacity: 0, transform: T(0, 0, .05) + ' rotate(720deg)' }]);
+  const bounce = (rect, at) => mark('fxs-return', rect, at, 640, [{ opacity: 0, transform: T(0, 0, 1) }, { opacity: 1, transform: T(0, -14, 1.08), offset: .4 }, { opacity: 0, transform: T(0, -46, 1.12) }]);
+
+  return { planDamage, planTally, planStats, chip, heal, slash, vortex, bounce, number, plain, speed, rectAt };
+} };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
 // ===== ui.js =====
 (function (root) { 'use strict'; const RB = root.RB = root.RB || {};
 // RB.UI - komplette Oberflaeche (Lobby, Spielbrett, Prompts, Log, Chat). Spricht nur mit `session`
@@ -27973,13 +28280,14 @@ function bfExtraList(bf) {
   return out;
 }
 function bfExtraTip(bf) { return bfExtraList(bf).map(x => '\n' + x.tip).join(''); }
+const hidFoe = (bf, x) => x.k === 'hid' && !(bf.hidden || []).some(c => ally(c.owner, S.view.me)) ? ' foe' : '';   // only enemy cards hidden here
 function bfTagsEl(bf) {
   const l = bfExtraList(bf); if (!l.length) return null;
-  return h('div', { class: 'bf-tags' }, l.map(x => h('span', { class: 'bf-tag ' + x.k, title: x.tip }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n), h('span', null, x.k === 'hid' ? ' hidden' : ' gear'))));
+  return h('div', { class: 'bf-tags' }, l.map(x => h('span', { class: 'bf-tag ' + x.k + hidFoe(bf, x), title: x.tip }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n), h('span', null, x.k === 'hid' ? ' hidden' : ' gear'))));
 }
 function bfSumEl(bf) {
   const v = S.view, me = v.me, o = sideTotal(bf, foeI()), m = sideTotal(bf, me), ext = bfExtraList(bf); if (!o.n && !m.n && !ext.length) return null;
-  const extra = ext.map(x => h('span', { class: 'bsx ' + x.k, title: x.tip, 'data-bsx': x.k }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n)));
+  const extra = ext.map(x => h('span', { class: 'bsx ' + x.k + hidFoe(bf, x), title: x.tip, 'data-bsx': x.k }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n)));
   S.sumPrev = S.sumPrev || {}; S.sumBump = S.sumBump || {}; const now = performance.now();
   const sd = v.showdown && v.showdown.bf === bf.id ? v.showdown : null;
   const open = (ev, t, label) => { ev.stopPropagation(); if (!t.n) return; showPopover(ev.currentTarget, label + ': ' + t.sum + ' Might', t.rows.map(r => ({ label: r.name + '  ' + r.eff, sub: r.note, cls: 'bs-row', run: () => {} }))); };
@@ -28025,15 +28333,16 @@ function bfEl(bf) {
         cardW),
       (bf.gear || []).length ? h('div', { class: 'bf-gear', title: 'Gear at this battlefield (Deploy)' }, (bf.gear || []).map(g => { const w = zoneCard(g, 'gear', bf.id), own = ally(g.controller != null ? g.controller : g.owner, me);
         w.classList.add('dpl', own ? 'mine' : 'opp'); w.appendChild(h('i', { class: 'dpl-stand', 'aria-hidden': 'true' }, h('u', null, '\u2699'), h('b', null, 'Deploy'))); return w; })) : null,
-      (bf.hidden || []).length ? h('div', { class: 'bf-hid', title: 'Facedown cards (Hidden)' }, h('div', { class: 'hid-lab' }, eyeSlashIcon(12), 'Hidden'), (bf.hidden || []).map(hc => {
+      ['opp', 'me'].map(side => { const hs = (bf.hidden || []).filter(c => ally(c.owner, me) === (side === 'me')); return hs.length ? h('div', { class: 'bf-hid ' + side + '-side', title: side === 'me' ? 'Your facedown cards (Hidden)' : 'Enemy facedown cards (Hidden)' }, h('div', { class: 'hid-lab' }, eyeSlashIcon(12), side === 'me' ? 'Hidden' : 'Enemy'), hs.map(hc => {
         const mineH = hc.owner === me && !hc.hidden;
         const w = mineH ? zoneCard(hc, 'hid', 'hidden') : backEl('hid', hc.id); const dd = myDecision(), now = mineH && !!(dd && (dd.kind === 'main' || dd.kind === 'priority') && S.plays[hc.id]);
         w.classList.add('hid-slot', mineH ? 'mine' : 'opp', ally(hc.owner, me) ? 'own-me' : 'own-opp'); if (now) w.classList.add('react-now'); w.title = mineH ? 'Hidden (face down) – ' + ci(hc.defId).name + '. Only you can see it; you can play it later for free on this battlefield' + (now ? ' (playable now as a Reaction, free).' : '.') : 'Facedown card of ' + pn(hc.owner);
-        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-rune' }), h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('i', { class: 'hid-shim' }), h('span', { class: 'hid-ribbon' }, 'Hidden')));
-        w.appendChild(h('span', { class: 'hid-badge', 'aria-hidden': 'true' }, eyeSlashIcon(11)));
+        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-rune' }), h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('i', { class: 'hid-shim' }), h('span', { class: 'hid-ribbon' }, mineH ? 'Hidden' : ally(hc.owner, me) ? 'Ally' : 'Enemy')));
+        w.style.setProperty('--hid-rim', seatCol(hc.owner));   // rim = owner (2v2: one colour per player)
+        w.appendChild(h('span', { class: 'hid-badge', 'aria-hidden': 'true' }, ally(hc.owner, me) ? eyeSlashIcon(11) : h('b', { class: 'hid-foe' }, '⚔')));
         if (mineH) w.appendChild(h('span', { class: 'hid-peek', 'aria-hidden': 'true' }, cardEl({ defId: hc.defId, id: 'hp' + hc.id }, { size: 'tgt', noId: true, defOnly: true })));
         if (now) w.appendChild(h('span', { class: 'hid-play' }, 'Free Reaction'));
-        return w; })) : null),
+        return w; })) : null; })),
     sd ? sdBanner(sd) : null, bfSumEl(bf),
     h('div', { class: 'bf-main' },
       h('div', { class: 'bf-side opp' }, unitsRow(oppU, bf.id)),
@@ -30542,9 +30851,37 @@ function stageSweep(steps) {
   let end = 0; main.forEach(s => { end = Math.max(end, s.delay + (s.stage || s.fly || 0)); });
   return { shift: Math.round(shift), end: Math.round(end) };
 }
+let FXS = null;
+const fxs = () => FXS || (FXS = RB.FxStory.create({ S, h, EFX, sfx, floatText, hitFx, burstAt, ci, track, defRgb, domOf, panX, dmgIntensity, kk, fxFull }));
+// what the story module may look at for one view change (old + new positions, never changes anything)
+function storyCtx(pv, v, snap, cur, evNew, opp) {
+  const rectOf = id => { if (id == null) return null; const el = cur[id]; const r = el ? el.getBoundingClientRect() : (snap.rect[id] || null); return r && r.width ? r : null; };
+  const NL = S.loc;
+  return {
+    cur, rectOf, me: v.me, speed: fxs().speed(opp), stage: () => centerRect(70, 98),
+    defOf: id => (id != null && NL[id] && NL[id].card && NL[id].card.defId) || null,
+    lethal: id => !!(snap.rect[id] && (!NL[id] || !isBoardZone(NL[id].zone)) && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)),
+    wasThere: id => !!snap.rect[id],
+    pile: (zone, p) => zoneRectOf(zone, p, null, null),
+    bfRect: id => { const n = S.root.querySelector('.bf[data-bf="' + id + '"]'); return (n && n.getBoundingClientRect()) || centerRect(300, 200); },
+    mightSource: (e, n) => { const might = id => { const c = (pv.computed && pv.computed[id]) || (v.computed && v.computed[id]); return c ? c.might : null; }, tid = (e.targetIds || [])[0];
+      if (e.sourceId !== tid && might(e.sourceId) === n) return e.sourceId;
+      const it = (pv.chain || []).find(i => i.cardId === e.sourceId); return ((it && it.targets) || []).concat(evNew.filter(x => x.type === 'damage' && x.sourceId === e.sourceId).map(x => x.targetIds[0])).find(id => id !== tid && might(id) === n) || null; }
+  };
+}
 function runFx(pv, v, snap, PL, prevLogN, opp) {
   const info = fxFlags(pv, v, PL); info.ms = 0;
-  if (!S.fxOn || !snap || pv.me !== v.me || !pv.players || !S.el.fx) return info;
+  if (!snap || pv.me !== v.me || !pv.players || !S.el.fx) return info;
+  if (!S.fxOn) {   // reduced motion: numbers only, nothing moves
+    try { const evs = (v.events || []).filter(e => e.n > (S.evFrom || 0)), cur = {};
+      S.root.querySelectorAll('[data-fx]').forEach(n => { if (!n.closest('.modal-back')) cur[n.getAttribute('data-fx')] = n; });
+      const c = storyCtx(pv, v, snap, cur, evs, opp), ct = evs.find(e => e.type === 'combatTotals');
+      const dm = fxs().planDamage(evs.filter(e => e.type === 'damage'), c); if (dm) dm.play(0);
+      const st = fxs().planStats(evs.filter(e => e.type === 'statChange'), c); if (st) st.play(0);
+      if (ct) fxs().planTally(ct, c).play(0, 500, 500);
+    } catch (e) { S.fxErr = e; }
+    return info;
+  }
   const kt = opp ? kk() : 1, OW = ms => opp ? Math.round(ms * 1.6 * Math.max(.4, kt)) : ms;
   const NL = S.loc, cur = {};
   S.root.querySelectorAll('[data-fx]').forEach(n => { if (!n.closest('.modal-back')) cur[n.getAttribute('data-fx')] = n; });   // Modal-Karten (Assign/Pile) teilen die Karten-id: nie als Flugziel
@@ -30561,6 +30898,13 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const combatRes = psd0 && psd0.combat && (!sd0 || !sd0.combat || sd0.bf !== psd0.bf) ? psd0.bf : null;   // Kampf wird in diesem View aufgeloest
   const combatEv = {}; if (combatRes) evNew.filter(e => e.type === 'damage' && e.from === 'combat').forEach(e => (e.targetIds || []).forEach(t => { const c = combatEv[t] = combatEv[t] || { amount: 0, src: [] }; c.amount += e.amount || 0; (e.sourceIds && e.sourceIds.length ? e.sourceIds : [e.sourceId]).filter(Boolean).forEach(x => { if (c.src.indexOf(x) < 0) c.src.push(x); }); }));
   const combatDead = [];
+  const sctx = storyCtx(pv, v, snap, cur, evNew, opp);
+  const rcSrc = {}; evNew.filter(e => e.type === 'reveal' && e.count).forEach(e => { rcSrc[e.sourceId] = 1; });   // reveal -> count tells that damage itself
+  const storyDmg = evNew.filter(e => e.type === 'damage' && e.from !== 'combat' && !rcSrc[e.sourceId]);
+  const statEvs = evNew.filter(e => e.type === 'statChange' && e.delta);
+  const evDmg = {}; storyDmg.forEach(e => (e.targetIds || []).forEach(t => { evDmg[t] = 1; }));
+  const evStat = {}; statEvs.forEach(e => { evStat[e.cardId] = 1; });
+  const deathAt = {}; let storyMs = 0;
   const dmgs = [], resolved = [], projCap = { n: opp && S.vq.length > 2 ? 0 : 4 };
   const SH = { fly: opp ? 380 : 260, hold: opp ? Math.max(1300, Math.round(2300 * kt)) : 380 }, SH0 = SH;   // Gegnerkarte: ca. 2,5 s bei normalem Tempo
   const swd = clamp(window.innerHeight * 0.27, 110, 230), cr = centerRect(swd, swd * 1.396);
@@ -30603,7 +30947,9 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       }
       else if (isBoardZone(pz) && (nz === 'trash' || nz === 'banished' || nz === 'hand' || nz === 'deck') && !(hasZone && nz !== 'trash')) {
         const node = snap.el[id], from = snap.rect[id], to = pileRect(nz === 'deck' ? 'deck' : 'trash', n.pi);
-        if (node && from) step(OW(300), d => {
+        if (node && from) step(OW(300), d0 => {
+          const d = Math.max(d0, deathAt[id] || 0);   // never die before the hit has landed
+          if (nz === 'trash' && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)) fxs().slash(from, d);
           const g = ghostOf(node, from), fc = ctr(from), tc = to ? ctr(to) : { x: fc.x, y: fc.y + 60 };
           const crumble = nz === 'trash' && EFX.on() && fxFull();
           const kfs = crumble ? [{ transform: 'none', filter: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', filter: 'grayscale(1) brightness(.7)', opacity: 1, offset: .22 },
@@ -30634,9 +30980,10 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const pc = p.card, nc = n.card; if (!pc || !nc || !el) return;
     if (!!pc.exhausted !== !!nc.exhausted && (nz === 'runes' || isBoardZone(nz))) rots.push({ el, ex: !!nc.exhausted });
     const dd = (nc.damage || 0) - (pc.damage || 0);
-    if (dd > 0 && isBoardZone(nz)) { seenFloat[id] = 1; dmgs.push({ id, el, dd, zone: nz, pi: n.pi }); }
-    else if (dd < 0 && isBoardZone(nz) && (nc.damage || 0) === 0) { seenFloat[id] = 1; fl(id, el, '+' + (-dd), 'heal', true); }
-    if (!pc.buffed && nc.buffed) { seenFloat[id] = 1; fl(id, el, '+1', 'heal', true, [255, 210, 90]); }
+    if (dd > 0 && isBoardZone(nz)) { seenFloat[id] = 1; if (!evDmg[id]) dmgs.push({ id, el, dd, zone: nz, pi: n.pi }); }
+    else if (dd < 0 && isBoardZone(nz) && (nc.damage || 0) === 0) { seenFloat[id] = 1; const hd = -dd; step(OW(90), d => { const r = el.getBoundingClientRect(); if (r.width) { fxs().heal(r, hd, d); sfx('rune', d); } }, 0); }
+    if (evStat[id]) seenFloat[id] = 1;
+    if (!pc.buffed && nc.buffed && !evStat[id]) { seenFloat[id] = 1; fl(id, el, '+1', 'heal', true, [255, 210, 90]); }
     if (!pc.stunned && nc.stunned) { seenFloat[id] = 1; fl(id, el, 'Stunned', 'stun', false); }
     if (!seenFloat[id] && isBoardZone(nz)) {
       const a = pv.computed && pv.computed[id], b = v.computed && v.computed[id];
@@ -30653,8 +31000,17 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   // Pfeile (wer wem wie viel) erscheinen an jeder Einheit, kurze Pause - erst dann zerfallen die Toten.
   function combatFx() {
     const bfn = S.root.querySelector('.bf[data-bf="' + combatRes + '"]'); const br = bfn && bfn.getBoundingClientRect();
+    const ct = evNew.find(e => e.type === 'combatTotals' && e.to === combatRes), tp = ct && fxs().planTally(ct, sctx);
+    const tally = tp ? step(OW(tp.dur), null, 1) : null; if (tally) tally.story = tp.dur;
     const clash = step(OW(620), null, 1), pause = step(OW(560), null, 1.8), die = step(OW(420), null, 2);
     const dirOf = pi => pi === v.me ? -1 : 1;
+    if (tally) tally.fn = d => {
+      tp.play(d, Math.max(300, clash.delay - d), die.delay);
+      // the fallen stay on the table (static copy) until the clash takes over
+      combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); animGhost(g, [{ opacity: 1 }, { opacity: 1 }], { duration: Math.max(1, clash.delay) }); });
+      const alive = ct.sides.map(sd => ({ p: sd.player, n: sd.units.filter(u => NL[u.id] && isBoardZone(NL[u.id].zone)).length, t: sd.total }));
+      const [a, b] = alive; if (a && b) tp.win(die.delay + 80, a.n && !b.n ? a.p : b.n && !a.n ? b.p : a.t === b.t ? -1 : a.t > b.t ? a.p : b.p);
+    };
     clash.fn = d => {
       const cx = br ? br.left + br.width / 2 : window.innerWidth / 2, cy = br ? br.top + br.height / 2 : window.innerHeight / 2;
       const T = Math.max(900, die.delay - d + 360), up = (px, dir) => dir * px;
@@ -30669,7 +31025,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       scenePulse(combatRes, 'combat', d + 240);
       let k = 0; Object.keys(combatEv).forEach(tid => { const ce = combatEv[tid]; const rect = (cur[tid] && cur[tid].getBoundingClientRect()) || snap.rect[tid]; if (!rect || !ce.amount) return;
         const dl = d + 300 + (k++) * 70; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) { const pm = pv.computed && pv.computed[sid] && pv.computed[sid].might; dmgArrow(sr, rect, ce.src.length === 1 ? ce.amount : (pm != null ? pm : ''), dl - 40, 1100); } });
-        floatText('-' + ce.amount, 'dmg', rect, dl, ce.amount >= 3); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
+        fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
     };
     die.fn = d => { combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
     if (!combatDead.length) { die.w = 0; pause.w = Math.min(pause.w, OW(300)); }
@@ -30736,10 +31092,14 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     }, 1);
   });
   // Ursachen sichtbar: statChange / effect / runeMana -> Quelle leuchtet, Strahl zum Ziel, "+1 Shield" mit Kurzerklaerung
-  let nCause = 0;
+  let nCause = 0, nRune = 0;
   evNew.forEach(e => {
     if (e.type === 'runeMana') {
-      step(OW(120), d => { sfx('rune_exhaust', d, {}); const pe = S.el.table.querySelector('.rlane.me .pool, .pool'); if (pe) hitFx(pe, d, true); }, 1);
+      step(OW(120), d => { sfx('rune_exhaust', d, {});
+        const pe = S.el.table.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]') || S.root.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]');
+        const to = (pe && pe.getBoundingClientRect().width && pe.getBoundingClientRect()) || zoneRectOf('runes', e.player, null, null), from = sctx.rectOf(e.sourceId) || zoneRectOf('runes', e.player, null, null);
+        if (to && from && nRune++ < 8) fxs().chip('rune', e.mode === 'recycle' ? '+1 ' + (e.domain || 'Power') : '+1 ⚡', from, to, d + nRune * 70, 520, () => { if (pe) hitFx(pe, 0, true); });
+      }, 1);
       return;
     }
     if ((e.type !== 'statChange' && e.type !== 'effect') || nCause >= 4) return;
@@ -30753,7 +31113,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const srcEl = e.sourceId != null ? cur[e.sourceId] : null;
       if (srcEl) srcGlow(srcEl, d, col);
       const sr = srcEl && srcEl.getBoundingClientRect();
-      tgt.forEach(t => {
+      if (e.type !== 'statChange') tgt.forEach(t => {
         const te = cur[t]; if (!te) return; const tr = te.getBoundingClientRect(); if (!tr.width) return;
         if (sr && sr.width && te !== srcEl) { beamFx(ctr(sr), ctr(tr), col, d, 520); EFX.trail(ctr(sr), ctr(tr), col, { delay: d, dur: 480, w: 8 }); }
         if (lab) floatText(lab, e.delta < 0 ? 'dmg' : 'good', tr, d + (sr ? 420 : 0));
@@ -30761,7 +31121,6 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       });
       sfx(e.delta < 0 ? 'death' : 'trigger', d + 300, {});
       const t0 = tgt.map(t => cur[t]).filter(Boolean)[0]; const ar = t0 && t0.getBoundingClientRect();
-      if (e.delta > 0 && fxFull()) tgt.forEach(t => { const te = cur[t]; if (te) EFX.rise(te.getBoundingClientRect(), [255, 215, 110], { delay: d + (sr ? 420 : 0) }); });
       caption(why, d, 'effect', 1500, ar && ar.width ? ar : null);
     }, 1);
   });
@@ -30796,7 +31155,27 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       EFX.impact(to.x, to.y, col, { delay: hitAt, big: dm.dd >= 3 }); if (rv) EFX.flavor(domOf(rv.it.defId), to.x, to.y, { delay: hitAt, big: dm.dd >= 3 }); if (/^bf\d/.test(dm.zone) && di < 2) scenePulse(dm.zone, 'damage', hitAt);
     }, 1.5);
   });
+  { const dm = storyDmg.length && fxs().planDamage(storyDmg, sctx);
+    if (dm) { const s = step(OW(dm.dur), d => {
+        const rv = resolved.find(x => storyDmg.some(e => e.sourceId === x.it.cardId));
+        const base = rv ? Math.max(d, rv.step.delay + 420) : d; dm.play(base); storyMs = Math.max(storyMs, base + dm.dur);
+        Object.keys(dm.hit).forEach(id => { deathAt[id] = base + dm.hit[id] + 260; });
+        dm.items.forEach(it => { if (/^bf\d/.test(it.e.to || '')) scenePulse(it.e.to, 'damage', base + dm.hit[it.tid]); });
+      }, 1.5); s.story = dm.dur; }
+    const st = statEvs.length && fxs().planStats(statEvs, sctx);
+    if (st) { const s = step(OW(st.dur), d => { st.play(d); storyMs = Math.max(storyMs, d + st.dur); }, storyDmg.length && statEvs[0].n > storyDmg[0].n ? 1.6 : 1.4); s.story = st.dur; }
+    evNew.filter(e => e.type === 'heal' && !(PL[e.targetIds[0]] && NL[e.targetIds[0]] && (PL[e.targetIds[0]].card.damage || 0) > (NL[e.targetIds[0]].card.damage || 0))).slice(0, 4).forEach(e => step(OW(90), d => { const r = sctx.rectOf(e.targetIds[0]); if (r) fxs().heal(r, e.amount, d); }, 1));
+  }
   if (combatRes) combatFx();
+  evNew.filter(e => e.type === 'hide' && e.to).slice(0, 3).forEach(e => {
+    const foe = !ally(e.player, v.me), col = hexRgb(seatCol(e.player));
+    step(OW(420), d => {
+      const strip = S.root.querySelector('.bf[data-bf="' + e.to + '"] .bf-hid.' + (foe ? 'opp' : 'me') + '-side') || S.root.querySelector('.bf[data-bf="' + e.to + '"]'); if (!strip) return;
+      const r = strip.getBoundingClientRect();
+      if (e.player !== v.me) { const from = oppHandRect(e.player); if (from && fxFull()) backGhost('hid', from, shrinkRect(r, .7), 620, d); caption(pn(e.player) + ' hid a card at ' + bfName(e.to), d, foe ? 'hide-foe' : 'hide-ally', 1900); }
+      EFX.wave(r, col, { delay: d + 280 }); burstAt(r, { n: 14, color: col, speed: 2.2, g: 0, life: 30, size: 2.4 }, d + 300);
+    }, 1);
+  });
   v.players.forEach((p, i) => {
     const dp = p.points - pv.players[i].points; if (dp <= 0) return;
     step(OW(260), d => { const n = S.el.score.querySelector('.scol.' + (i === v.me ? 'me' : 'opp')); if (n) { const r = n.getBoundingClientRect(); const pr = { left: r.left + r.width / 2, top: r.bottom + 34, width: 0, height: 0 };
@@ -30804,7 +31183,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const bfs = v.battlefields.filter(b => b.controller === i), won = bfs.find(b => { const pb = pv.battlefields.find(x => x.id === b.id); return pb && pb.controller !== i; }) || bfs.find(b => (b.units || []).some(u => u.controller === i)) || bfs[0];
       const bn = won && S.root.querySelector('.bf[data-bf="' + won.id + '"] .bfc'); const pt = n.querySelector('.pts'); const pr2 = (pt || n).getBoundingClientRect();
       let arr = 0; if (EFX.on()) arr = EFX.dot(bn ? ctrOf(bn.getBoundingClientRect()) : ctrOf(centerRect(10, 10)), ctrOf(pr2), [255, 214, 90], { delay: d, dur: 620 }) || 0;
-      floatText('+' + dp + ' point' + (dp > 1 ? 's' : ''), 'score', pr, d + arr, true); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: 600, delay: d + arr, easing: 'ease-out' })); } }, 1);
+      floatText('+' + dp + ' point' + (dp > 1 ? 's' : ''), 'score', pr, d + arr, true); fxs().chip('score', '★ +' + dp, bn ? bn.getBoundingClientRect() : centerRect(10, 10), pr2, d, Math.max(300, arr || 620)); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: 600, delay: d + arr, easing: 'ease-out' })); } }, 1);
   });
   v.battlefields.forEach(b => { // Erobern / Halten: Welle ueber das Battlefield in der Farbe des Kontrolleurs
     const pb = pv.battlefields.find(x => x.id === b.id); if (!pb || b.controller == null) return;
@@ -30833,16 +31212,21 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         step(OW(160), d => { flyCard(defId, from, to, d, { dur: 640, fit: .8, flip: true, size: 'hand' }); pileLand('trash', pi, d + 560); if (snd++ < 3) sfx('death', d + 500, { pan: panX(to), intensity: .3 }); }, 3, { fly: 700 });
       } else if (why === 'banish') {
         const r = oldR; if (!r) return;
-        step(OW(520), d => { dissolveFx(r, defId, d, 900); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
+        step(OW(520), d => { fxs().vortex(r, d); dissolveFx(r, defId, d, 900); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
       } else if (why === 'recycle') {
         const to = zoneRectOf('deck', pi, null, null); if (!oldR || !to) return;
         step(OW(240), d => { flyCard(defId, oldR, to, d, { dur: 620, fit: .6, under: true }); sfx('rune_recycle', d + 480, { pan: panX(to) }); pileLand('deck', pi, d + 560); }, 3, { fly: 700 });
       } else if (why === 'return') {
+        if (oldR && isBoardZone(ev.from)) step(0, d => { fxs().bounce(oldR, d); fxs().chip('draw', '⤴ to hand', oldR, (mine ? handRect() : oppHandRect(pi)) || oldR, d, 640); }, 0, { float: 0 });
         if (flips[id]) return;
         if (mine && cur[id] && oldR) flips[id] = { from: oldR, step: step(OW(200), d => { sfx('hand', d + 260, { pan: panX(oldR) }); }, 2), dur: 440 };
         else if (!mine && oldR) step(OW(200), d => { const to = oppHandRect(pi); if (to) backGhost('ohc', oldR, to, 460, d); }, 2, { fly: 520 });
       }
     }); }
+  [['draw', 'deck', 'hand', 'draw', ' card'], ['channel', 'runeDeck', 'runes', 'rune', ' rune']].forEach(([type, from, to, cls, word]) => {
+    const sum = {}; evNew.filter(e => e.type === type && e.amount > 0).forEach(e => { sum[e.player] = (sum[e.player] || 0) + e.amount; });
+    Object.keys(sum).forEach(p => step(0, d => { const a = zoneRectOf(from, +p, null, null), b = zoneRectOf(to, +p, null, null); if (a && b) fxs().chip(cls, '+' + sum[p] + word + (sum[p] > 1 ? 's' : ''), a, b, d + 80, 760); }, 0, { float: 0 }));
+  });
   evNew.filter(e => e.type === 'look').slice(0, 2).forEach(ev => { const hold = holdFor(2400, kt); const w = 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { lookFx(ev, d, hold); }, 1.2, { stage: w }); });
   evNew.filter(e => e.type === 'reveal' && !e.count).slice(0, 2).forEach(ev => { const hold = holdFor(3000, kt); const w = S.revStay !== false ? 700 : 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { revealFx(ev, d, hold); }, 1.2, { stage: w }); });
   let t0 = 0;
@@ -30858,6 +31242,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   if (sd && sd.combat && !(psd && psd.combat)) { const bfo = v.battlefields.find(b => b.id === sd.bf); if (bfo) (bfo.units || []).forEach(u => { if (u.attacking) lungeFx(u.id, u.controller === v.me ? -1 : 1, t0 + 350); }); }
   if (sd && (!psd || psd.bf !== sd.bf)) step(0, d => banner((sd.combat ? 'Combat – ' : 'Showdown – ') + bfName(sd.bf), 'sd', d, sd.combat ? swordsIcon() : null), 0, { float: 900, min: t0 });
   else if (sd && psd && sd.combat && !psd.combat) step(0, d => banner('Combat – ' + bfName(sd.bf), 'sd', d, swordsIcon()), 0, { float: 900, min: t0 });
+  evNew.filter(e => (e.type === 'conquer' || e.type === 'hold') && e.to).slice(0, 1).forEach(e => step(0, d => banner((e.player === v.me ? 'You' : pn(e.player)) + (e.type === 'conquer' ? (e.player === v.me ? ' conquer ' : ' conquers ') : (e.player === v.me ? ' hold ' : ' holds ')) + bfName(e.to), 'sd ' + e.type, d), 0, { float: 900, min: combatRes ? 1200 : t0 }));
   const CAP = { damage: 1, death: 1, score: 1, combat: 1, showdown: 1, control: 1 };
   (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(rcStep && (e.kind === 'damage' || e.kind === 'death'))).slice(-3).forEach((e, i) => caption(e.text, 150 + i * 520, e.kind));
   (v.log || []).filter(e => e.n > prevLogN).slice(-12).forEach((e, i) => {   // Burn / XP / Show Off als Schwebetexte
@@ -30869,12 +31254,13 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
 
   steps.sort((a, b) => a.prio - b.prio);
   const hasRv = evNew.some(e => e.type === 'reveal' || e.type === 'look');
-  const budget = hasRv ? 1e9 : opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100;
+  const budget = hasRv ? 1e9 : (opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100) + Math.min(4200, steps.reduce((a, s) => a + (s.story || 0), 0));   // story steps keep their time; the rest is compressed as before
   let t = 0; steps.forEach(s => { s.delay = t; t += s.w; });
   const kk2 = t > budget ? budget / t : 1; steps.forEach(s => { s.delay *= kk2; });
   Object.keys(flips).forEach(k => { const f = flips[k]; if (f.step && !f.step.stage && !f.step.fly) f.step.fly = 600; });
   { const sw = stageSweep(steps); info.ms = Math.round(t * kk2) + sw.shift; }
   steps.forEach(s => { if (s.fn) s.fn(s.delay); });
+  if (storyMs) info.ms = Math.max(info.ms, Math.round(Math.min(storyMs, 4800)));
   Object.keys(flips).forEach(key => {
     const f = flips[key], el = cur[key]; if (!el || f.skip) return;
     const delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
@@ -31392,7 +31778,7 @@ function onKey(e) {
   }
 }
 
-RB.UI = { init, layoutHandGroups: t => layoutHandGroups(t, true), _tourStart: tourStart, moveHandCard, orderedHand, sortHand, setCsz, _S: S, _revealFx: (ev, d, hold) => revealFx(ev, d || 0, hold || holdFor(3000, kk())), hideSplit, splitHalfAt, splitOverlay, splitHover, eyeSlashIcon, _noGuard: () => { S.noGuard = true; S.scnCap = null; }, _pf: { on: () => { S.pf = []; S.pfp = {}; }, get: () => S.pf, parts: () => S.pfp }, _applyView: (v, opp) => applyView(v, !!opp), _skipFx: skipFx, _tempo: setTempo, _renderOnline: () => renderOnline(), _deckToText: deckToText, _importCheck: importCheck, _snd: SND, _openImport: openImport, _efx: EFX, _freezeAt: ms => setTimeout(() => { EFX.frozen = true; document.getAnimations().forEach(a => { try { a.pause(); } catch (e) { /* ignore */ } }); }, ms) };
+RB.UI = { init, layoutHandGroups: t => layoutHandGroups(t, true), _tourStart: tourStart, _fxMode: m => setFxMode(m), moveHandCard, orderedHand, sortHand, setCsz, _S: S, _revealFx: (ev, d, hold) => revealFx(ev, d || 0, hold || holdFor(3000, kk())), hideSplit, splitHalfAt, splitOverlay, splitHover, eyeSlashIcon, _noGuard: () => { S.noGuard = true; S.scnCap = null; }, _pf: { on: () => { S.pf = []; S.pfp = {}; }, get: () => S.pf, parts: () => S.pfp }, _applyView: (v, opp) => applyView(v, !!opp), _skipFx: skipFx, _tempo: setTempo, _renderOnline: () => renderOnline(), _deckToText: deckToText, _importCheck: importCheck, _snd: SND, _openImport: openImport, _efx: EFX, _freezeAt: ms => setTimeout(() => { EFX.frozen = true; document.getAnimations().forEach(a => { try { a.pause(); } catch (e) { /* ignore */ } }); }, ms) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 </script>

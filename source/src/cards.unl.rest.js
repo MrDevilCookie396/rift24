@@ -23,7 +23,7 @@
     resolve(c) { const u = c.tc('unit')[0]; if (u) { c.E.addMod(u, { keywords: ['Assault 4'], until: 'endOfTurn' }); c.log('gives ' + nm(c, u) + ' Assault 4 (this turn).'); } } });
   define('unl-020', { textDe: '2 Schaden an eine Einheit. Ihr Kontrolleur darf diesen Zauber für [A] erneut spielen; dann +1 Bonusschaden für jedes Mal, das er diesen Zug Schaden verursacht hat.', targets: [unitAny(1)],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const k = 'dg:' + c.cardId, n = (c.state.turnFlags && c.state.turnFlags[k]) || 0, owner = u.controller;
-      const dealt = c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n });
+      const dealt = c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n, tally: n ? { count: n, per: 1, label: 'repeat', isBonus: true } : null });   // tally: UI only
       if (dealt > 0) c.E.setTurnFlag(c.state, k, n + 1);
       if (c.task) c.task.replay = { player: owner, cost: { energy: 0, power: 0, any: 1 }, prompt: 'Play Dancing Grenade again for [A]?' }; } });
   define('unl-025', { textDe: 'Legion: Du darfst mich für [3][C] aus dem Trash spielen.',

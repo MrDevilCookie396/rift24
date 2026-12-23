@@ -52,6 +52,10 @@ function scenario() {
     ok(hit.hid === 3 && hit.bad.length === 0, tag + 'every hidden / hand / gear card is clickable (' + hit.n + ' checked) ' + hit.bad.slice(0, 3).join(' | '));
     const marks = await page.evaluate(() => ({ tags: document.querySelectorAll('.bf-tag.hid').length, gear: document.querySelectorAll('.dpl-stand').length, badge: document.querySelectorAll('.hid-badge').length, chips: document.querySelectorAll('.bsx').length }));
     ok(marks.tags === 2 && marks.gear === 2 && marks.badge === 3 && marks.chips >= 2, tag + 'hidden / deploy markers ' + JSON.stringify(marks));
+    const own = await page.evaluate(() => { const foe = document.querySelector('.hid-slot.own-opp'), mine = [...document.querySelectorAll('.hid-slot.own-me')].find(e => e.closest('.bf') === foe.closest('.bf'));
+      const bg = e => getComputedStyle(e.querySelector('.hid-cover')).backgroundImage;
+      return { n: document.querySelectorAll('.hid-slot.own-opp').length, veil: bg(foe) !== bg(mine), rim: foe.style.getPropertyValue('--hid-rim') !== mine.style.getPropertyValue('--hid-rim'), icon: !!foe.querySelector('.hid-badge .hid-foe') && !mine.querySelector('.hid-foe'), above: foe.getBoundingClientRect().bottom <= mine.getBoundingClientRect().top }; });
+    ok(own.n === 1 && own.veil && own.rim && own.icon && own.above, tag + 'enemy hidden card: ember veil, own rim + icon, above mine ' + JSON.stringify(own));
     if (process.env.SHOT) await L.snap(page, 'reveal-dock-' + w);
     if (!mobile) {
       const a = await page.locator('.stage-hit').boundingBox(); await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await sleep(1200);

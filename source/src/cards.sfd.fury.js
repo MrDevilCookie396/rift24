@@ -54,8 +54,8 @@
         if (g && u) {
           if (g.attachedTo === u.id) { if (c.mem.m === 0) { c.E.detach(c.state, g); c.log('detaches ' + c.E.cardName(g) + ' from ' + c.E.cardName(u) + '.'); } }
           else if (g.controller === u.controller) { c.E.attach(c.state, g, u, c.controller); c.log('puts ' + c.E.cardName(g) + ' an ' + c.E.cardName(u) + ' an.'); }
-          c.draw(1);
-        } }] });
+        }
+        c.draw(1); }] });
 
   // Battering Ram: kostet [1] weniger fuer jede in diesem Zug gespielte Karte, mindestens [1].
   define('sfd-012', { textDe: 'Ich kosten [1] weniger für jede Karte, die du in diesem Zug gespielt hast (mindestens [1]).',

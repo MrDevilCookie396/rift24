@@ -131,7 +131,13 @@
     if (z === 'hand' || z === 'deck' || z === 'trash' || z === 'banished' || z === 'base' || z === 'runes' || z === 'runeDeck') return state.players[z === 'base' ? card.controller : card.owner][z];
     return null;
   }
+  // Rule 124: a zone change to or from a Non-Board Zone makes a new object. The card keeps its id (UI/animation); `zc` counts its object generations.
+  // Chain items remember the generation of each target (item.tz) - a target with another generation is illegal (rules 359.3.e.2/.4). Board -> board (move, recall) keeps the object.
+  const newObject = card => { card.zc = (card.zc || 0) + 1; };
+  const targetStamps = (state, ids) => { const o = {}; for (const id of ids) { const c = getCard(state, id); if (c) o[id] = c.zc || 0; } return o; };
+  const sameObject = (state, stamps, id) => { if (!stamps || stamps[id] === undefined) return true; const c = getCard(state, id); return !!c && (c.zc || 0) === stamps[id]; };
   function detach(state, card) {
+    if (!isBoardZone(card.zone)) newObject(card);   // leaves a Non-Board Zone
     const arr = containerOf(state, card);
     if (arr) { const i = arr.indexOf(card); if (i >= 0) arr.splice(i, 1); return; }
     const pl = state.players[card.owner];
@@ -154,6 +160,7 @@
     if (isBoardZone(from)) { if (isUnitCard(card)) releaseEquipment(state, card); else if (card.attachedTo) unattach(state, card); }
     detach(state, card);
     resetCard(card);
+    if (isBoardZone(from) && !isBoardZone(zone)) newObject(card);
     if (card.token && zone !== 'base' && !isBfId(zone)) { card.zone = 'void'; if (wasBoard) fire(state, { type: 'leave', player: ctrl, cardId: card.id, from, to: zone, ctype: defs[card.defId].type, token: true }, card); return; }
     card.zone = zone; card.controller = card.owner;
     const arr = containerOf(state, card);
@@ -690,6 +697,13 @@
   // deadCard: eine Karte, die das Brett/die Hand schon verlassen hat und deren eigene (who:'self') Trigger noch ausloesen (Tod, Abwurf, Verlassen).
   function selfScoped(d, type) { const k = '_self_' + type; if (d[k] === undefined) d[k] = d.type === 'unit' && new RegExp('When I ' + type + '\\b', 'i').test(d.text || '') && !new RegExp('When you ' + type + '\\b', 'i').test(d.text || ''); return d[k]; }
   function fire(state, ev, deadCard) {
+    const first = state.pendingTriggers.length;
+    fireAll(state, ev, deadCard);
+    for (let i = first; i < state.pendingTriggers.length; i++) { const pe = state.pendingTriggers[i]; if (pe.srcId && pe.sz === undefined) pe.sz = sourceStamp(state, pe.srcId); }
+  }
+  // Object generation of an ability's source when it triggered/was activated (undefined: not on the board or in the trash - nothing to compare).
+  function sourceStamp(state, id) { const c = getCard(state, id); return c && (isBoardZone(c.zone) || c.zone === 'trash') ? c.zc || 0 : undefined; }
+  function fireAll(state, ev, deadCard) {
     const sources = [];
     for (let p = 0; p < state.players.length; p++) { sources.push({ card: state.players[p].legend, ctrl: p, kind: 'legend' }); for (const x of (state.players[p].extraLegends || [])) sources.push({ card: x, ctrl: p, kind: 'legend' }); }
     for (const u of permanents(state)) {
@@ -903,6 +917,7 @@
   }
   function putOnChain(state, item, entry) {
     item.id = 'i' + (state.nextId++);
+    item.tz = targetStamps(state, item.targets || []);
     if (item.kind === 'trigger') { if (!state.grpOpen) { state.grpSeq = (state.grpSeq || 0) + 1; state.grpOpen = true; } item.grp = state.grpSeq; } else state.grpOpen = false;   // Trigger-Gruppe: gleichzeitig ausgeloeste Trigger (Reihenfolge-Wahl, reorderGroup)
     Object.assign(item, chainOrigin(state, item));
     Object.assign(item, chainMeta(state, item, entry));
@@ -939,7 +954,7 @@
     for (const sp of specs) if (!sp.cost) for (const id of (chosen[sp.key] || [])) extra += deflectFor(state, id, entry.controller, getCard(state, entry.srcId));
     if (extra > 0) { pay(state, entry.controller, { energy: 0, power: 0, domains: [], any: extra }, false); L(state, entry.controller, pn(state, entry.controller) + ' pays ' + extra + ' Power for Deflect.', { kind: 'cost' }); }
     const flat = []; for (const k in chosen) if (k[0] !== '_') for (const id of chosen[k]) flat.push(id);
-    putOnChain(state, { kind: 'trigger', cardId: entry.srcId, defId: entry.defId, controller: entry.controller, abilityIndex: entry.idx, targets: flat, choices: chosen, text: entry.text, ev: entry.ev }, entry);
+    putOnChain(state, { kind: 'trigger', cardId: entry.srcId, defId: entry.defId, controller: entry.controller, abilityIndex: entry.idx, sz: entry.sz, targets: flat, choices: chosen, text: entry.text, ev: entry.ev }, entry);
     { const it = state.chain[state.chain.length - 1]; L(state, entry.controller, 'Ability of ' + defs[entry.defId].name + ' (' + entry.text + ') goes on the chain' + (it && it.why ? ' - ' + it.why.replace(/\.$/, '') : '') + (it && it.extra ? ' [' + it.extra + ']' : '') + '.', { kind: 'trigger' }); }
     if (flat.length) fireChosen(state, entry.controller, flat, 'ability', getCard(state, entry.srcId));
   }
@@ -950,11 +965,14 @@
   function makeCtx(state, o) {
     const controller = o.controller;
     const src = o.cardId ? getCard(state, o.cardId) : null;
-    let card = src;
-    if (src && o.kind === 'trigger' && !(isBoardZone(src.zone) || src.zone === 'legend') && !(o.ev && DEAD_EVENTS[o.ev.type]) && !(defs[src.defId].zoneTriggers && (src.zone === 'trash' || src.zone === 'deck'))) card = null;
+    // Rules 124 / 359.3.f: the source left and came back since the ability triggered - "me" is not that new object (referents return null).
+    const stale = o.stale !== undefined ? o.stale : !!(src && o.sz !== undefined && (src.zc || 0) !== o.sz);
+    let card = stale ? null : src;
+    if (card && o.kind === 'trigger' && !(isBoardZone(src.zone) || src.zone === 'legend') && !(o.ev && DEAD_EVENTS[o.ev.type]) && !(defs[src.defId].zoneTriggers && (src.zone === 'trash' || src.zone === 'deck'))) card = null;
     const ctx = {
-      state, E, controller, oppIdx: oppOf(state, controller, o), me: state.players[controller], opp: state.players[oppOf(state, controller, o)],
-      defId: o.defId, def: defs[o.defId], cardId: o.cardId, card, src, ev: o.ev || null, mem: o.mem || {}, choices: o.choices || {}, kind: o.kind, task: o.task || null
+      state, E: stale ? Object.assign(Object.create(E), { getCard: (s, id) => (id === o.cardId ? null : getCard(s, id)) }) : E,
+      controller, oppIdx: oppOf(state, controller, o), me: state.players[controller], opp: state.players[oppOf(state, controller, o)],
+      stale, defId: o.defId, def: defs[o.defId], cardId: o.cardId, card, src: stale ? Object.assign({}, src, { zone: 'gone', attacking: false, defending: false, mods: [] }) : src, ev: o.ev || null, mem: o.mem || {}, choices: o.choices || {}, kind: o.kind, task: o.task || null
     };
     // HIDDEN-SCOPE (Regel 811.1.d / 355.6): aus Hidden gespielt -> alle Zielwahlen dieser Karte nur an dem Battlefield, an dem sie gespielt wird
     ctx.hiddenBf = o.hiddenBf || (o.ev && o.ev.type === 'play' && o.ev.fromHidden && o.ev.hiddenAt && o.ev.cardId === o.cardId ? o.ev.hiddenAt : null)
@@ -1193,8 +1211,9 @@
   function repeatChosen(state, sel) {
     const task = repeatTask(state, sel); if (!task) return;
     const extra = selExtra(state, sel, []); if (extra > 0) pay(state, sel.player, { energy: 0, power: 0, domains: [], any: extra }, false);
-    task.choices = sel.chosen; task.card && 0;
+    task.choices = sel.chosen;
     const flat = []; for (const k in sel.chosen) if (k[0] !== '_') for (const id of sel.chosen[k]) flat.push(id);
+    task.tz = targetStamps(state, flat);
     L(state, task.controller, 'The effect of ' + defs[task.defId].name + ' is repeated (Repeat) - new choice.', { kind: 'effect' });
     if (flat.length) fireChosen(state, task.controller, flat, 'spell', getCard(state, task.cardId));
   }
@@ -1274,22 +1293,28 @@
   function pushEffect(state, o) {
     state.tasks.push(Object.assign({ t: 'effect', step: 0, mem: {}, validated: false, choices: {} }, o));
   }
-  const taskCtx = (state, task) => makeCtx(state, { controller: task.controller, defId: task.hookDef || task.defId, cardId: task.cardId, choices: task.choices, ev: task.ev, kind: task.kind, mem: task.mem, task, legion: task.legion, paid: task.extra, bonus: task.bonus, repeating: !!task.repeated, from: task.from });
+  const taskCtx = (state, task) => makeCtx(state, { stale: task.stale, sz: task.sz, controller: task.controller, defId: task.hookDef || task.defId, cardId: task.cardId, choices: task.choices, ev: task.ev, kind: task.kind, mem: task.mem, task, legion: task.legion, paid: task.extra, bonus: task.bonus, repeating: !!task.repeated, from: task.from });
   function validateTargets(state, task, hook) {
     const specs = hook.targets || []; if (!specs.length) return true;
     const ctx = taskCtx(state, task);
-    let mandatory = false, left = false;
+    let mandatory = false, left = false, lost = false;
     for (const sp of specs) {
       if (sp.cost) continue;
-      const cands = sp.cand(ctx); const valid = (task.choices[sp.key] || []).filter(id => cands.indexOf(id) >= 0);
+      const cands = sp.cand(ctx); const valid = (task.choices[sp.key] || []).filter(id => cands.indexOf(id) >= 0 && sameObject(state, task.tz, id));
+      if (valid.length < (task.choices[sp.key] || []).length) lost = true;
       task.choices[sp.key] = valid;
-      if (sp.min >= 1) { mandatory = true; if (valid.length) left = true; }
+      if (sp.min >= 1) mandatory = true;
+      if (valid.length) left = true;
     }
-    return !mandatory || left;
+    if (!mandatory || left) return true;
+    // Rules 359.3.e: the spell/ability still resolves; only instructions about illegal targets are ignored.
+    // hook.partial = it has instructions that don't depend on a target (its steps must cope with empty target lists).
+    if (hook.partial && lost) L(state, task.controller, 'Illegal target of ' + defs[task.defId].name + ' is ignored; the rest still happens.', { kind: 'effect' });
+    return !!hook.partial;
   }
   function finishTask(state, task) {
     if (task.kind === 'spell' && task.card && task.card.zone === 'chain') {
-      const c = task.card; task.card = null; resetCard(c); c.controller = c.owner;
+      const c = task.card; task.card = null; resetCard(c); newObject(c); c.controller = c.owner;
       if (task.toZone === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); }
       else if (task.toZone === 'recycle') { c.zone = 'deck'; state.players[c.owner].deck.push(c); L(state, c.owner, cardName(c) + ' is recycled.', { kind: 'effect' }); fire(state, { type: 'recycled', player: c.owner, cardId: c.id, from: 'chain' }); batchAdd(state, 'recycled', c.owner, c.id); }
       else if (trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); }
@@ -1357,8 +1382,10 @@
     let hook = task.kind === 'spell' ? spellHook(def, task.choices) : hookOf(def, task.kind, task.hookIndex);
     if (!task.validated) {
       task.validated = true;
+      // decided once, when resolution starts: what the effect itself does to its source afterwards is not affected
+      { const c = task.sz !== undefined && task.cardId ? getCard(state, task.cardId) : null; task.stale = !!c && (c.zc || 0) !== task.sz; }
       let ok = validateTargets(state, task, hook);
-      if (ok && task.kind === 'trigger' && hook.condition) {
+      if (ok && task.kind === 'trigger' && hook.condition && !task.stale) {   // stale source: the condition was met when it triggered
         const c0 = taskCtx(state, task);
         try { ok = !!hook.condition(c0); } catch (e) { if (c0.src) throw e; ok = true; }   // Quelle (z. B. ein Token) ist schon verschwunden: die Bedingung wurde beim Ausloesen geprueft
       }
@@ -1407,16 +1434,16 @@
   const DELAYED = {
     // Hostile Takeover: am Zugende verliert der Spieler die Kontrolle ueber die Einheit; sie kommt in die Basis ihres Besitzers (d.unitId)
     returnControl(state, d) {
-      const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || u.controller === d.to) return;
+      const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || u.controller === d.to || !sameObject(state, d.tz, d.unitId)) return;
       if (isUnitCard(u)) { const ctrl = u.controller; takeControl(state, u, d.to); u.exhausted = !!d.exhausted; L(state, ctrl, 'Control of ' + cardName(u) + ' ends.', { kind: 'effect' }); }
     },
     // Sanction: Empower/Disempower am Zugende (d.unitId)
-    empower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone)) empower(state, u, d.player); },
-    disempower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone)) disempower(state, u, d.player); },
+    empower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone) && sameObject(state, d.tz, d.unitId)) empower(state, u, d.player); },
+    disempower(state, d) { const u = getCard(state, d.unitId); if (u && isBoardZone(u.zone) && sameObject(state, d.tz, d.unitId)) disempower(state, u, d.player); },
     playGold(state, d) { playGold(state, d.player, 1); },
     // Ashe, Focused: die verbannte Karte kehrt auf die Hand ihres Besitzers zurueck
     returnBanished(state, d) {
-      const c = getCard(state, d.cardId); if (!c || c.zone !== 'banished') return;
+      const c = getCard(state, d.cardId); if (!c || c.zone !== 'banished' || !sameObject(state, d.tz, d.cardId)) return;
       moveCardTo(state, c, 'hand'); L(state, d.player, cardName(c) + ' returns to the hand of ' + pn(state, d.player) + '.', { kind: 'effect' });
     },
     readyRunes(state, d) {
@@ -1428,6 +1455,10 @@
 
   // ============================ 6. Engine-Helfer fuer Karteneffekte (E.*) ============================
   // o: {controller, kind: 'spell'|'ability'|'unit'|'combat', bonus (zusaetzlicher Bonusschaden, z.B. Ravenborn Tome)}
+  // >>> UI-ADDITIVE (fxstory): a card effect can name what its number counts: {ids|count, per, label, from, isBonus}; consumed by the next damage
+  let NEXT_TALLY = null;
+  function tallyNext(t) { NEXT_TALLY = t; }
+  // <<< UI-ADDITIVE
   function dealDamage(state, target, amount, o) {
     if (amount <= 0 || !target || !isBoardZone(target.zone) || !isUnitCard(target)) return 0;
     if (o.kind !== 'combat') {
@@ -1439,12 +1470,21 @@
     let bonus = o.bonus || 0;
     if (o.kind !== 'combat') for (const src of sourceCards(state)) { const sd = defs[src.defId]; if (sd.bonusDamage) bonus += sd.bonusDamage(state, src, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }); }
     if (o.kind !== 'combat') for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; if (gd) bonus += gd(state, g, { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null }) || 0; }   // angelegtes Gear (Rabadon's Deathcrown)
+    // >>> UI-ADDITIVE (fxstory): why is the number what it is (no rule effect)
+    const tally = o.tally || NEXT_TALLY; NEXT_TALLY = null;
+    const bonusParts = [];
+    if (o.kind !== 'combat' && bonus !== (o.bonus || 0)) {
+      const info = { controller: o.controller, kind: o.kind, target, source: o.source || null, sourceDef: o.sourceDef || null };
+      for (const src of sourceCards(state)) { const sd = defs[src.defId]; const n = sd.bonusDamage ? sd.bonusDamage(state, src, info) : 0; if (n) bonusParts.push({ id: src.id, n }); }
+      for (let p = 0; p < state.players.length; p++) for (const g of state.players[p].base) { const gd = g.attachedTo && defs[g.defId].equipBonusDamage; const n = gd ? gd(state, g, info) || 0 : 0; if (n) bonusParts.push({ id: g.id, n }); }
+    }
+    // <<< UI-ADDITIVE
     let total = amount + bonus; let mult = 1; for (const m of target.mods) if (m.damageMult) mult *= m.damageMult;   // Mod damageMult (Lotus Trap: doppelter Schaden bis Zugende)
     total *= mult;
     for (const m of target.mods) if (m.preventAmount > 0 && total > 0) { const cut = Math.min(m.preventAmount, total); m.preventAmount -= cut; total -= cut; L(state, o.controller, cut + ' damage to ' + cardName(target) + ' is prevented.', { kind: 'damage' }); }   // "Prevent the next N damage" (Ki Barrier)
     if (total <= 0) return 0;
     target.damagedTurn = state.turn; target.damage += total; target.lastDmg = { by: o.kind, ctrl: o.controller };
-    EV(state, Object.assign({ type: 'damage', player: o.controller, targetIds: [target.id], amount: total, cardName: cardName(target), from: o.kind, to: target.zone }, o.kind === 'combat' ? { sourceIds: o.sourceIds || [] , sourceId: (o.sourceIds || [])[0] || null } : { sourceId: o.source || curSrc(), sourceName: nameOfId(state, o.source || curSrc()) }));
+    EV(state, Object.assign({ type: 'damage', player: o.controller, targetIds: [target.id], amount: total, cardName: cardName(target), from: o.kind, to: target.zone }, o.kind === 'combat' ? { sourceIds: o.sourceIds || [] , sourceId: (o.sourceIds || [])[0] || null } : { sourceId: o.source || curSrc(), sourceName: nameOfId(state, o.source || curSrc()), base: amount, cardBonus: o.bonus || 0, bonusParts, mult, tally: tally || null }));
     L(state, o.controller, cardName(target) + ' takes ' + total + ' damage' + (bonus ? ' (incl. ' + bonus + ' bonus damage)' : '') + (mult !== 1 ? ' (x' + mult + ')' : '') + '.', { kind: 'damage' });
     if (turnFlag(state, 'killOnDamage') || target.mods.some(m => m.killOnDamage) || killsOnAnyDamage(state, o.controller, target)) target.damageKill = true;
     return total;
@@ -1597,7 +1637,21 @@
   function joinAttack(state, card) {
     const sd = state.showdown;
     if (!sd || sd.bf !== card.zone || sd.attacker !== card.controller || card.attacking) return false;
-    card.attacking = true; return true;
+    if (sd.combat) { card.attacking = true; designate(state, card); } return true;
+  }
+  // Attacker/Defender designation (rules 383.4.e/f): attack/defend triggers fire the FIRST time an object gains it in this combat.
+  // sd.des: {cardId: object generation} - a replayed card (rule 124) is a new object and may trigger again.
+  function markDesignated(sd, card) { (sd.des = sd.des || {})[card.id] = card.zc || 0; }
+  function designate(state, u) {
+    const sd = state.showdown, side = u.controller === sd.attacker ? 'attack' : (u.controller === sd.defender ? 'defend' : null); if (!side) return false;
+    u[side === 'attack' ? 'attacking' : 'defending'] = true;
+    if (sd.des && sd.des[u.id] === (u.zc || 0)) return false;
+    markDesignated(sd, u); fire(state, { type: side, player: u.controller, cardId: u.id, bf: sd.bf }); return true;
+  }
+  // Rules 323.2 / 464.2.c.3.a: in every Cleanup during a combat, units that arrived gain the designation, units that left lose it.
+  function syncDesignations(state) {
+    const sd = state.showdown; if (!sd || !sd.combat || sd.stage !== 'focus') return;
+    for (const u of unitsOnBoard(state)) { if (u.zone !== sd.bf) { u.attacking = false; u.defending = false; } else designate(state, u); }
   }
   function draw(state, p, n) {
     TAINT = true;
@@ -1671,7 +1725,7 @@
   function recycleCard(state, card) {
     const from = card.zone, ctrl = card.owner; const wasBoard = isBoardZone(from);
     if (wasBoard) { if (isUnitCard(card)) releaseEquipment(state, card); else if (card.attachedTo) unattach(state, card); }
-    detach(state, card); if (wasBoard) resetCard(card);
+    detach(state, card); if (wasBoard) { resetCard(card); newObject(card); }
     if (card.token) { card.zone = 'void'; return; }
     card.zone = 'deck'; state.players[card.owner].deck.push(card);
     fire(state, { type: 'recycled', player: ctrl, cardId: card.id, from }); batchAdd(state, 'recycled', ctrl, card.id);
@@ -1776,7 +1830,7 @@
   function removeExtraLegends(state, addedBy) {
     for (const pl of state.players) if (pl.extraLegends) { const gone = pl.extraLegends.filter(x => x.addedBy === addedBy); pl.extraLegends = pl.extraLegends.filter(x => x.addedBy !== addedBy); for (const x of gone) L(state, x.owner, defs[x.defId].name + ' leaves the Legend Zone.', { kind: 'effect' }); }
   }
-  function addDelayed(state, d) { state.delayed.push(d); }
+  function addDelayed(state, d) { const id = d.unitId || d.cardId; if (id) d.tz = targetStamps(state, [id]); state.delayed.push(d); }   // tz: applies only to this object (rule 124)
   function winGame(state, p) {
     if (state.phase === 'gameover') return;
     if (isTeam(state)) state.winnerTeam = p & 1;   // CR 491.6.a: teammates win and lose together
@@ -1864,7 +1918,7 @@
   function counterSpell(state, cardId) {
     const i = state.chain.findIndex(it => it.kind === 'spell' && it.cardId === cardId); if (i < 0) return false;
     const it0 = state.chain[i]; if (cantBeCountered(state, it0)) { L(state, it0.controller, defs[it0.defId].name + ' cannot be countered.', { kind: 'effect' }); return false; }
-    const it = state.chain.splice(i, 1)[0], c = it.card; resetCard(c); c.controller = c.owner; if (it.toZone === 'banished' || trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); } else { c.zone = 'trash'; state.players[c.owner].trash.push(c); }
+    const it = state.chain.splice(i, 1)[0], c = it.card; resetCard(c); newObject(c); c.controller = c.owner; if (it.toZone === 'banished' || trashDest(state, c, 'chain') === 'banished') { c.zone = 'banished'; state.players[c.owner].banished.push(c); fire(state, { type: 'banished', player: c.owner, cardId: c.id, from: 'chain' }); } else { c.zone = 'trash'; state.players[c.owner].trash.push(c); }
     state.passes = 0; EV(state, { type: 'counter', player: c.owner, sourceId: curSrc(), targetIds: [c.id], cardName: cardName(c), itemId: it.id }); L(state, c.owner, cardName(c) + ' is countered.', { kind: 'effect' }); return true;
   }
   function gainControlOfSpell(state, cardId, p) {
@@ -1876,12 +1930,13 @@
   function chainSpecs(state, cardId) { const it = chainSpell(state, cardId); return it ? (defs[it.defId].targets || []).filter(sp => !sp.cost) : []; }
   function chainSpecCands(state, cardId, spec) { const it = chainSpell(state, cardId); return it ? spec.cand(makeCtx(state, { controller: it.controller, defId: it.defId, cardId: it.cardId, choices: it.choices || {}, kind: 'spell' })) : []; }
   function setChainChoice(state, cardId, key, ids) {
-    const it = chainSpell(state, cardId); if (!it) return false; it.choices = it.choices || {}; it.choices[key] = ids.slice();
+    const it = chainSpell(state, cardId); if (!it) return false; it.choices = it.choices || {}; it.choices[key] = ids.slice(); it.tz = Object.assign(it.tz || {}, targetStamps(state, ids));
     const flat = []; for (const k in it.choices) if (k[0] !== '_') for (const id of it.choices[k]) flat.push(id); it.targets = flat; return true;
   }
   function extraTurn(state, p) { state.extraTurns = state.extraTurns || []; state.extraTurns.push(p); }
   function toChampionZone(state, card) {
     const pl = state.players[card.owner]; if (pl.championZone) return false;
+    if (isBoardZone(card.zone)) newObject(card);
     detach(state, card); resetCard(card); card.zone = 'championZone'; card.controller = card.owner; pl.championZone = card; return true;
   }
   // Eine eigene Rune recyceln (erschoepfte zuerst); gibt die Rune zurueck
@@ -1974,7 +2029,7 @@
     return getCard(c.state, id);
   }
   const E = { deflectFor, ally, foe, foes: foesOf, mateOf, isTeam, playerChoices, revealFoeTops, foeTopPick, bfClosed, friends: c => unitsOnBoard(c.state).filter(u => ally(u.controller, c.controller)), markSpellBanished, addExtraLegend, removeExtraLegends, makeUnitGear, revertUnitGear, playedToBf: (state, p, bf) => turnFlag(state, 'playedBf:' + p + (bf ? ':' + bf : '')) || 0, banishTopPlayable, exhaustCard, showOffCandidates, gearAtZone, moveGear, setCopy, damagedThisTurn: (state, c) => c.damagedTurn === state.turn, gainXP, spendXP, hasLevel, xpGainedThisTurn: (state, p) => state.players[p].xpGained || 0, peekTop, announceLook, putOnTop, replaceBattlefield, swapBackBattlefield, addBattlefieldToken, becomeCopy, chosenThisTurn, joinAttack: (s, c) => joinAttack(s, c), unitsOnBoard, unitsAtBf, unitsAtZone, gearOnBoard, permanents, hiddenCards, getCard, getBf, getMight, hasKeyword: (s, c, k) => kwValue(s, c, k), cardName, bfName, dealDamage, kill: killUnit, draw, discard, moveToHand, returnToHand,
-    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, tagReveal, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
+    moveUnit, recall, addMod, channel, createToken, recycleCard, revealTop, lookTop, announceReveal, tagReveal, tallyNext, addDelayed, winGame, blocksMoveToBase, banish, addPoints, buffCard, spendBuff, buffCount, stunCard, readyCard, healCard,
     takeControl, controlUntilLeave, beginAttackAt, spellItems, counterSpell, gainControlOfSpell, extraTurn, recycleRuneCard, chainSpecs, chainSpecCands, setChainChoice, isMighty, winScore, addPlMod, plMods, consumePlMod, setTurnFlag, turnFlag, hiddenCount, shuffle, rand,
     isUnit: isUnitCard, isGear: isGearCard, isGearObj, isDualUnitGear, saveFromDeath, toChampionZone, recycleRune, fireConquerEffects, fire, moveCardTo,
     ready(c) { c.exhausted = false; }, exhaust(c) { c.exhausted = true; }, buff(c) { c.buffed = true; }, stun(c) { c.stunned = true; } };
@@ -2020,7 +2075,7 @@
   // Eine Einheit schliesst sich einem laufenden Showdown ihres Spielers am selben Battlefield als Verteidiger an (Loyal Pup)
   function joinDefense(state, card) {
     const sd = state.showdown; if (!sd || !sd.combat || sd.bf !== card.zone || sd.defender !== card.controller || card.defending) return false;
-    card.defending = true; fire(state, { type: 'defend', player: card.controller, cardId: card.id, bf: sd.bf }); return true;
+    designate(state, card); return true;
   }
   // Elemente der Kette (Zauber, aktivierte Faehigkeiten, Trigger): {id, kind, cardId, defId, controller, targets}; counterItem kontert Faehigkeiten und Zauber
   // Zauber auf der Kette: nach der Aufloesung verbannt statt im Trash (Jhin, Virtuoso)
@@ -2061,11 +2116,10 @@
     state.showdown = { bf: bfId, attacker, defender, combat, focus: attacker, passes: 0, stage: 'focus' };
     EV(state, { type: 'showdown', player: attacker, to: bfId, targetIds: movers.map(u => u.id), cardName: bfName(state, bfId), combat });
     fire(state, { type: 'showdownStart', player: attacker, bf: bfId, combat });   // "When a showdown begins here" (Diana, Lunari)
-    for (const u of movers) u.attacking = true;
-    for (const u of enemies) u.defending = true;
+    // Rules 383.4.e/f, 740.2.c: Attacker/Defender designations (and their triggers) exist only in combat; a non-combat showdown has none.
+    if (combat) { for (const u of movers) u.attacking = true; for (const u of enemies) u.defending = true; for (const u of movers.concat(enemies)) markDesignated(state.showdown, u); }
     L(state, attacker, 'Showdown at ' + bfName(state, bfId) + ': ' + pn(state, attacker) + (combat ? ' attacks (combat).' : ' claims the battlefield (no combat).'), { kind: 'showdown' });
-    for (const u of movers) fire(state, { type: 'attack', player: attacker, cardId: u.id, bf: bfId });
-    if (movers.length) fire(state, { type: 'attackAt', player: attacker, bf: bfId });
+    if (combat) { for (const u of movers) fire(state, { type: 'attack', player: attacker, cardId: u.id, bf: bfId }); if (movers.length) fire(state, { type: 'attackAt', player: attacker, bf: bfId }); }
     if (combat) { for (const u of enemies) fire(state, { type: 'defend', player: defender, cardId: u.id, bf: bfId }); fire(state, { type: 'defendAt', player: defender, bf: bfId }); }
     state.priority = attacker; state.passes = 0;
   }
@@ -2081,9 +2135,12 @@
     const sd = state.showdown; if (!sd || sd.combat) return false;
     const bf0 = getBf(state, sd.bf), foes = bf0.units.filter(u => foe(u.controller, sd.attacker)), mine0 = bf0.units.filter(u => u.controller === sd.attacker);
     if (!foes.length || !mine0.length) return false;
-    sd.combat = true; sd.defender = foes.length ? foes[0].controller : nextP(state, sd.attacker); for (const u of foes) u.defending = true; for (const u of mine0) u.attacking = true;
+    sd.combat = true; sd.defender = foes.length ? foes[0].controller : nextP(state, sd.attacker); 
     L(state, sd.attacker, 'Enemy units are at the showdown location - the showdown becomes combat.', { kind: 'showdown' });
-    for (const u of foes) fire(state, { type: 'defend', player: sd.defender, cardId: u.id, bf: sd.bf }); fire(state, { type: 'defendAt', player: sd.defender, bf: sd.bf });
+    for (const u of mine0) designate(state, u);   // the units already there become Attackers now: "When I attack" triggers here (383.4.e)
+    fire(state, { type: 'attackAt', player: sd.attacker, bf: sd.bf });
+    for (const u of foes) designate(state, u);
+    fire(state, { type: 'defendAt', player: sd.defender, bf: sd.bf });
     return true;
   }
   function endShowdown(state) {
@@ -2222,6 +2279,9 @@
     if (!m.dmgDone) {
       // Ueberschuss (Schaden ueber "toedlich" hinaus) des Angreifers, fuer Conquer-Effekte (Tryndamere)
       m.excess = 0; for (const u of m.att.units) m.excess += Math.max(0, ((m.att.map || {})[u.id] || 0) - u.lethal);
+      // >>> UI-ADDITIVE (fxstory): both sides' Might, unit by unit, for the tally before the clash
+      EV(state, { type: 'combatTotals', player: sd.attacker, to: sd.bf, targetIds: m.involved.slice(), sides: ['att', 'def'].map(k => { const p = k === 'att' ? sd.attacker : sd.defender; return { player: p, total: m[k].total, units: bf.units.filter(u => u.controller === p).map(u => ({ id: u.id, might: u.stunned || defs[u.defId].noCombatDamage || suppressedCombat(state, u) ? 0 : Math.max(0, getMight(state, u)) })) }; }) });
+      // <<< UI-ADDITIVE
       // Schaden gleichzeitig anwenden
       for (const side of ['att', 'def']) for (const id in m[side].map) {
         const c = getCard(state, id); if (c) dealDamage(state, c, m[side].map[id], { controller: side === 'att' ? sd.attacker : sd.defender, kind: 'combat', sourceIds: (m[side === 'att' ? 'def' : 'att'].units || []).map(x => x.id) });
@@ -2277,6 +2337,7 @@
       const ws = winScore(state);
       for (const p of [state.active, nextP(state, state.active)]) if (state.players[p].points >= ws) { winGame(state, p); return true; }
       let died = false;
+      syncDesignations(state);
       for (const u of unitsOnBoard(state)) {
         if (!isBoardZone(u.zone)) continue;
         const mt = getMight(state, u);
@@ -2979,7 +3040,7 @@
       if (bfClosed(state, p, sel.to)) { L(state, p, cardName(card) + ' cannot be played to ' + bfName(state, sel.to) + ' and is played to base instead.', { kind: 'effect' }); sel.to = 'base'; card.zone = 'base'; }   // CR 464.2.a
       if (sel.to === 'base') pl.base.push(card); else getBf(state, sel.to).units.push(card);
       const sdOn = state.showdown && state.showdown.bf === sel.to;   // in einen laufenden Showdown dieses Battlefields gespielt (Reaction/Ambush): schliesst sich der Seite des Spielers an
-      const sdSide = sdOn ? (state.showdown.attacker === p ? 'attack' : (state.showdown.combat ? 'defend' : null)) : null;
+      const sdSide = sdOn && state.showdown.combat ? (state.showdown.attacker === p ? 'attack' : 'defend') : null;   // no designation in a non-combat showdown
       if (sdSide === 'attack') card.attacking = true; else if (sdSide === 'defend') card.defending = true;
       
       if (card.pendingBuff) { delete card.pendingBuff; buffCard(state, card, p); }
@@ -3194,7 +3255,7 @@
     if (item.delayed) { pushEffect(state, { kind: 'delayed', defId: null, delayed: item.delayed, controller: item.controller }); return; }
     EV(state, { type: 'chainResolve', player: item.controller, sourceId: item.cardId || null, targetIds: (item.targets || []).slice(), from: item.kind, defId: item.defId || null, cardName: item.defId ? defs[item.defId].name : null, itemId: item.id, origin: item.origin, originId: item.originId, triggerKind: item.triggerKind });
     L(state, item.controller, (item.kind === 'spell' ? defs[item.defId].name + ' resolves.' : 'Ability of ' + defs[item.defId].name + ' resolves.'), { kind: 'resolve' });
-    pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, cardId: item.cardId, controller: item.controller, choices: item.choices, ev: item.ev, card: item.card || null,
+    pushEffect(state, { kind: item.kind, defId: item.defId, hookDef: item.hookDef || null, hookIndex: item.abilityIndex, sz: item.sz, cardId: item.cardId, controller: item.controller, choices: item.choices, tz: item.tz || null, ev: item.ev, card: item.card || null,
       legion: item.legion, extra: item.paidExtra, bonus: item.bonus || 0, repeat: !!item.repeat, toZone: item.toZone || null, from: item.from || null });
   }
   function stepTask(state) {

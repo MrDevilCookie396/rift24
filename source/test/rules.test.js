@@ -26,11 +26,11 @@ test('Vi Ambush on defending side: no attack trigger, but defending', () => {
   assert(vi.defending && !vi.attacking, 'Vi is a defender');
   assert(!s.chain.some(c => c.defId === 'vi_peacekeeper' && c.kind === 'trigger'), 'no attack trigger');
 });
-test('Vi Ambush into a no-combat showdown (own claim) still becomes attacker and fires attack', () => {
+test('Vi Ambush into a no-combat showdown (own claim): no Attacker designation, no attack trigger (383.4.e)', () => {
   const s = U.newGame(5), A = s.active;
   const mover = U.put(s, A, 'mystic_poro', 'base'); const vi = U.put(s, A, 'vi_peacekeeper', 'hand'); s.players[A].pool.energy = 10; s.players[A].pool.power.Order = 3;
   assert(U.act(s, A, { type: 'move', unitIds: [mover.id], to: 'bf0' }).ok, 'move');
-  if (s.showdown) { const r = U.act(s, A, { type: 'play', cardId: vi.id, to: 'bf0', accelerate: false }); if (r.ok) { assert(vi.attacking, 'attacker'); assert(s.chain.some(c => c.sourceId === vi.id) || s.pendingTriggers.some(t => t.srcId === vi.id) || s.log.some(l => /Vi, Peacekeeper/.test(l.text) && /chain|stun/i.test(l.text)), 'attack trigger fired'); } }
+  if (s.showdown) { const r = U.act(s, A, { type: 'play', cardId: vi.id, to: 'bf0', accelerate: false }); if (r.ok) { assert(!vi.attacking && !mover.attacking, 'no attacker'); assert(!s.chain.some(c => c.sourceId === vi.id && c.triggerKind === 'attack'), 'no attack trigger'); } }
 });
 // ---- 3. Chain-Metadaten
 function chainMetaOk(it) { return typeof it.trigger === 'string' && typeof it.why === 'string' && it.why.length > 3 && (it.sourceId === null || typeof it.sourceId === 'string') && (it.extra === undefined || typeof it.extra === 'string'); }

@@ -92,8 +92,8 @@
   define('unl-107', { textDe: 'Wähle eine eigene Einheit und ein Battlefield. Alle gegnerischen Einheiten dort mit weniger Macht als die gewählte gehen in ihre Basis. Erhalte 1 XP.',
     targets: [{ key: 'unit', prompt: 'Choose a friendly unit.', min: 1, max: 1, cand: c => ids(friendly(c)) }, H.pickBf({ prompt: 'Stare Down: choose a battlefield.', verb: 'Stare Down at' })],
     steps: [
-      c => { const u = c.tc('unit')[0]; if (!u) return; const bf = H.chosenBf(c, '_bf'), m = c.E.getMight(c.state, u);
-        for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller) && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
+      c => { const u = c.tc('unit')[0], bf = H.chosenBf(c, '_bf'), m = u ? c.E.getMight(c.state, u) : 0;
+        if (u) for (const e of c.E.unitsAtZone(c.state, bf).filter(x => RB.foe(x.controller, c.controller) && c.E.getMight(c.state, x) < m)) c.E.moveUnit(c.state, e, 'base');
         c.E.gainXP(c.state, c.controller, 1, 'Stare Down'); }
     ] });
 

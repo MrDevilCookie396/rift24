@@ -32,7 +32,7 @@
   // Consuming Curse: 2 Schaden, +1 Bonusschaden je Karte gleichen Namens im eigenen Trash.
   define('ven-010', { textDe: 'Aktion. 2 Schaden an eine Einheit auf einem Battlefield; +1 Bonusschaden für jede Karte mit diesem Namen in deinem Trash.', targets: [unitAtBf],
     resolve(c) { const u = c.tc('unit')[0]; if (!u) return; const n = c.me.trash.filter(x => x.defId === c.defId).length;
-      c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n + ((c.task && c.task.bonus) || 0) }); } });
+      c.E.dealDamage(c.state, u, 2, { controller: c.controller, kind: 'spell', source: c.cardId, bonus: n + ((c.task && c.task.bonus) || 0), tally: n && !(c.task && c.task.bonus) ? { count: n, per: 1, label: 'in trash', from: 'trash', isBonus: true } : null }); } });   // tally: UI only
 
   // Pendulum Blade: reines Equipment (Equip [C], +1 Macht).
   define('ven-011', { ...RB.EquipFx['ven-011'], textDe: 'Equip [C]. +1 Macht.' });

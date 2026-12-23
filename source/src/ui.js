@@ -2586,13 +2586,14 @@ function bfExtraList(bf) {
   return out;
 }
 function bfExtraTip(bf) { return bfExtraList(bf).map(x => '\n' + x.tip).join(''); }
+const hidFoe = (bf, x) => x.k === 'hid' && !(bf.hidden || []).some(c => ally(c.owner, S.view.me)) ? ' foe' : '';   // only enemy cards hidden here
 function bfTagsEl(bf) {
   const l = bfExtraList(bf); if (!l.length) return null;
-  return h('div', { class: 'bf-tags' }, l.map(x => h('span', { class: 'bf-tag ' + x.k, title: x.tip }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n), h('span', null, x.k === 'hid' ? ' hidden' : ' gear'))));
+  return h('div', { class: 'bf-tags' }, l.map(x => h('span', { class: 'bf-tag ' + x.k + hidFoe(bf, x), title: x.tip }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n), h('span', null, x.k === 'hid' ? ' hidden' : ' gear'))));
 }
 function bfSumEl(bf) {
   const v = S.view, me = v.me, o = sideTotal(bf, foeI()), m = sideTotal(bf, me), ext = bfExtraList(bf); if (!o.n && !m.n && !ext.length) return null;
-  const extra = ext.map(x => h('span', { class: 'bsx ' + x.k, title: x.tip, 'data-bsx': x.k }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n)));
+  const extra = ext.map(x => h('span', { class: 'bsx ' + x.k + hidFoe(bf, x), title: x.tip, 'data-bsx': x.k }, x.k === 'hid' ? eyeSlashIcon(11) : h('u', null, '\u2699'), h('b', null, x.n)));
   S.sumPrev = S.sumPrev || {}; S.sumBump = S.sumBump || {}; const now = performance.now();
   const sd = v.showdown && v.showdown.bf === bf.id ? v.showdown : null;
   const open = (ev, t, label) => { ev.stopPropagation(); if (!t.n) return; showPopover(ev.currentTarget, label + ': ' + t.sum + ' Might', t.rows.map(r => ({ label: r.name + '  ' + r.eff, sub: r.note, cls: 'bs-row', run: () => {} }))); };
@@ -2638,15 +2639,16 @@ function bfEl(bf) {
         cardW),
       (bf.gear || []).length ? h('div', { class: 'bf-gear', title: 'Gear at this battlefield (Deploy)' }, (bf.gear || []).map(g => { const w = zoneCard(g, 'gear', bf.id), own = ally(g.controller != null ? g.controller : g.owner, me);
         w.classList.add('dpl', own ? 'mine' : 'opp'); w.appendChild(h('i', { class: 'dpl-stand', 'aria-hidden': 'true' }, h('u', null, '\u2699'), h('b', null, 'Deploy'))); return w; })) : null,
-      (bf.hidden || []).length ? h('div', { class: 'bf-hid', title: 'Facedown cards (Hidden)' }, h('div', { class: 'hid-lab' }, eyeSlashIcon(12), 'Hidden'), (bf.hidden || []).map(hc => {
+      ['opp', 'me'].map(side => { const hs = (bf.hidden || []).filter(c => ally(c.owner, me) === (side === 'me')); return hs.length ? h('div', { class: 'bf-hid ' + side + '-side', title: side === 'me' ? 'Your facedown cards (Hidden)' : 'Enemy facedown cards (Hidden)' }, h('div', { class: 'hid-lab' }, eyeSlashIcon(12), side === 'me' ? 'Hidden' : 'Enemy'), hs.map(hc => {
         const mineH = hc.owner === me && !hc.hidden;
         const w = mineH ? zoneCard(hc, 'hid', 'hidden') : backEl('hid', hc.id); const dd = myDecision(), now = mineH && !!(dd && (dd.kind === 'main' || dd.kind === 'priority') && S.plays[hc.id]);
         w.classList.add('hid-slot', mineH ? 'mine' : 'opp', ally(hc.owner, me) ? 'own-me' : 'own-opp'); if (now) w.classList.add('react-now'); w.title = mineH ? 'Hidden (face down) – ' + ci(hc.defId).name + '. Only you can see it; you can play it later for free on this battlefield' + (now ? ' (playable now as a Reaction, free).' : '.') : 'Facedown card of ' + pn(hc.owner);
-        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-rune' }), h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('i', { class: 'hid-shim' }), h('span', { class: 'hid-ribbon' }, 'Hidden')));
-        w.appendChild(h('span', { class: 'hid-badge', 'aria-hidden': 'true' }, eyeSlashIcon(11)));
+        w.appendChild(h('span', { class: 'hid-cover', 'aria-hidden': 'true' }, h('i', { class: 'hid-rune' }), h('i', { class: 'hid-emb' }, eyeSlashIcon(30)), h('i', { class: 'hid-shim' }), h('span', { class: 'hid-ribbon' }, mineH ? 'Hidden' : ally(hc.owner, me) ? 'Ally' : 'Enemy')));
+        w.style.setProperty('--hid-rim', seatCol(hc.owner));   // rim = owner (2v2: one colour per player)
+        w.appendChild(h('span', { class: 'hid-badge', 'aria-hidden': 'true' }, ally(hc.owner, me) ? eyeSlashIcon(11) : h('b', { class: 'hid-foe' }, '⚔')));
         if (mineH) w.appendChild(h('span', { class: 'hid-peek', 'aria-hidden': 'true' }, cardEl({ defId: hc.defId, id: 'hp' + hc.id }, { size: 'tgt', noId: true, defOnly: true })));
         if (now) w.appendChild(h('span', { class: 'hid-play' }, 'Free Reaction'));
-        return w; })) : null),
+        return w; })) : null; })),
     sd ? sdBanner(sd) : null, bfSumEl(bf),
     h('div', { class: 'bf-main' },
       h('div', { class: 'bf-side opp' }, unitsRow(oppU, bf.id)),
@@ -5155,9 +5157,37 @@ function stageSweep(steps) {
   let end = 0; main.forEach(s => { end = Math.max(end, s.delay + (s.stage || s.fly || 0)); });
   return { shift: Math.round(shift), end: Math.round(end) };
 }
+let FXS = null;
+const fxs = () => FXS || (FXS = RB.FxStory.create({ S, h, EFX, sfx, floatText, hitFx, burstAt, ci, track, defRgb, domOf, panX, dmgIntensity, kk, fxFull }));
+// what the story module may look at for one view change (old + new positions, never changes anything)
+function storyCtx(pv, v, snap, cur, evNew, opp) {
+  const rectOf = id => { if (id == null) return null; const el = cur[id]; const r = el ? el.getBoundingClientRect() : (snap.rect[id] || null); return r && r.width ? r : null; };
+  const NL = S.loc;
+  return {
+    cur, rectOf, me: v.me, speed: fxs().speed(opp), stage: () => centerRect(70, 98),
+    defOf: id => (id != null && NL[id] && NL[id].card && NL[id].card.defId) || null,
+    lethal: id => !!(snap.rect[id] && (!NL[id] || !isBoardZone(NL[id].zone)) && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)),
+    wasThere: id => !!snap.rect[id],
+    pile: (zone, p) => zoneRectOf(zone, p, null, null),
+    bfRect: id => { const n = S.root.querySelector('.bf[data-bf="' + id + '"]'); return (n && n.getBoundingClientRect()) || centerRect(300, 200); },
+    mightSource: (e, n) => { const might = id => { const c = (pv.computed && pv.computed[id]) || (v.computed && v.computed[id]); return c ? c.might : null; }, tid = (e.targetIds || [])[0];
+      if (e.sourceId !== tid && might(e.sourceId) === n) return e.sourceId;
+      const it = (pv.chain || []).find(i => i.cardId === e.sourceId); return ((it && it.targets) || []).concat(evNew.filter(x => x.type === 'damage' && x.sourceId === e.sourceId).map(x => x.targetIds[0])).find(id => id !== tid && might(id) === n) || null; }
+  };
+}
 function runFx(pv, v, snap, PL, prevLogN, opp) {
   const info = fxFlags(pv, v, PL); info.ms = 0;
-  if (!S.fxOn || !snap || pv.me !== v.me || !pv.players || !S.el.fx) return info;
+  if (!snap || pv.me !== v.me || !pv.players || !S.el.fx) return info;
+  if (!S.fxOn) {   // reduced motion: numbers only, nothing moves
+    try { const evs = (v.events || []).filter(e => e.n > (S.evFrom || 0)), cur = {};
+      S.root.querySelectorAll('[data-fx]').forEach(n => { if (!n.closest('.modal-back')) cur[n.getAttribute('data-fx')] = n; });
+      const c = storyCtx(pv, v, snap, cur, evs, opp), ct = evs.find(e => e.type === 'combatTotals');
+      const dm = fxs().planDamage(evs.filter(e => e.type === 'damage'), c); if (dm) dm.play(0);
+      const st = fxs().planStats(evs.filter(e => e.type === 'statChange'), c); if (st) st.play(0);
+      if (ct) fxs().planTally(ct, c).play(0, 500, 500);
+    } catch (e) { S.fxErr = e; }
+    return info;
+  }
   const kt = opp ? kk() : 1, OW = ms => opp ? Math.round(ms * 1.6 * Math.max(.4, kt)) : ms;
   const NL = S.loc, cur = {};
   S.root.querySelectorAll('[data-fx]').forEach(n => { if (!n.closest('.modal-back')) cur[n.getAttribute('data-fx')] = n; });   // Modal-Karten (Assign/Pile) teilen die Karten-id: nie als Flugziel
@@ -5174,6 +5204,13 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const combatRes = psd0 && psd0.combat && (!sd0 || !sd0.combat || sd0.bf !== psd0.bf) ? psd0.bf : null;   // Kampf wird in diesem View aufgeloest
   const combatEv = {}; if (combatRes) evNew.filter(e => e.type === 'damage' && e.from === 'combat').forEach(e => (e.targetIds || []).forEach(t => { const c = combatEv[t] = combatEv[t] || { amount: 0, src: [] }; c.amount += e.amount || 0; (e.sourceIds && e.sourceIds.length ? e.sourceIds : [e.sourceId]).filter(Boolean).forEach(x => { if (c.src.indexOf(x) < 0) c.src.push(x); }); }));
   const combatDead = [];
+  const sctx = storyCtx(pv, v, snap, cur, evNew, opp);
+  const rcSrc = {}; evNew.filter(e => e.type === 'reveal' && e.count).forEach(e => { rcSrc[e.sourceId] = 1; });   // reveal -> count tells that damage itself
+  const storyDmg = evNew.filter(e => e.type === 'damage' && e.from !== 'combat' && !rcSrc[e.sourceId]);
+  const statEvs = evNew.filter(e => e.type === 'statChange' && e.delta);
+  const evDmg = {}; storyDmg.forEach(e => (e.targetIds || []).forEach(t => { evDmg[t] = 1; }));
+  const evStat = {}; statEvs.forEach(e => { evStat[e.cardId] = 1; });
+  const deathAt = {}; let storyMs = 0;
   const dmgs = [], resolved = [], projCap = { n: opp && S.vq.length > 2 ? 0 : 4 };
   const SH = { fly: opp ? 380 : 260, hold: opp ? Math.max(1300, Math.round(2300 * kt)) : 380 }, SH0 = SH;   // Gegnerkarte: ca. 2,5 s bei normalem Tempo
   const swd = clamp(window.innerHeight * 0.27, 110, 230), cr = centerRect(swd, swd * 1.396);
@@ -5216,7 +5253,9 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       }
       else if (isBoardZone(pz) && (nz === 'trash' || nz === 'banished' || nz === 'hand' || nz === 'deck') && !(hasZone && nz !== 'trash')) {
         const node = snap.el[id], from = snap.rect[id], to = pileRect(nz === 'deck' ? 'deck' : 'trash', n.pi);
-        if (node && from) step(OW(300), d => {
+        if (node && from) step(OW(300), d0 => {
+          const d = Math.max(d0, deathAt[id] || 0);   // never die before the hit has landed
+          if (nz === 'trash' && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)) fxs().slash(from, d);
           const g = ghostOf(node, from), fc = ctr(from), tc = to ? ctr(to) : { x: fc.x, y: fc.y + 60 };
           const crumble = nz === 'trash' && EFX.on() && fxFull();
           const kfs = crumble ? [{ transform: 'none', filter: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', filter: 'grayscale(1) brightness(.7)', opacity: 1, offset: .22 },
@@ -5247,9 +5286,10 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const pc = p.card, nc = n.card; if (!pc || !nc || !el) return;
     if (!!pc.exhausted !== !!nc.exhausted && (nz === 'runes' || isBoardZone(nz))) rots.push({ el, ex: !!nc.exhausted });
     const dd = (nc.damage || 0) - (pc.damage || 0);
-    if (dd > 0 && isBoardZone(nz)) { seenFloat[id] = 1; dmgs.push({ id, el, dd, zone: nz, pi: n.pi }); }
-    else if (dd < 0 && isBoardZone(nz) && (nc.damage || 0) === 0) { seenFloat[id] = 1; fl(id, el, '+' + (-dd), 'heal', true); }
-    if (!pc.buffed && nc.buffed) { seenFloat[id] = 1; fl(id, el, '+1', 'heal', true, [255, 210, 90]); }
+    if (dd > 0 && isBoardZone(nz)) { seenFloat[id] = 1; if (!evDmg[id]) dmgs.push({ id, el, dd, zone: nz, pi: n.pi }); }
+    else if (dd < 0 && isBoardZone(nz) && (nc.damage || 0) === 0) { seenFloat[id] = 1; const hd = -dd; step(OW(90), d => { const r = el.getBoundingClientRect(); if (r.width) { fxs().heal(r, hd, d); sfx('rune', d); } }, 0); }
+    if (evStat[id]) seenFloat[id] = 1;
+    if (!pc.buffed && nc.buffed && !evStat[id]) { seenFloat[id] = 1; fl(id, el, '+1', 'heal', true, [255, 210, 90]); }
     if (!pc.stunned && nc.stunned) { seenFloat[id] = 1; fl(id, el, 'Stunned', 'stun', false); }
     if (!seenFloat[id] && isBoardZone(nz)) {
       const a = pv.computed && pv.computed[id], b = v.computed && v.computed[id];
@@ -5266,8 +5306,17 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   // Pfeile (wer wem wie viel) erscheinen an jeder Einheit, kurze Pause - erst dann zerfallen die Toten.
   function combatFx() {
     const bfn = S.root.querySelector('.bf[data-bf="' + combatRes + '"]'); const br = bfn && bfn.getBoundingClientRect();
+    const ct = evNew.find(e => e.type === 'combatTotals' && e.to === combatRes), tp = ct && fxs().planTally(ct, sctx);
+    const tally = tp ? step(OW(tp.dur), null, 1) : null; if (tally) tally.story = tp.dur;
     const clash = step(OW(620), null, 1), pause = step(OW(560), null, 1.8), die = step(OW(420), null, 2);
     const dirOf = pi => pi === v.me ? -1 : 1;
+    if (tally) tally.fn = d => {
+      tp.play(d, Math.max(300, clash.delay - d), die.delay);
+      // the fallen stay on the table (static copy) until the clash takes over
+      combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); animGhost(g, [{ opacity: 1 }, { opacity: 1 }], { duration: Math.max(1, clash.delay) }); });
+      const alive = ct.sides.map(sd => ({ p: sd.player, n: sd.units.filter(u => NL[u.id] && isBoardZone(NL[u.id].zone)).length, t: sd.total }));
+      const [a, b] = alive; if (a && b) tp.win(die.delay + 80, a.n && !b.n ? a.p : b.n && !a.n ? b.p : a.t === b.t ? -1 : a.t > b.t ? a.p : b.p);
+    };
     clash.fn = d => {
       const cx = br ? br.left + br.width / 2 : window.innerWidth / 2, cy = br ? br.top + br.height / 2 : window.innerHeight / 2;
       const T = Math.max(900, die.delay - d + 360), up = (px, dir) => dir * px;
@@ -5282,7 +5331,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       scenePulse(combatRes, 'combat', d + 240);
       let k = 0; Object.keys(combatEv).forEach(tid => { const ce = combatEv[tid]; const rect = (cur[tid] && cur[tid].getBoundingClientRect()) || snap.rect[tid]; if (!rect || !ce.amount) return;
         const dl = d + 300 + (k++) * 70; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) { const pm = pv.computed && pv.computed[sid] && pv.computed[sid].might; dmgArrow(sr, rect, ce.src.length === 1 ? ce.amount : (pm != null ? pm : ''), dl - 40, 1100); } });
-        floatText('-' + ce.amount, 'dmg', rect, dl, ce.amount >= 3); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
+        fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
     };
     die.fn = d => { combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
     if (!combatDead.length) { die.w = 0; pause.w = Math.min(pause.w, OW(300)); }
@@ -5349,10 +5398,14 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     }, 1);
   });
   // Ursachen sichtbar: statChange / effect / runeMana -> Quelle leuchtet, Strahl zum Ziel, "+1 Shield" mit Kurzerklaerung
-  let nCause = 0;
+  let nCause = 0, nRune = 0;
   evNew.forEach(e => {
     if (e.type === 'runeMana') {
-      step(OW(120), d => { sfx('rune_exhaust', d, {}); const pe = S.el.table.querySelector('.rlane.me .pool, .pool'); if (pe) hitFx(pe, d, true); }, 1);
+      step(OW(120), d => { sfx('rune_exhaust', d, {});
+        const pe = S.el.table.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]') || S.root.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]');
+        const to = (pe && pe.getBoundingClientRect().width && pe.getBoundingClientRect()) || zoneRectOf('runes', e.player, null, null), from = sctx.rectOf(e.sourceId) || zoneRectOf('runes', e.player, null, null);
+        if (to && from && nRune++ < 8) fxs().chip('rune', e.mode === 'recycle' ? '+1 ' + (e.domain || 'Power') : '+1 ⚡', from, to, d + nRune * 70, 520, () => { if (pe) hitFx(pe, 0, true); });
+      }, 1);
       return;
     }
     if ((e.type !== 'statChange' && e.type !== 'effect') || nCause >= 4) return;
@@ -5366,7 +5419,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const srcEl = e.sourceId != null ? cur[e.sourceId] : null;
       if (srcEl) srcGlow(srcEl, d, col);
       const sr = srcEl && srcEl.getBoundingClientRect();
-      tgt.forEach(t => {
+      if (e.type !== 'statChange') tgt.forEach(t => {
         const te = cur[t]; if (!te) return; const tr = te.getBoundingClientRect(); if (!tr.width) return;
         if (sr && sr.width && te !== srcEl) { beamFx(ctr(sr), ctr(tr), col, d, 520); EFX.trail(ctr(sr), ctr(tr), col, { delay: d, dur: 480, w: 8 }); }
         if (lab) floatText(lab, e.delta < 0 ? 'dmg' : 'good', tr, d + (sr ? 420 : 0));
@@ -5374,7 +5427,6 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       });
       sfx(e.delta < 0 ? 'death' : 'trigger', d + 300, {});
       const t0 = tgt.map(t => cur[t]).filter(Boolean)[0]; const ar = t0 && t0.getBoundingClientRect();
-      if (e.delta > 0 && fxFull()) tgt.forEach(t => { const te = cur[t]; if (te) EFX.rise(te.getBoundingClientRect(), [255, 215, 110], { delay: d + (sr ? 420 : 0) }); });
       caption(why, d, 'effect', 1500, ar && ar.width ? ar : null);
     }, 1);
   });
@@ -5409,7 +5461,27 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       EFX.impact(to.x, to.y, col, { delay: hitAt, big: dm.dd >= 3 }); if (rv) EFX.flavor(domOf(rv.it.defId), to.x, to.y, { delay: hitAt, big: dm.dd >= 3 }); if (/^bf\d/.test(dm.zone) && di < 2) scenePulse(dm.zone, 'damage', hitAt);
     }, 1.5);
   });
+  { const dm = storyDmg.length && fxs().planDamage(storyDmg, sctx);
+    if (dm) { const s = step(OW(dm.dur), d => {
+        const rv = resolved.find(x => storyDmg.some(e => e.sourceId === x.it.cardId));
+        const base = rv ? Math.max(d, rv.step.delay + 420) : d; dm.play(base); storyMs = Math.max(storyMs, base + dm.dur);
+        Object.keys(dm.hit).forEach(id => { deathAt[id] = base + dm.hit[id] + 260; });
+        dm.items.forEach(it => { if (/^bf\d/.test(it.e.to || '')) scenePulse(it.e.to, 'damage', base + dm.hit[it.tid]); });
+      }, 1.5); s.story = dm.dur; }
+    const st = statEvs.length && fxs().planStats(statEvs, sctx);
+    if (st) { const s = step(OW(st.dur), d => { st.play(d); storyMs = Math.max(storyMs, d + st.dur); }, storyDmg.length && statEvs[0].n > storyDmg[0].n ? 1.6 : 1.4); s.story = st.dur; }
+    evNew.filter(e => e.type === 'heal' && !(PL[e.targetIds[0]] && NL[e.targetIds[0]] && (PL[e.targetIds[0]].card.damage || 0) > (NL[e.targetIds[0]].card.damage || 0))).slice(0, 4).forEach(e => step(OW(90), d => { const r = sctx.rectOf(e.targetIds[0]); if (r) fxs().heal(r, e.amount, d); }, 1));
+  }
   if (combatRes) combatFx();
+  evNew.filter(e => e.type === 'hide' && e.to).slice(0, 3).forEach(e => {
+    const foe = !ally(e.player, v.me), col = hexRgb(seatCol(e.player));
+    step(OW(420), d => {
+      const strip = S.root.querySelector('.bf[data-bf="' + e.to + '"] .bf-hid.' + (foe ? 'opp' : 'me') + '-side') || S.root.querySelector('.bf[data-bf="' + e.to + '"]'); if (!strip) return;
+      const r = strip.getBoundingClientRect();
+      if (e.player !== v.me) { const from = oppHandRect(e.player); if (from && fxFull()) backGhost('hid', from, shrinkRect(r, .7), 620, d); caption(pn(e.player) + ' hid a card at ' + bfName(e.to), d, foe ? 'hide-foe' : 'hide-ally', 1900); }
+      EFX.wave(r, col, { delay: d + 280 }); burstAt(r, { n: 14, color: col, speed: 2.2, g: 0, life: 30, size: 2.4 }, d + 300);
+    }, 1);
+  });
   v.players.forEach((p, i) => {
     const dp = p.points - pv.players[i].points; if (dp <= 0) return;
     step(OW(260), d => { const n = S.el.score.querySelector('.scol.' + (i === v.me ? 'me' : 'opp')); if (n) { const r = n.getBoundingClientRect(); const pr = { left: r.left + r.width / 2, top: r.bottom + 34, width: 0, height: 0 };
@@ -5417,7 +5489,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const bfs = v.battlefields.filter(b => b.controller === i), won = bfs.find(b => { const pb = pv.battlefields.find(x => x.id === b.id); return pb && pb.controller !== i; }) || bfs.find(b => (b.units || []).some(u => u.controller === i)) || bfs[0];
       const bn = won && S.root.querySelector('.bf[data-bf="' + won.id + '"] .bfc'); const pt = n.querySelector('.pts'); const pr2 = (pt || n).getBoundingClientRect();
       let arr = 0; if (EFX.on()) arr = EFX.dot(bn ? ctrOf(bn.getBoundingClientRect()) : ctrOf(centerRect(10, 10)), ctrOf(pr2), [255, 214, 90], { delay: d, dur: 620 }) || 0;
-      floatText('+' + dp + ' point' + (dp > 1 ? 's' : ''), 'score', pr, d + arr, true); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: 600, delay: d + arr, easing: 'ease-out' })); } }, 1);
+      floatText('+' + dp + ' point' + (dp > 1 ? 's' : ''), 'score', pr, d + arr, true); fxs().chip('score', '★ +' + dp, bn ? bn.getBoundingClientRect() : centerRect(10, 10), pr2, d, Math.max(300, arr || 620)); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: 600, delay: d + arr, easing: 'ease-out' })); } }, 1);
   });
   v.battlefields.forEach(b => { // Erobern / Halten: Welle ueber das Battlefield in der Farbe des Kontrolleurs
     const pb = pv.battlefields.find(x => x.id === b.id); if (!pb || b.controller == null) return;
@@ -5446,16 +5518,21 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         step(OW(160), d => { flyCard(defId, from, to, d, { dur: 640, fit: .8, flip: true, size: 'hand' }); pileLand('trash', pi, d + 560); if (snd++ < 3) sfx('death', d + 500, { pan: panX(to), intensity: .3 }); }, 3, { fly: 700 });
       } else if (why === 'banish') {
         const r = oldR; if (!r) return;
-        step(OW(520), d => { dissolveFx(r, defId, d, 900); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
+        step(OW(520), d => { fxs().vortex(r, d); dissolveFx(r, defId, d, 900); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
       } else if (why === 'recycle') {
         const to = zoneRectOf('deck', pi, null, null); if (!oldR || !to) return;
         step(OW(240), d => { flyCard(defId, oldR, to, d, { dur: 620, fit: .6, under: true }); sfx('rune_recycle', d + 480, { pan: panX(to) }); pileLand('deck', pi, d + 560); }, 3, { fly: 700 });
       } else if (why === 'return') {
+        if (oldR && isBoardZone(ev.from)) step(0, d => { fxs().bounce(oldR, d); fxs().chip('draw', '⤴ to hand', oldR, (mine ? handRect() : oppHandRect(pi)) || oldR, d, 640); }, 0, { float: 0 });
         if (flips[id]) return;
         if (mine && cur[id] && oldR) flips[id] = { from: oldR, step: step(OW(200), d => { sfx('hand', d + 260, { pan: panX(oldR) }); }, 2), dur: 440 };
         else if (!mine && oldR) step(OW(200), d => { const to = oppHandRect(pi); if (to) backGhost('ohc', oldR, to, 460, d); }, 2, { fly: 520 });
       }
     }); }
+  [['draw', 'deck', 'hand', 'draw', ' card'], ['channel', 'runeDeck', 'runes', 'rune', ' rune']].forEach(([type, from, to, cls, word]) => {
+    const sum = {}; evNew.filter(e => e.type === type && e.amount > 0).forEach(e => { sum[e.player] = (sum[e.player] || 0) + e.amount; });
+    Object.keys(sum).forEach(p => step(0, d => { const a = zoneRectOf(from, +p, null, null), b = zoneRectOf(to, +p, null, null); if (a && b) fxs().chip(cls, '+' + sum[p] + word + (sum[p] > 1 ? 's' : ''), a, b, d + 80, 760); }, 0, { float: 0 }));
+  });
   evNew.filter(e => e.type === 'look').slice(0, 2).forEach(ev => { const hold = holdFor(2400, kt); const w = 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { lookFx(ev, d, hold); }, 1.2, { stage: w }); });
   evNew.filter(e => e.type === 'reveal' && !e.count).slice(0, 2).forEach(ev => { const hold = holdFor(3000, kt); const w = S.revStay !== false ? 700 : 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { revealFx(ev, d, hold); }, 1.2, { stage: w }); });
   let t0 = 0;
@@ -5471,6 +5548,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   if (sd && sd.combat && !(psd && psd.combat)) { const bfo = v.battlefields.find(b => b.id === sd.bf); if (bfo) (bfo.units || []).forEach(u => { if (u.attacking) lungeFx(u.id, u.controller === v.me ? -1 : 1, t0 + 350); }); }
   if (sd && (!psd || psd.bf !== sd.bf)) step(0, d => banner((sd.combat ? 'Combat – ' : 'Showdown – ') + bfName(sd.bf), 'sd', d, sd.combat ? swordsIcon() : null), 0, { float: 900, min: t0 });
   else if (sd && psd && sd.combat && !psd.combat) step(0, d => banner('Combat – ' + bfName(sd.bf), 'sd', d, swordsIcon()), 0, { float: 900, min: t0 });
+  evNew.filter(e => (e.type === 'conquer' || e.type === 'hold') && e.to).slice(0, 1).forEach(e => step(0, d => banner((e.player === v.me ? 'You' : pn(e.player)) + (e.type === 'conquer' ? (e.player === v.me ? ' conquer ' : ' conquers ') : (e.player === v.me ? ' hold ' : ' holds ')) + bfName(e.to), 'sd ' + e.type, d), 0, { float: 900, min: combatRes ? 1200 : t0 }));
   const CAP = { damage: 1, death: 1, score: 1, combat: 1, showdown: 1, control: 1 };
   (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(rcStep && (e.kind === 'damage' || e.kind === 'death'))).slice(-3).forEach((e, i) => caption(e.text, 150 + i * 520, e.kind));
   (v.log || []).filter(e => e.n > prevLogN).slice(-12).forEach((e, i) => {   // Burn / XP / Show Off als Schwebetexte
@@ -5482,12 +5560,13 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
 
   steps.sort((a, b) => a.prio - b.prio);
   const hasRv = evNew.some(e => e.type === 'reveal' || e.type === 'look');
-  const budget = hasRv ? 1e9 : opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100;
+  const budget = hasRv ? 1e9 : (opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100) + Math.min(4200, steps.reduce((a, s) => a + (s.story || 0), 0));   // story steps keep their time; the rest is compressed as before
   let t = 0; steps.forEach(s => { s.delay = t; t += s.w; });
   const kk2 = t > budget ? budget / t : 1; steps.forEach(s => { s.delay *= kk2; });
   Object.keys(flips).forEach(k => { const f = flips[k]; if (f.step && !f.step.stage && !f.step.fly) f.step.fly = 600; });
   { const sw = stageSweep(steps); info.ms = Math.round(t * kk2) + sw.shift; }
   steps.forEach(s => { if (s.fn) s.fn(s.delay); });
+  if (storyMs) info.ms = Math.max(info.ms, Math.round(Math.min(storyMs, 4800)));
   Object.keys(flips).forEach(key => {
     const f = flips[key], el = cur[key]; if (!el || f.skip) return;
     const delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
@@ -6005,6 +6084,6 @@ function onKey(e) {
   }
 }
 
-RB.UI = { init, layoutHandGroups: t => layoutHandGroups(t, true), _tourStart: tourStart, moveHandCard, orderedHand, sortHand, setCsz, _S: S, _revealFx: (ev, d, hold) => revealFx(ev, d || 0, hold || holdFor(3000, kk())), hideSplit, splitHalfAt, splitOverlay, splitHover, eyeSlashIcon, _noGuard: () => { S.noGuard = true; S.scnCap = null; }, _pf: { on: () => { S.pf = []; S.pfp = {}; }, get: () => S.pf, parts: () => S.pfp }, _applyView: (v, opp) => applyView(v, !!opp), _skipFx: skipFx, _tempo: setTempo, _renderOnline: () => renderOnline(), _deckToText: deckToText, _importCheck: importCheck, _snd: SND, _openImport: openImport, _efx: EFX, _freezeAt: ms => setTimeout(() => { EFX.frozen = true; document.getAnimations().forEach(a => { try { a.pause(); } catch (e) { /* ignore */ } }); }, ms) };
+RB.UI = { init, layoutHandGroups: t => layoutHandGroups(t, true), _tourStart: tourStart, _fxMode: m => setFxMode(m), moveHandCard, orderedHand, sortHand, setCsz, _S: S, _revealFx: (ev, d, hold) => revealFx(ev, d || 0, hold || holdFor(3000, kk())), hideSplit, splitHalfAt, splitOverlay, splitHover, eyeSlashIcon, _noGuard: () => { S.noGuard = true; S.scnCap = null; }, _pf: { on: () => { S.pf = []; S.pfp = {}; }, get: () => S.pf, parts: () => S.pfp }, _applyView: (v, opp) => applyView(v, !!opp), _skipFx: skipFx, _tempo: setTempo, _renderOnline: () => renderOnline(), _deckToText: deckToText, _importCheck: importCheck, _snd: SND, _openImport: openImport, _efx: EFX, _freezeAt: ms => setTimeout(() => { EFX.frozen = true; document.getAnimations().forEach(a => { try { a.pause(); } catch (e) { /* ignore */ } }); }, ms) };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 

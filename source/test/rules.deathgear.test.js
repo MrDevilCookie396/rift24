@@ -82,10 +82,10 @@ test('Opponent holds: 3 Bombs die together, each deals 2 once (kill-other-Bombs 
   assert(dmg === 6, 'total 6 damage (3 bombs x 2), got ' + dmg); assert(asked === 3, 'each bomb chose a target once (' + asked + ')');
   assert(s.log.filter(l => /Bomb \(.*\) dies/.test(l.text || l)).length === 3, 'each bomb died exactly once');
 });
-test('Opponent holds: Bomb whose only target is already dead fizzles instead of dealing damage twice', () => {
+test('Opponent holds: Bomb whose only target is already dead deals no damage a second time', () => {
   const { s, A, foes } = holdSetup(2, 'mystic_poro', 1);
   U.act(s, A, { type: 'endTurn' }); U.drain(s, chooseFirst);
-  assert(foes[0].zone !== 'bf0', 'poro died to the first Bomb'); assert(s.log.some(l => /fizzles/.test(l.text || l)), 'second Bomb fizzles (target gone)');
+  assert(foes[0].zone !== 'bf0', 'poro died to the first Bomb'); assert(s.log.some(l => /Illegal target of Bomb is ignored/.test(l.text || l)), 'second Bomb ignores the gone target (359.3.e); its untargeted part still resolves');
 });
 test('Conquer by the opponent does NOT kill Deploy gear (only Hold does, 830.1.b)', () => {
   const { s, A, B } = setup(); const b = bomb(s, A, 'bf0'); s.battlefields[0].controller = B; U.put(s, B, 'mystic_poro', 'bf0');

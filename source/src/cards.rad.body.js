@@ -115,7 +115,7 @@
   const burnCand = c => ids(c.E.unitsOnBoard(c.state).filter(u => c.E.getMight(c.state, u) <= 3).concat(c.E.gearOnBoard(c.state)));
   define('rad-124', { type: 'spell', textDe: 'Verbanne eine Einheit mit Macht 3 oder weniger oder ein Gear. Burn 2.',
     targets: [{ key: 't', prompt: 'Burn Away: choose a unit with Might 3 or less or a gear (banish).', min: 1, max: 1, cand: burnCand }],
-    resolve(c) { const t = c.tc('t')[0]; if (!t || (c.E.isUnit(t) && c.E.getMight(c.state, t) > 3)) return;
-      c.E.banish(c.state, t); c.log('banishes ' + nm(c, t) + '.'); c.E.burn(c.state, c.controller, 2); } });
+    resolve(c) { const t = c.tc('t')[0]; if (t && !(c.E.isUnit(t) && c.E.getMight(c.state, t) > 3)) { c.E.banish(c.state, t); c.log('banishes ' + nm(c, t) + '.'); }
+      c.E.burn(c.state, c.controller, 2); } });
 
 })(typeof globalThis !== 'undefined' ? globalThis : this);

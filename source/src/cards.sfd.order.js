@@ -135,9 +135,9 @@
     targets: [{ key: 'dead', prompt: 'Deathgrip: which friendly unit do you kill?', min: 1, max: 1, cand: c => ids(friendly(c)) },
       { key: 'to', prompt: 'Deathgrip: which other friendly unit gets the Might?', min: 1, max: 1, cand: c => ids(friendly(c)).filter(id => id !== (c.choices.dead || [])[0]) }],
     resolve(c) {
-      const a = c.tc('dead')[0], b = c.tc('to')[0]; if (!a || !b || a === b) return;
-      const m = mightOf(c, a); c.E.kill(c.state, a);
-      if (!onBoard(c, a) && onBoard(c, b)) { c.E.addMod(b, { might: m, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(b) + ' +' + m + ' Might (this turn).'); }
+      const a = c.tc('dead')[0], b = c.tc('to')[0]; if (a && a === b) return;   // an illegal target only drops its own part (359.3.e); Draw 1 always happens
+      const m = a ? mightOf(c, a) : 0; if (a) c.E.kill(c.state, a);
+      if (a && b && !onBoard(c, a) && onBoard(c, b)) { c.E.addMod(b, { might: m, until: 'endOfTurn' }); c.log('gives ' + c.E.cardName(b) + ' +' + m + ' Might (this turn).'); }
       c.draw(1);
     } });
   define('sfd-164', { textDe: 'Action. Ich koste [2] weniger, wenn ich von einem anderen Ort als deiner Hand gespielt werde. Töte eine Einheit auf einem Battlefield.',   // Drag Under

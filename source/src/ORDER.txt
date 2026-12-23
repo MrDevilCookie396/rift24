@@ -80,6 +80,7 @@ cardtex.js
 table3d.js
 tiltview.js
 motion.js
+fxstory.js
 ui.js
 mobile.js
 expert.js
