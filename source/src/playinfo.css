@@ -1,0 +1,44 @@
+/* playinfo: Chips "wie wurde gespielt", Zug-Rueckblick, Brett-Rueckmeldung */
+.howchips { display: flex; flex-wrap: wrap; gap: 4px; --pc: #ff7d66; font: 700 12px/1.25 system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
+.howchips .hc { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 9px; background: rgba(8, 14, 28, .95); border: 1px solid #51668c; color: #eef4ff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); text-align: left; max-width: 100%; }
+.howchips .hc-acc { background: #0f3a28; border-color: #6ff0a0; color: #d9ffe8; }
+.howchips .hc-hid { background: #2a1a48; border-color: #c0a2ff; color: #efe4ff; }
+.howchips .hc-rep, .howchips .hc-free { background: #3a2d0c; border-color: #ffd35a; color: #ffefbe; }
+.howchips .hc-cost { background: #43171a; border-color: #ff8a7e; color: #ffe1dd; }
+.howchips .hc-dest { border-color: #5cb8ff; }
+.howchips .hc-abil, .howchips .hc-mode { background: #10304a; border-color: #8fe0ff; }
+.howchips .hc-e { color: #ffd35a; } .howchips .hc-r { display: inline-flex; }
+/* neben der grossen Showcase-Karte */
+.howchips.side { position: absolute; left: calc(100% + 8px); top: 4px; width: 190px; flex-direction: column; align-items: flex-start; border-left: 3px solid var(--pc); padding-left: 6px; z-index: 5; }
+.howchips.mini { gap: 3px; font-size: 10.5px; justify-content: center; }
+.howchips.mini .hc { padding: 1px 6px; box-shadow: none; }
+.stage-cap .howchips { margin-top: 3px; max-width: 280px; }
+.howchips.float { position: fixed; z-index: 85; pointer-events: none; max-width: 220px; justify-content: center; font-size: 11px; }
+.ready-flash, .abil-pulse { white-space: nowrap; text-shadow: 0 0 8px #000, 0 2px 3px #000; }
+.ready-flash { color: #8dffbb !important; }
+.abil-pulse { color: #9fe8ff !important; font-size: 14px !important; }
+/* Zug-Rueckblick */
+.recap { position: fixed; left: 8px; top: 48px; z-index: 72; width: min(290px, 40vw); max-height: min(62vh, 520px); display: flex; flex-direction: column; border-radius: 12px; background: rgba(8, 14, 28, .95); border: 1px solid rgba(230, 196, 119, .55); box-shadow: 0 10px 34px rgba(0, 0, 0, .65); animation: rcin .25s ease-out; font: 12px/1.3 system-ui, sans-serif; color: #e6eefb; }
+@keyframes rcin { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.rc-head { display: flex; align-items: baseline; gap: 8px; padding: 6px 8px 5px 10px; border-bottom: 1px solid rgba(230, 196, 119, .25); }
+.rc-head b { color: #ffe6ac; font-size: 13px; } .rc-head small { color: #9fb0cc; }
+.rc-head .x { margin-left: auto; width: 28px; height: 24px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, .09); color: #fff; font-size: 16px; cursor: pointer; }
+.rc-list { list-style: none; margin: 0; padding: 4px; overflow: auto; }
+.rc-item { display: flex; gap: 8px; padding: 5px; border-radius: 8px; border-left: 3px solid var(--pc); margin-bottom: 3px; background: rgba(255, 255, 255, .045); cursor: pointer; }
+.rc-item:hover { background: rgba(255, 255, 255, .11); }
+.rc-th { flex: none; width: 34px; display: flex; justify-content: center; align-items: flex-start; }
+.rc-th .cw { --cw: 34px !important; }
+.rc-th > i { font-style: normal; font-size: 18px; color: var(--pc); }
+.rc-b { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.rc-t i { font-style: normal; color: var(--pc); } .rc-t em { font-style: normal; font-weight: 800; color: var(--pc); }
+.rc-b .howchips.mini { justify-content: flex-start; }
+.evb.recapbtn { width: auto; padding: 0 8px; font-size: 11px; white-space: nowrap; }
+@media (max-height: 500px) {
+  .recap { width: min(250px, 34vw); max-height: 72vh; font-size: 11px; }
+  .howchips.side { width: 150px; font-size: 10px; gap: 2px; }
+  .howchips.side .hc { padding: 1px 6px; }
+}
+html.is-mobile .evbar { max-width: 150px; flex-wrap: nowrap; }
+html.is-mobile .evbar.stepping, html.is-mobile .evbar.always { max-width: 250px; flex-wrap: wrap; }
+html.is-mobile .evb.recapbtn { min-width: 30px; width: 30px; padding: 0; font-size: 0; }
+html.is-mobile .evb.recapbtn::after { content: '☰'; font-size: 14px; }

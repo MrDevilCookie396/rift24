@@ -77,11 +77,28 @@
   // o.private = Spieler, dem das Ereignis voll gehoert; o.pub = Variante fuer den Gegner (fehlt: der Gegner sieht es nicht).
   function EV(state, ev, o) {
     const evs = state.events || (state.events = []); state.evSeq = (state.evSeq || 0) + 1;
-    const e = Object.assign({ n: state.evSeq, turn: state.turn, type: null, player: null, sourceId: null, targetIds: [], amount: null, from: null, to: null, cardName: null }, ev);
+    const e = Object.assign({ n: state.evSeq, turn: state.turn, tp: state.active, type: null, player: null, sourceId: null, targetIds: [], amount: null, from: null, to: null, cardName: null }, ev);
     if (o && o.private !== undefined) { e.private = o.private; e.pub = o.pub || null; }
     evs.push(e); if (evs.length > 400) evs.splice(0, 100);
     return e;
   }
+  // >>> playinfo (additiv, nur Anzeige): WIE wurde gespielt / aktiviert. Liegt als `how` auf den Ereignissen 'play' und 'activate'.
+  let LAST_PAY = null;
+  const COST_WORD = { exhaust: 'Exhausted', kill: 'Killed', discard: 'Discarded', recycle: 'Recycled', spendBuff: 'Spent the buff of', banish: 'Banished', returnToHand: 'Returned to hand:', show: 'Revealed' };
+  function howCosts(state, specs, chosen) {
+    const out = [];
+    for (const sp of specs) { if (!sp.cost) continue; for (const id of (chosen[sp.key] || [])) { const c = getCard(state, id); if (!c) continue; const act = sp.costAction || 'exhaust';
+      if (act === 'recycle' && (c.zone === 'hand' || c.zone === 'deck')) out.push({ action: act, text: 'Recycled a card from hand' });   // nie eine verdeckte Karte benennen
+      else out.push({ action: act, id, text: (COST_WORD[act] || 'Paid with') + ' ' + defs[c.defId].name }); } }
+    return out;
+  }
+  function howChoice(state, d, chosen) {
+    const o = {}, k = ['_dest', '_dest2', '_bf'].find(x => chosen[x] && chosen[x].length);
+    if (k) { const v = chosen[k][0]; o.moveTo = v === 'base' ? 'Base' : bfName(state, v); }
+    if (d && d.modes && chosen._mode) { const m = d.modes[+chosen._mode[0]]; if (m) o.mode = m.text; }
+    return o;
+  }
+  // <<< playinfo
   const curSrc = () => (CUR_TASK && CUR_TASK.cardId) || null;
   const nameOfId = (state, id) => { const c = id ? getCard(state, id) : null; return c ? defs[c.defId].name : null; };
   function newCard(state, defId, owner, zone) {
@@ -646,6 +663,7 @@
     if (plan.xp) spendXP(state, p, plan.xp);
     for (const k of killList) killUnit(state, k);              // Gold: "Kill this, [T]"
     for (const r of recycle) fire(state, { type: 'runeRecycled', player: p, cardId: r.id, cost: true });   // "When you recycle a rune" (Sivir)
+    LAST_PAY = { energy: plan.energy, recycled: names.slice(), pool: Object.keys(plan.poolP).reduce((a, k) => a + plan.poolP[k], 0), gold: luxUsed.filter(n => n === 'Gold').length, sources: luxUsed.filter(n => n !== 'Gold'), xp: plan.xp || 0 };   // playinfo
     let txt = plan.energy + ' Energy'; if (plan.xp) txt += ', ' + plan.xp + ' XP';
     if (recycle.length) txt += ', ' + recycle.length + ' Power (' + names.join('/') + ' recycled)';
     const pp = Object.keys(plan.poolP).reduce((a, k) => a + plan.poolP[k], 0); if (pp) txt += ', ' + pp + ' Power from the pool';
@@ -2686,6 +2704,7 @@
     state.decision = null; const paid = pay(state, p, cost, false);
     detach(state, card); card.zone = 'hidden'; card.hiddenAt = b.id; card.hiddenTurn = state.turn; card.faceDown = true; card.controller = p;
     (b.hidden = b.hidden || []).push(card);
+    EV(state, { type: 'hide', player: p, to: b.id, cardName: bfName(state, b.id) });   // playinfo: oeffentlich nur der Ort, nie die Karte
     L(state, p, pn(state, p) + ' puts ' + cardName(card) + ' hidden at ' + bfName(state, b.id) + ' - paid: ' + paid + '.', { kind: 'play', private: p, publicText: pn(state, p) + ' hides a card at ' + bfName(state, b.id) + '.' });
     fire(state, { type: 'hide', player: p, cardId: card.id, bf: b.id });
     return null;
@@ -2925,6 +2944,7 @@
     for (const id of (cost.once || [])) setTurnFlag(state, 'costOnce:' + id);   // costAura {oncePerTurn: true} verbraucht (Orianna, Mechanical Marvel)
     { const pd = playDiscountFor(state, p, card); if (pd) consumePlMod(state, p, pd); }   // einmalige Spielerlaubnis (Jayce) verbraucht
     const paid = pay(state, p, cost, payKind(card));
+    const howPaid = LAST_PAY, howExtra = howCosts(state, allSpecs, sel.chosen);   // playinfo
     if (isSpell && (cost.energy || 0) > ((state.turnFlags && state.turnFlags['spellSpent:' + p]) || 0)) setTurnFlag(state, 'spellSpent:' + p, cost.energy);   // teuerster Zauber dieses Zuges (E.spentOnSpellThisTurn)
     applyCostSpecs(state, p, allSpecs, sel.chosen);
     let bonus = 0;
@@ -2948,7 +2968,7 @@
       const shownHand = (sel.chosen.show || []).map(id => getCard(state, id)).filter(o => o && (o.zone === 'hand' || o.zone === 'hidden' || o.zone === 'championZone'));
       if (shownHand.length) announceReveal(state, p, shownHand, 'hand'); }   // [Show Off] "reveal a card from hand": fuer BEIDE Spieler sichtbar (reveal-Ereignis + Log)
     const pev = { type: 'played', player: p, cardId: card.id, ctype: d.type, n: pl.playedThisTurn, energyCost: d.energy || 0, powerCost: d.power || 0, legion, fromHidden, from, turnPlayer: state.active, extra: !!sel.extra, costs, show };
-    EV(state, { type: 'play', player: p, sourceId: card.id, targetIds: [], from, to: d.type === 'spell' ? 'chain' : (d.type === 'gear' && !(d.keywords.Deploy && isBfId(sel.to)) ? 'base' : sel.to), cardName: d.name, ctype: d.type, origin: PLAY_ZONE_ORIGIN[from] || 'hand', originId: card.id, triggerKind: 'play' });
+    const howEv = EV(state, { type: 'play', player: p, sourceId: card.id, targetIds: [], from, to: d.type === 'spell' ? 'chain' : (d.type === 'gear' && !(d.keywords.Deploy && isBfId(sel.to)) ? 'base' : sel.to), cardName: d.name, ctype: d.type, origin: PLAY_ZONE_ORIGIN[from] || 'hand', originId: card.id, triggerKind: 'play' });
     if (d.type === 'unit' && d.asPlay) { const r = d.asPlay(state, p, card, sel.to); if (r && r.to) sel.to = r.to; }   // "As you play me ..." (Baron Nashor: Zielort aendern)
     if (d.type === 'unit') {
       card.zone = sel.to; card.controller = p; card.playedTurn = state.turn;
@@ -2984,7 +3004,22 @@
       fire(state, pev);
       fireChosen(state, p, flat, 'spell', card);
     }
+    howEv.how = howPlay(state, p, card, sel, { from, fromHidden, repeat: repeatNow, extra: howExtra, paid: howPaid, legion,   // playinfo
+      targets: isSpell ? Object.keys(sel.chosen).filter(k => k[0] !== '_' && !allSpecs.some(sp => sp.cost && sp.key === k)).reduce((a, k) => a.concat(sel.chosen[k]), []) : [] });
   }
+  // >>> playinfo
+  function howPlay(state, p, card, sel, x) {
+    const d = defs[card.defId], isUnit = d.type === 'unit', onBf = isBfId(sel.to) && d.type !== 'spell';
+    const printed = (d.energy || 0) + (d.power || 0), spent = x.paid ? x.paid.energy + x.paid.recycled.length + x.paid.pool + x.paid.gold + x.paid.xp + x.paid.sources.length : 0;
+    const xo = sel.chosen._x ? +sel.chosen._x[0] : 0, ops = d.xPower && d.xPower.options;
+    return Object.assign({ kind: 'play', cardId: card.id, defId: d.id, name: d.name, player: p, ctype: d.type,
+      accelerated: isUnit && !!sel.accelerate, ready: isUnit && !card.exhausted, fromHidden: x.fromHidden, fromZone: x.from, viaEffect: !!sel.effect,
+      dest: d.type === 'spell' ? null : (onBf ? sel.to : 'base'), destName: d.type === 'spell' ? null : (onBf ? bfName(state, sel.to) : 'Base'),
+      ambush: onBf && isUnit && !!kwValue(state, card, 'Ambush') && (state.active !== p || !!state.showdown || state.chain.length > 0),
+      repeat: x.repeat ? 2 : 0, extraPaid: !!sel.extra && !x.repeat && !!d.extraCost, extraCosts: x.extra, paid: x.paid, free: printed > 0 && spent === 0,
+      x: ops ? (ops[xo] && ops[xo].label) : (d.xPower && xo ? 'X = ' + xo : null), legion: x.legion && !!kwValue(state, card, 'Legion'), targets: x.targets }, howChoice(state, d, sel.chosen));
+  }
+  // <<< playinfo
   // Faehigkeit aktivieren: Zielwahl, dann Kosten zahlen und auf die Kette legen (Mana-Faehigkeiten wirken sofort)
   function beginActivate(state, p, host, a) {
     const sel = { kind: 'activate', hookKind: 'activated', hookIndex: a.hookIdx, hookDef: a.defId, abilityIdx: a.idx, player: p, defId: host.defId, cardId: host.id, idx: 0, chosen: {}, ev: null };
@@ -2997,7 +3032,14 @@
     if (ab.costDyn) { const r = ab.costDyn(state, host); if (r) pc.energy = Math.max(0, pc.energy + (r.energy || 0)); }   // dynamische Ermaessigung (Empower: Runen)
     abilityAura(state, p, host, ab, pc);
     if (!ab.mana && manualPayNeeded(state, p, pc, abilityKind(host))) { askPay(state, p, pc, abilityKind(host), { t: 'pay', what: 'activate', sel }, defs[host.defId].name + (ab.text ? ' (' + ab.text + ')' : '')); return; }
+    LAST_PAY = null;   // playinfo
     let paid = ''; if (pc.energy || pc.any || pc.power || pc.xp) paid = ' - paid: ' + pay(state, p, pc, abilityKind(host));
+    const howPaid = LAST_PAY, howExtra = howCosts(state, ab.targets || [], sel.chosen);   // playinfo
+    if (cost.exhaust) howExtra.unshift({ action: 'exhaustSelf', id: host.id, text: 'Exhausted itself' });
+    if (cost.killSelf) howExtra.unshift({ action: 'killSelf', id: host.id, text: 'Killed itself' });
+    if (cost.banishSelf) howExtra.unshift({ action: 'banishSelf', id: host.id, text: 'Banished itself' });
+    if (cost.spendBuff) howExtra.push({ action: 'spendBuff', id: host.id, text: 'Spent its buff' });
+    if (cost.recycleTrash) howExtra.push({ action: 'recycleTrash', text: 'Recycled ' + cost.recycleTrash + ' from trash' });
     if (cost.exhaust) exhaustCard(state, host);
     const pl = state.players[p];
     if (cost.recycleTrash) for (let i = 0; i < cost.recycleTrash && pl.trash.length; i++) recycleCard(state, pl.trash[pl.trash.length - 1]);
@@ -3011,6 +3053,10 @@
     if (cost.killSelf) killUnit(state, host);
     if (cost.banishSelf) banish(state, host);   // "..., Banish this:" (The Zero Drive)
     const flat = []; for (const k in sel.chosen) if (k[0] !== '_') for (const id of sel.chosen[k]) flat.push(id);
+    if (!ab.mana) {   // playinfo: eigenes Ereignis 'activate' (Mana-Faehigkeiten sind kein Spielzug)
+      const tg = flat.filter(id => !howExtra.some(x => x.id === id));
+      EV(state, { type: 'activate', player: p, sourceId: host.id, targetIds: tg, cardName: defs[host.defId].name }).how = Object.assign({ kind: 'activate', cardId: host.id, defId: host.defId, name: defs[host.defId].name, player: p, ability: ab.text || (ab.equip ? 'Equip' : 'Ability'), extraCosts: howExtra, paid: howPaid, targets: tg }, howChoice(state, defs[sel.hookDef], sel.chosen));
+    }
     fire(state, { type: 'activated', player: p, cardId: host.id, ctype: hostType, ability: sel.abilityIdx, mana: !!ab.mana, equip: !!ab.equip });
     if (flat.length) fireChosen(state, p, flat.filter(id => !((ab.targets || []).some(sp => sp.cost && (sel.chosen[sp.key] || []).indexOf(id) >= 0))), 'ability', host);
     const dom = ab.mana && (ab.mana.gearOnly ? 'gear' : (ab.mana.domain || (defs[sel.hookDef].domains.length === 1 ? defs[sel.hookDef].domains[0] : 'any')));
