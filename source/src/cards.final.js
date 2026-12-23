@@ -82,3 +82,22 @@
   const LEGACY = { yordle_heart_of_the_tempest: 'kennen_heart_of_the_tempest', yordle_hexplosives_expert: 'ziggs_hexplosives_expert' };
   for (const k in LEGACY) if (!C.defs[k] && C.defs[LEGACY[k]]) Object.defineProperty(C.defs, k, { value: C.defs[LEGACY[k]], enumerable: false, configurable: true });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+
+// v30.1: Import-Fehler - bei Champion-Zaubern wurde ", <Champion>" an den Namen gehaengt ("Guerilla Warfare, Teemo").
+// Offizieller Name ist ohne Zusatz; die ID bleibt unveraendert (gespeicherte Decks funktionieren weiter).
+(function (root) {
+  const C = root.RB && root.RB.Cards; if (!C || !C.defs) return;
+  for (const k of Object.keys(C.defs)) {
+    const d = C.defs[k]; if (!d || d.type === 'unit' || d.type === 'legend' || d.type === 'battlefield' || !d.name) continue;
+    const m = d.name.match(/^(.*), ([A-Z][\w'. ]+)$/);
+    if (m && (d.tags || []).some(t => t === m[2] || m[2] === t.split(' ').pop())) { d.fullName = d.name; d.name = m[1]; }
+  }
+  // Suche auch ueber den neuen Namen (Index wurde mit dem alten Namen gebaut)
+  const find0 = C.find; const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  C.find = function (s, type) {
+    const r = find0.apply(this, arguments); if (r) return r;
+    const n = norm(String(s || '').replace(/\s*\([^)]*\)\s*$/, ''));
+    for (const k of Object.keys(C.defs)) { const d = C.defs[k]; if (d && (norm(d.name) === n || norm(d.fullName) === n) && (!type || d.type === type)) return d; }
+    return null;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

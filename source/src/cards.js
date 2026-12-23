@@ -417,7 +417,11 @@
     // Legenden auch ueber ihren Titel allein ("Heart of the Tempest") oder alte Namen ("Yordle, Heart of the Tempest") finden
     const title = slug(s.replace(/^[^,]*,\s*/, '').replace(/\s*\([^)]*\)\s*$/, ''));
     const hits = []; for (const k in defs) { const d = defs[k]; if (d.type === 'legend' && d.name && slug(d.name.replace(/^[^,]*,\s*/, '')) === title) hits.push(d); }
-    return hits.length === 1 ? hits[0] : null;
+    if (hits.length === 1) return hits[0];
+    // v30.1: aktuelle Namen (nach Korrekturen in cards.final.js) und alte Langnamen ("X, Champion")
+    const n0 = slug(s.replace(/\s*\([^)]*\)\s*$/, ''));
+    for (const k in defs) { const d = defs[k]; if (d && ((d.name && slug(d.name) === n0) || (d.fullName && slug(d.fullName) === n0))) return d; }
+    return null;
   }
   let theless = null;
   // Text-Deck (z.B. aus Piltover Archive / Riftbound-Decklisten):
