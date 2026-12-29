@@ -90,7 +90,8 @@ function morphKids(o, n) {
 const $ = (sel, el) => (el || document).querySelector(sel);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // Polish: einheitliche Kurven/Dauern (Karten mit leichtem Overshoot, UI ease-out); gleiche Werte als CSS-Variablen --ease-card/--ease-out
-const EASE = { card: 'cubic-bezier(.34,1.38,.5,1)', out: 'cubic-bezier(.2,.8,.3,1)', inout: 'cubic-bezier(.45,0,.25,1)' };
+const EASE = { card: 'cubic-bezier(.34,1.38,.5,1)', out: 'cubic-bezier(.2,.8,.3,1)', inout: 'cubic-bezier(.45,0,.25,1)' };   // same family as RB.Motion.E
+const MT = { fast: 160, base: 280, slow: 520 };   // timing scale (RB.Motion.T)
 const DUR = { play: 420, chain: 300, hit: 150, cap: 1500 };
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
@@ -155,7 +156,12 @@ const I18N_DE = {
 "Rename": "Umbenennen",
 "Easy": "Leicht",
 "Hard": "Schwer",
-"Hard plans its whole turn. No level peeks at your hidden cards.": "Schwer plant den ganzen Zug. Keine Stufe schaut in deine verdeckten Karten.",
+"Plays quickly and makes mistakes.": "Spielt schnell und macht Fehler.",
+"A solid opponent.": "Ein solider Gegner.",
+"Plans its whole turn.": "Plant den ganzen Zug.",
+"Plays each line out against your likely replies. Thinks longer.": "Spielt jede Linie gegen deine wahrscheinlichen Antworten durch. Denkt länger.",
+"No level peeks at your hidden cards.": "Keine Stufe schaut in deine verdeckten Karten.",
+"Expert": "Experte",
 "Quick start": "Schnellstart",
 "Opponent deck": "Gegnerdeck",
 "Level": "Stufe",
@@ -1533,7 +1539,10 @@ function buildLobby() {
     return h('optgroup', { label: g[1] }, arr.map(d => h('option', { value: d.id, selected: d.id === id, disabled: deckTodo(d).length > 0 }, shortName(d) + ' (' + (d.domains || []).join(' / ') + ')' + (deckTodo(d).length ? ' – not playable yet' : ''))));
   }));
   const aiSel = h('select', { class: 'txt', 'data-role': 'ai-deck', onchange: () => { L.aiDeck = aiSel.value; } }, optList(L.aiDeck, true));
-  const levelBtns = ['leicht', 'normal', 'schwer'].map(lv => h('button', { class: 'seg' + (L.level === lv ? ' on' : ''), 'data-level': lv, onclick: () => { L.level = lv; lsSet('rb.level', lv); levelBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-level') === lv)); } }, lv === 'leicht' ? T('Easy') : lv === 'schwer' ? T('Hard') : T('Normal')));
+  const LEVELS = [['leicht', 'Easy', 'Plays quickly and makes mistakes.'], ['normal', 'Normal', 'A solid opponent.'], ['schwer', 'Hard', 'Plans its whole turn.'], ['expert', 'Expert', 'Plays each line out against your likely replies. Thinks longer.']];
+  const levelDesc = () => T((LEVELS.find(l => l[0] === L.level) || LEVELS[1])[2]) + ' ' + T('No level peeks at your hidden cards.');
+  const levelHint = h('p', { class: 'hint', 'data-role': 'level-desc' }, levelDesc());
+  const levelBtns = LEVELS.map(([lv, name]) => h('button', { class: 'seg' + (L.level === lv ? ' on' : ''), 'data-level': lv, onclick: () => { L.level = lv; lsSet('rb.level', lv); levelBtns.forEach(b => b.classList.toggle('on', b.getAttribute('data-level') === lv)); levelHint.textContent = levelDesc(); } }, T(name)));
   const name2 = h('input', { type: 'text', class: 'txt', maxlength: 20, value: L.name2, 'aria-label': T('Name of player 2'), oninput: () => { L.name2 = name2.value; } });
   const hotSel = h('select', { class: 'txt', onchange: () => { L.deck2 = hotSel.value; } }, optList(L.deck2, false));
   const teamModes = teamLobby(optList);
@@ -1560,7 +1569,7 @@ function buildLobby() {
           h('h2', null, T('Versus AI')),
           h('label', { class: 'f' }, h('span', null, T('Opponent deck')), aiSel),
           h('div', { class: 'f' }, h('span', null, T('Level')), h('div', { class: 'segs' }, levelBtns)),
-          h('p', { class: 'hint' }, T('Hard plans its whole turn. No level peeks at your hidden cards.')),
+          levelHint,
           h('div', { class: 'f' }, h('span', null, T('Opponent speed')), h('div', { class: 'segs' }, tempoSegs())),
           h('button', { class: 'btn primary', 'data-act': 'start-ai', onclick: startAI }, T('Start game'))),
         h('div', { class: 'mode' },
@@ -2941,7 +2950,7 @@ function startReveal(v) { // beide Battlefields gleichzeitig aufdecken, danach l
   host.onclick = finish;
   [sa, sb].forEach((sl, i) => {
     const fl = sl.querySelector('.rv-flip'); const delay = 350;
-    if (fl.animate && S.fxOn) { track(fl.animate([{ transform: 'translateY(60px) scale(.6) rotateY(180deg)', opacity: 0, offset: 0 }, { transform: 'translateY(0) scale(1) rotateY(180deg)', opacity: 1, offset: .3 }, { transform: 'translateY(-6px) scale(1.06) rotateY(90deg)', opacity: 1, offset: .55 }, { transform: 'translateY(0) scale(1) rotateY(0deg)', opacity: 1, offset: 1 }], { duration: 1250, delay, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' })); }
+    if (fl.animate && S.fxOn) { track(fl.animate([{ transform: 'translateY(60px) scale(.6) rotateY(180deg)', opacity: 0, offset: 0 }, { transform: 'translateY(0) scale(1) rotateY(180deg)', opacity: 1, offset: .3 }, { transform: 'translateY(-6px) scale(1.06) rotateY(90deg)', opacity: 1, offset: .55 }, { transform: 'translateY(0) scale(1) rotateY(0deg)', opacity: 1, offset: 1 }], { duration: 1250, delay, easing: EASE.out, fill: 'both' })); }
     else fl.style.transform = 'none';
     timers.push(setTimeout(() => { const r = fl.getBoundingClientRect(); EFX.impact(r.left + r.width / 2, r.top + r.height / 2, i ? [255, 115, 105] : [100, 175, 255], { n: 26, big: true }); if (i === 0) sfx('chain'); }, delay + 1050));
   });
@@ -3451,7 +3460,7 @@ function renderStage() {
   clearTimeout(S.dockT); S.dockT = setTimeout(() => { if (!S.stageOn || S.stageKey !== it.id || !S.el.table) return; const q = dockSpot(mw, mh, S.dockAt); if (!q.overlap || Math.abs(q.x - spot.x) + Math.abs(q.y - spot.y) < 4) { const r = hitBox.getBoundingClientRect(); if (![...S.root.querySelectorAll('.hid-slot, .hand-me .card, .lanes .card')].some(n => { const b = n.getBoundingClientRect(); return Math.min(r.right, b.right) - Math.max(r.left, b.left) > 2 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 2; })) return; } S.dockAt = q; host.style.translate = q.x + 'px ' + q.y + 'px'; }, 800);
   // smooth shrink: from the middle of the table (new item) or from where the card was before
   const was = fresh ? { left: tr.left + tr.width / 2 - fw / 2, top: cy - fh / 2, width: fw } : prevBox;
-  if (was && card.animate && S.fx !== 'aus' && !host.classList.contains('peek') && (fresh || Math.abs(was.left - spot.x) + Math.abs(was.top - spot.y) > 6)) card.animate([{ transform: 'translate(' + (was.left - spot.x).toFixed(1) + 'px,' + (was.top - spot.y).toFixed(1) + 'px) scale(' + (was.width / fw).toFixed(3) + ')', opacity: fresh ? 0 : 1 }, { opacity: 1, offset: .25 }, { transform: getComputedStyle(card).transform, opacity: 1 }], { duration: 420, delay: fresh ? 260 : 0, fill: 'backwards', easing: 'cubic-bezier(.3,.7,.2,1)' });
+  if (was && card.animate && S.fx !== 'aus' && !host.classList.contains('peek') && (fresh || Math.abs(was.left - spot.x) + Math.abs(was.top - spot.y) > 6)) card.animate([{ transform: 'translate(' + (was.left - spot.x).toFixed(1) + 'px,' + (was.top - spot.y).toFixed(1) + 'px) scale(' + (was.width / fw).toFixed(3) + ')', opacity: fresh ? 0 : 1 }, { opacity: 1, offset: .25 }, { transform: getComputedStyle(card).transform, opacity: 1 }], { duration: 420, delay: fresh ? 260 : 0, fill: 'backwards', easing: EASE.out });
   if (o.type !== 'hand') {
     const srcEl = S.el.table.querySelector('[data-fx="' + (it.originId || it.sourceId || it.cardId) + '"]');
     if (srcEl) { srcEl.classList.add('stage-src'); srcEl.style.setProperty('--sg', o.col); }
@@ -4590,7 +4599,7 @@ function snapBack(D) {
   const g = D.ghost; if (!g) return;
   if (!S.fxOn || !g.animate) { g.remove(); return; }
   const o = aimOrigin(D);
-  const a = g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: 'translate(' + (o.x - 40) + 'px,' + (o.y - 30) + 'px) scale(.6)', opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.2,.85,.3,1)', fill: 'forwards' });
+  const a = g.animate([{ transform: g.style.transform, opacity: 1 }, { transform: 'translate(' + (o.x - 40) + 'px,' + (o.y - 30) + 'px) scale(.6)', opacity: 0 }], { duration: 240, easing: EASE.out, fill: 'forwards' });
   a.onfinish = () => g.remove(); a.oncancel = () => g.remove(); setTimeout(() => g.remove(), 450);   // Rueckfall: Animation kann ausbleiben (Tab im Hintergrund, skipFx)
   S.anims.push(a);
 }
@@ -4693,8 +4702,12 @@ function ghostOf(node, rect) {
   g.style.cssText += ';position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;margin:0;z-index:80;pointer-events:none;transform:none;transition:none';
   S.el.fx.appendChild(g); return g;
 }
+function shadeOn(g, kind, kf, opt) {   // dim / flash overlay on a ghost card: only its opacity animates
+  const host = g.querySelector('.card') || g, o = h('i', { class: 'fxshade ' + kind }); host.appendChild(o);
+  track(o.animate(kf, Object.assign({ fill: 'both' }, opt)));
+}
 function animGhost(g, kf, opt) {
-  const a = g.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)' }, opt));
+  const a = g.animate(kf, Object.assign({ fill: 'both', easing: EASE.out }, opt));
   a.addEventListener('finish', () => g.remove()); a.addEventListener('cancel', () => g.remove());
   return track(a);
 }
@@ -4722,7 +4735,7 @@ function slideEl(el, from, dur) {
   if (!el || !el.animate || !from) return; const to = el.getBoundingClientRect(); if (!to.width || !from.width) return;
   const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2);
   if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return; if (Math.hypot(dx, dy) > 700) return;
-  track(el.animate([{ translate: dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px' }, { translate: '0px 0px' }], { duration: dur || 260, easing: 'cubic-bezier(.2,.8,.25,1)' }));
+  track(el.animate([{ translate: dx.toFixed(1) + 'px ' + dy.toFixed(1) + 'px' }, { translate: '0px 0px' }], { duration: dur || 260, easing: EASE.out }));
 }
 function flipAnim(el, from, o) {
   o = o || {};
@@ -4739,7 +4752,7 @@ function flipAnim(el, from, o) {
   const far = Math.hypot(dx, dy) > 40;
   let kf;
   if (o.reveal) kf = [{ transform: T(1), opacity: 0, offset: 0 }, { transform: T(.45), opacity: 0, offset: .42 }, { transform: T(.35), opacity: 1, offset: .5 }];
-  else if (far && fxFull()) kf = [{ transform: T(1), opacity: o.pop ? 0 : 1, offset: 0, filter: 'drop-shadow(0 .2em .3em rgba(0,0,0,.3))' }, { transform: T(.5) + ' scale(1.14)', opacity: 1, offset: .5, filter: 'drop-shadow(0 .9em .9em rgba(0,0,0,.5))' }];
+  else if (far && fxFull()) kf = [{ transform: T(1), opacity: o.pop ? 0 : 1, offset: 0 }, { transform: T(.5) + ' scale(1.14)', opacity: 1, offset: .5 }];
   else kf = [{ transform: T(1), opacity: o.pop ? 0 : 1, offset: 0 }];
   // Nur eine visuelle Kopie fliegt (Fx-Ebene, pointer-events: none); das echte Element bleibt unsichtbar an seiner Zielposition und ist sofort anklickbar/antippbar
   const gh = el.cloneNode(true); gh.removeAttribute('data-fx'); gh.classList.remove('dragging', 'flying', 'flyhid'); gh.classList.add('ghost', 'flyghost');
@@ -4761,10 +4774,10 @@ function floatText(text, cls, rect, delay, big) {
   f.style.left = (rect.left + rect.width / 2) + 'px'; f.style.top = (dmg ? rect.top - 2 : rect.top + rect.height / 2) + 'px';
   S.el.fx.appendChild(f);
   const kf = dmg ? [{ transform: 'translate(-50%,-70%) scale(.5)', opacity: 0, offset: 0 }, { transform: 'translate(-50%,-105%) scale(1.3)', opacity: 1, offset: .18 },
-    { transform: 'translate(-50%,-115%) scale(1)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-165%) scale(1)', opacity: 0, offset: 1 }]
+    { transform: 'translate(-50%,-115%) scale(1)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,-165%) scale(1)', opacity: 0, offset: 1 }]
     : [{ transform: 'translate(-50%,-50%) scale(.5)', opacity: 0, offset: 0 }, { transform: 'translate(-50%,-90%) scale(1.25)', opacity: 1, offset: .2 },
       { transform: 'translate(-50%,-110%) scale(1)', opacity: 1, offset: .65 }, { transform: 'translate(-50%,-140%) scale(1)', opacity: 0, offset: 1 }];
-  const a = f.animate(kf, { duration: big ? 1300 : 950, delay, fill: 'both', easing: EASE.out });
+  const a = f.animate(kf, { duration: /^[-+✖]/.test(String(text)) ? (big ? 650 : 600) : (big ? 900 : 800), delay, fill: 'both', easing: EASE.out });   // bare numbers leave fast; words stay readable
   if (dmg && big) screenPulse([255, 70, 50], delay); else if (/\bgood\b|\bheal\b/.test(cls || '') && big) screenPulse([255, 215, 110], delay);
   a.addEventListener('finish', () => f.remove()); a.addEventListener('cancel', () => f.remove()); track(a);
 }
@@ -4774,13 +4787,12 @@ function screenPulse(col, delay) { // dezentes Rand-Aufleuchten bei grossen Tref
 }
 function hitFx(el, delay, good) {
   const c = el.querySelector('.card') || el; if (!c.animate) return;
-  track(c.animate([{ filter: 'brightness(2.2) saturate(1.6)', offset: 0 }, { filter: 'brightness(1.25)', offset: .36 }, { filter: 'none', offset: 1 }], { duration: 420, delay, easing: EASE.out }));
+  const fl = h('div', { class: good ? 'hitflash good' : 'hitflash' }); c.appendChild(fl);
+  const fa = fl.animate([{ opacity: 0 }, { opacity: .6, offset: .2 }, { opacity: 0 }], { duration: MT.slow, delay, fill: 'both', easing: EASE.out }); fa.addEventListener('finish', () => fl.remove()); fa.addEventListener('cancel', () => fl.remove()); track(fa);
   if (!good) {
     const base = getComputedStyle(c).transform; const bt = base && base !== 'none' ? base + ' ' : '';
     track(c.animate([{ transform: bt + 'translateX(0)' }, { transform: bt + 'translateX(-5px)', offset: .15 }, { transform: bt + 'translateX(5px)', offset: .35 },
-      { transform: bt + 'translateX(-3px)', offset: .55 }, { transform: bt + 'translateX(2px)', offset: .75 }, { transform: bt + 'translateX(0)' }], { duration: 380, delay }));
-    const fl = h('div', { class: 'hitflash' }); c.appendChild(fl);
-    const a = fl.animate([{ opacity: .5 }, { opacity: 0 }], { duration: 380, delay, fill: 'both' }); a.addEventListener('finish', () => fl.remove()); a.addEventListener('cancel', () => fl.remove()); track(a);
+      { transform: bt + 'translateX(-3px)', offset: .55 }, { transform: bt + 'translateX(2px)', offset: .75 }, { transform: bt + 'translateX(0)' }], { duration: MT.base, delay }));
   }
 }
 function tableCenter() { const r = S.el.table.getBoundingClientRect(); return { left: r.left + r.width / 2, top: r.top + r.height / 2, width: 0, height: 0, tr: r }; }
@@ -4790,7 +4802,7 @@ function banner(text, cls, delay, icon) {
   b.style.left = (tr.left + tr.width / 2) + 'px'; b.style.top = (tr.top + tr.height * 0.42) + 'px';
   S.el.fx.appendChild(b);
   const a = b.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.6)', offset: 0 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1.04)', offset: .16 },
-    { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.1)', offset: 1 }], { duration: 1150, delay, fill: 'both', easing: 'ease-out' });
+    { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .75 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.1)', offset: 1 }], { duration: 1100, delay, fill: 'both', easing: EASE.out });
   a.addEventListener('finish', () => b.remove()); a.addEventListener('cancel', () => b.remove()); track(a);
 }
 // Schmales Phasen-Banner oben am Tisch ("Dein Zug – Beginn-Phase"); verdeckt weder Karten noch Knoepfe
@@ -4862,13 +4874,14 @@ function castFx(node, from, trashRect, delay, kt) { // Zauber: gross in die Mitt
   const kk = k / (clamp(clamp(window.innerHeight * 0.34, 140, 270) / from.height, 1, 4)), sw = mr.width * kk * 1.05, sh = mr.height * kk * 1.05;
   S.stageRect = { left: tb.left + tb.width / 2 - sw / 2, top: cyAbs - sh / 2, width: sw, height: sh, below: true };
   const tx = trashRect ? ctr(trashRect).x - fc.x : cx, ty = trashRect ? ctr(trashRect).y - fc.y : cy;
-  const total = 700 + 800 * (kt || .6); const a = 380 / total, b = (380 + 220 * (kt || .6) + 200) / total, c2 = (380 + 800 * (kt || .6)) / total;
+  const total = 520 + 420 * (kt || .6); const a = MT.base / total, b = (MT.base + 160) / total, c2 = (total - MT.base) / total;
   animGhost(g, [
-    { transform: 'none', filter: 'none', opacity: 1, offset: 0 },
-    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + k.toFixed(2) + ')', filter: 'none', opacity: 1, offset: a },
-    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + (k * 1.05).toFixed(2) + ')', filter: 'brightness(1.8) drop-shadow(0 0 18px #ffe9a0)', opacity: 1, offset: b },
-    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + k.toFixed(2) + ')', filter: 'brightness(1.1)', opacity: 1, offset: c2 },
-    { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(.4)', filter: 'brightness(.8)', opacity: 0, offset: 1 }], { duration: total, delay });
+    { transform: 'none', opacity: 1, offset: 0 },
+    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + k.toFixed(2) + ')', opacity: 1, offset: a },
+    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + (k * 1.05).toFixed(2) + ')', opacity: 1, offset: b },
+    { transform: 'translate(' + cx + 'px,' + cy + 'px) scale(' + k.toFixed(2) + ')', opacity: 1, offset: c2 },
+    { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(.4)', opacity: 0, offset: 1 }], { duration: total, delay });
+  shadeOn(g, 'flash', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: a }, { opacity: .55, offset: b }, { opacity: 0, offset: c2 }, { opacity: 0, offset: 1 }], { duration: total, delay });
   return total;
 }
 function fadeChips(nd, delay, dur) { const c = nd.querySelector('.howchips'); if (c && c.animate) track(c.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: .93 }, { opacity: 0, offset: 1 }], { duration: Math.max(300, dur), delay, fill: 'forwards' })); }
@@ -4898,7 +4911,7 @@ function landGhost(nd, el, lr, f0, o) {
   const kf = o.hold > 0 ? [{ transform: o.T(f0[0], f0[1], f0[2]), opacity: 1, offset: 0 }, { transform: o.T(o.cx, o.cy, o.fit), opacity: 1, offset: o.fly / o.total }, { transform: o.T(o.cx, o.cy, 1.04 * o.fit), opacity: 1, offset: (o.fly + o.hold) / o.total }, { transform: o.T(lc.x, lc.y, ls), opacity: 1, offset: 1 }]
     : [{ transform: o.T(f0[0], f0[1], f0[2]), opacity: 1, offset: 0 }, { transform: o.T((f0[0] + lc.x) / 2, Math.min(f0[1], lc.y) - 36, Math.max(.35, (f0[2] + ls) / 2 * 1.5)), opacity: 1, offset: .5 }, { transform: o.T(lc.x, lc.y, ls), opacity: 1, offset: 1 }];
   if (o.delay > 30) { kf[0] = Object.assign({}, kf[0], { opacity: 0 }); kf.splice(1, 0, Object.assign({}, kf[0], { opacity: 1, offset: .003 })); }   // wartet hinter einem offenen Showcase: erst sichtbar, wenn er dran ist
-  const a = nd.animate(kf, { duration: o.total, delay: o.delay, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)' });
+  const a = nd.animate(kf, { duration: o.total, delay: o.delay, fill: 'both', easing: EASE.out });
   const done = () => { nd.remove(); unhide(); }; a.addEventListener('finish', done); a.addEventListener('cancel', done); track(a);
 }
 function centerRect(w, hh) { const tb = S.el.table.getBoundingClientRect(); return { left: tb.left + tb.width / 2 - w / 2, top: tb.top + tb.height * 0.45 - hh / 2, width: w, height: hh }; }
@@ -4929,28 +4942,33 @@ function fxArrow(from, toEl, delay, dur) {
   const a = svg.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .85 }, { opacity: 0, offset: 1 }], { duration: dur, delay, fill: 'both' });
   a.addEventListener('finish', () => svg.remove()); a.addEventListener('cancel', () => svg.remove()); track(a);
 }
+// overlay glow: static box-shadow on its own element, only its opacity / scale animate (no repaint per frame)
+function glowOn(host, delay, col, dur, cls) {
+  const g = h('i', { class: 'fxglow ' + (cls || '') }); g.style.setProperty('--gc', 'rgb(' + col.join(',') + ')'); host.appendChild(g);
+  const a = g.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)', offset: .25 }, { opacity: .8, offset: .65 }, { opacity: 0, transform: 'scale(1.04)' }], { duration: dur, delay, fill: 'both', easing: EASE.out });
+  a.addEventListener('finish', () => g.remove()); a.addEventListener('cancel', () => g.remove()); track(a);
+}
 function srcGlow(el, delay, col) { // Quelle eines Triggers leuchtet auf
-  const c = el.querySelector('.card') || el; if (!c.animate) return; const rc = col.join(',');
-  track(c.animate([{ boxShadow: '0 0 0 0 rgba(' + rc + ',0)', filter: 'none', offset: 0 }, { boxShadow: '0 0 0 .3em rgba(' + rc + ',.95), 0 0 2.4em .8em rgba(' + rc + ',.85)', filter: 'brightness(1.45)', offset: .3 },
-    { boxShadow: '0 0 0 .2em rgba(' + rc + ',.6), 0 0 1.4em .4em rgba(' + rc + ',.5)', filter: 'brightness(1.2)', offset: .7 }, { boxShadow: '0 0 0 0 rgba(' + rc + ',0)', filter: 'none', offset: 1 }], { duration: 1100, delay }));
+  const c = el.querySelector('.card') || el; if (!c.animate) return;
+  glowOn(c, delay, col, 900);
   const r = el.getBoundingClientRect(); EFX.impact(r.left + r.width / 2, r.top + r.height / 2, col, { delay: delay + 60, n: 8 });
 }
 function pulseLane(id, delay) {
   const n = S.root.querySelector('.bf[data-bf="' + id + '"]'); if (!n || !n.animate) return;
-  track(n.animate([{ boxShadow: '0 0 0 0 rgba(255,211,90,0)' }, { boxShadow: '0 0 0 4px #ffd35a, 0 0 36px rgba(255,211,90,.8)', offset: .4 }, { boxShadow: '0 0 0 0 rgba(255,211,90,0)' }], { duration: 900, delay }));
+  glowOn(n, delay, [255, 211, 90], 900, 'lane');
 }
 
 function slamFx(el, delay, rect) { // Karte landet: kurzes Aufstampfen + Staub + leichtes Beben
   if (!fxFull() || !el) return;
   const c = el.querySelector('.card') || el; const r = rect || el.getBoundingClientRect();
-  if (c.animate) track(c.animate([{ scale: '1.32', translate: '0 -1.1em', filter: 'brightness(1.7)', offset: 0 }, { scale: '.95', translate: '0 .12em', filter: 'brightness(1.12)', offset: .42 }, { scale: '1.02', translate: '0 -.1em', filter: 'brightness(1.03)', offset: .68 }, { scale: '1', translate: '0 0', filter: 'none', offset: 1 }], { duration: 440, delay, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'backwards' }));
+  if (c.animate) track(c.animate([{ scale: '1.32', translate: '0 -1.1em', offset: 0 }, { scale: '.95', translate: '0 .12em', offset: .42 }, { scale: '1.02', translate: '0 -.1em', offset: .68 }, { scale: '1', translate: '0 0', offset: 1 }], { duration: 440, delay, easing: EASE.out, fill: 'backwards' }));
   burstAt(r, { n: 12, color: [220, 200, 150], speed: 2.4, dir: Math.PI / 2 * 3, spread: 3.2, g: .05, life: 26, size: 2.4 }, delay + 140);
   { const x = r.left + r.width / 2, y = r.top + r.height * .9, w = r.width; EFX.add({ dur: 460, draw(cx, k) { cx.strokeStyle = 'rgba(255,236,190,' + (.7 * (1 - k)).toFixed(2) + ')'; cx.lineWidth = 3 * (1 - k) + .6; cx.beginPath(); cx.ellipse(x, y, w * (.4 + 1.1 * k), w * (.1 + .3 * k), 0, 0, 6.283); cx.stroke(); } }, delay + 150); }
   const t = S.el.table; if (t && t.animate) track(t.animate([{ translate: '0 0' }, { translate: '0 3px', offset: .3 }, { translate: '0 -2px', offset: .6 }, { translate: '0 0' }], { duration: 240, delay: delay + 120 }));
 }
 function lungeFx(id, dir, delay) { // Angreifer rueckt kurz zum Schlachtfeld-Zentrum vor
   if (!fxFull()) return; const n = S.root.querySelector('[data-fx="' + id + '"] .card'); if (!n || !n.animate) return;
-  track(n.animate([{ translate: '0 0', scale: '1' }, { translate: '0 ' + (dir * 26) + 'px', scale: '1.12', offset: .38 }, { translate: '0 ' + (dir * 22) + 'px', scale: '1.08', offset: .6 }, { translate: '0 0', scale: '1' }], { duration: 640, delay, easing: 'cubic-bezier(.3,.7,.3,1)' }));
+  track(n.animate([{ translate: '0 0', scale: '1' }, { translate: '0 ' + (dir * 26) + 'px', scale: '1.12', offset: .38 }, { translate: '0 ' + (dir * 22) + 'px', scale: '1.08', offset: .6 }, { translate: '0 0', scale: '1' }], { duration: 640, delay, easing: EASE.out }));
 }
 function flipReveal(nd, delay, at, dur) { // verdeckte Karte dreht sich auf (Rueckseite -> Vorderseite)
   const card = nd.firstChild; if (!card || !card.animate) return;
@@ -4993,8 +5011,9 @@ function pileLand(zone, pi, delay) { // Ablage/Deck bekommt die Karte: Stapel fe
 }
 function dissolveFx(rect, defId, delay, dur) { // Verbannen: Karte loest sich in Licht auf
   const nd = cardGhost(defId, rect, 'hand'); const col = defRgb(defId), rc = col.join(',');
-  const kfs = [{ transform: nd._T(rect, 1), opacity: 1, filter: 'none', offset: 0 }, { transform: nd._T(rect, 1.03), opacity: 1, filter: 'brightness(1.9) saturate(.6)', offset: .3 },
-    { transform: nd._T(rect, 1.1), opacity: .55, filter: 'brightness(2.6) saturate(.3) blur(2px)', offset: .65 }, { transform: nd._T(rect, 1.2), opacity: 0, filter: 'brightness(3) blur(6px)', offset: 1 }];
+  const kfs = [{ transform: nd._T(rect, 1), opacity: 1, offset: 0 }, { transform: nd._T(rect, 1.03), opacity: 1, offset: .3 },
+    { transform: nd._T(rect, 1.1), opacity: .55, offset: .65 }, { transform: nd._T(rect, 1.2), opacity: 0, offset: 1 }];
+  shadeOn(nd, 'banish', [{ opacity: 0, offset: 0 }, { opacity: .6, offset: .3 }, { opacity: .9, offset: 1 }], { duration: dur || 900, delay });
   const g = nd.animate(kfs, { duration: dur || 900, delay, fill: 'both', easing: 'ease-in' }); g.addEventListener('finish', () => nd.remove()); g.addEventListener('cancel', () => nd.remove()); track(g);
   burstAt(rect, { n: 26, color: col, speed: 2.2, g: -.05, life: 44, size: 2.6, dir: Math.PI * 1.5, spread: 3.4 }, delay + 200); EFX.impact(rect.left + rect.width / 2, rect.top + rect.height / 2, col, { delay: delay + 260, n: 10 });
   void rc; floatText('Banished', 'stun', rect, delay + 250);
@@ -5004,7 +5023,7 @@ function flyCard(defId, from, to, delay, o) { // Karte (oder Rueckseite) fliegt 
   const end = shrinkRect(to, o.fit || 1), mid = { left: (from.left + end.left) / 2, top: Math.min(from.top, end.top) - 30, width: (from.width + end.width) / 2, height: (from.height + end.height) / 2 };
   const rot = o.rot == null ? (Math.random() * 10 - 5) : o.rot;
   const kfs = [{ transform: nd._T(from, 1), opacity: 1, offset: 0 }, { transform: nd._T(mid, 1.12), opacity: 1, offset: .5 }, { transform: nd._T(end, 1, rot), opacity: o.fadeEnd === false ? 1 : 1, offset: .88 }, { transform: nd._T(end, o.under ? .9 : 1, rot), opacity: 0, offset: 1 }];
-  const a = nd.animate(kfs, { duration: dur, delay, easing: 'cubic-bezier(.25,.8,.3,1)', fill: 'both' }); a.addEventListener('finish', () => nd.remove()); a.addEventListener('cancel', () => nd.remove()); track(a);
+  const a = nd.animate(kfs, { duration: dur, delay, easing: EASE.out, fill: 'both' }); a.addEventListener('finish', () => nd.remove()); a.addEventListener('cancel', () => nd.remove()); track(a);
   if (o.flip) flipReveal(nd, delay, dur * .15, dur * .4);
   return dur;
 }
@@ -5027,7 +5046,7 @@ function revealFx(ev, delay, hold) { // Aufgedeckte Karten gross in der Mitte, f
     const from = ev.from === 'hand' ? (ev.player === S.view.me ? handRect() : oppHandRect(ev.player)) : zoneRectOf('deck', ev.player, null, null);
     const fx = from ? from.left + from.width / 2 : x, fy = from ? from.top + from.height / 2 : cy;
     flipReveal(nd, delay + i * 120, 380, 420);
-    const a = nd.animate([{ transform: T(fx, fy, .25), opacity: 0, offset: 0 }, { transform: T(x, cy, 1), opacity: 1, offset: 360 / dur }, { transform: T(x, cy, 1.04), opacity: 1, offset: (360 + hold) / dur }, { transform: T(x, cy + 30, .8), opacity: 0, offset: 1 }], { duration: dur, delay: delay + i * 120, fill: 'both', easing: 'cubic-bezier(.22,.8,.3,1)' });
+    const a = nd.animate([{ transform: T(fx, fy, .25), opacity: 0, offset: 0 }, { transform: T(x, cy, 1), opacity: 1, offset: 360 / dur }, { transform: T(x, cy, 1.04), opacity: 1, offset: (360 + hold) / dur }, { transform: T(x, cy + 30, .8), opacity: 0, offset: 1 }], { duration: dur, delay: delay + i * 120, fill: 'both', easing: EASE.out });
     a.addEventListener('finish', () => nd.remove()); a.addEventListener('cancel', () => nd.remove()); track(a);
   });
   const pl = h('div', { class: 'reveal-plate' }, kindIcon('draw', 18), h('span', null, lab + ' – ' + cards.map(c => c.name || ci(c.defId).name).join(', ')));
@@ -5052,7 +5071,7 @@ function revealCountSeq(ev, dmg, delay, P, srcRect, tgtRect) {
   let bx = src.left + src.width / 2, by = src.top - bs * .35;
   if (by - bs / 2 < 4 || (by + bs / 2 > cy - ch / 2 && by - bs / 2 < cy + ch / 2 && bx + bs / 2 > cx - row / 2 && bx - bs / 2 < cx + row / 2)) { by = src.top + src.height + bs * .3; if (by - bs / 2 < cy + ch / 2 && by + bs / 2 > cy - ch / 2) by = cy + ch / 2 + bs * .75; }
   bx = clamp(bx, bs, W - bs); by = clamp(by, bs / 2 + 4, H - bs / 2 - 4);
-  const layer = S.el.fx, anim = (el, kf, o) => track(el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.22,.8,.3,1)' }, o)));
+  const layer = S.el.fx, anim = (el, kf, o) => track(el.animate(kf, Object.assign({ fill: 'both', easing: EASE.out }, o)));
   const gone = (el, at) => { const a = anim(el, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 * s, delay: delay + at, fill: 'forwards', composite: 'replace' }); a.addEventListener('finish', () => el.remove()); };
   const srcName = revealReason(ev), label = cnt.label || 'match';
   const plate = h('div', { class: 'ghost rc-plate', 'data-rc': 'plate' }, (srcName ? srcName + ': ' : '') + '+' + per + ' for every ' + label + ' card');
@@ -5080,7 +5099,7 @@ function revealCountSeq(ev, dmg, delay, P, srcRect, tgtRect) {
       const T = (dx, dy, k) => 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')', tot = (RC.pop + RC.fly) * s;
       const a = anim(one, [{ opacity: 0, transform: T(0, 0, .2) }, { opacity: 1, transform: T(0, -6, 1.45), offset: .2 }, { opacity: 1, transform: T(0, -10, 1.1), offset: RC.pop / (RC.pop + RC.fly) }, { opacity: 1, transform: T(bx - px, by - py, .6) }], { duration: tot, delay: delay + at, easing: 'cubic-bezier(.5,0,.6,1)' });
       a.addEventListener('finish', () => one.remove()); a.addEventListener('cancel', () => one.remove());
-      rcTimer(() => { total += per; num.textContent = String(total); badge.setAttribute('data-n', String(total)); anim(badge, [{ scale: '1.35', filter: 'brightness(1.8)' }, { scale: '1', filter: 'none' }], { duration: 300 * s, fill: 'none' }); sfx('trigger', 0, {}); }, delay + at + tot);
+      rcTimer(() => { total += per; num.textContent = String(total); badge.setAttribute('data-n', String(total)); anim(badge, [{ scale: '1.35' }, { scale: '1' }], { duration: 300 * s, fill: 'none' }); sfx('trigger', 0, {}); }, delay + at + tot);
     }
     gone(nd, P.sum + 250 * s);
   });
@@ -5091,7 +5110,7 @@ function revealCountSeq(ev, dmg, delay, P, srcRect, tgtRect) {
     anim(badge, [{ scale: '1' }, { scale: '1.5' }, { scale: '1.15' }], { duration: 400 * s, fill: 'forwards' });
   }, delay + P.sum);
   if (amount && tgtRect && tgtRect.width) {
-    const to = ctr(tgtRect), col = [190, 130, 255];
+    const to = ctr(tgtRect), col = [255, 90, 77];
     const orb = h('div', { class: 'ghost rc-orb', 'data-rc': 'shot' }, String(amount)); layer.appendChild(orb);
     const T = (x, y, k) => 'translate(' + x + 'px,' + y + 'px) translate(-50%,-50%) scale(' + k + ')';
     const a = anim(orb, [{ opacity: 0, transform: T(bx, by, .6) }, { opacity: 1, transform: T(bx, by - 8, 1.25), offset: .15 }, { opacity: 1, transform: T(to.x, to.y, 1) }], { duration: RC.shot * s, delay: delay + P.shot, easing: 'cubic-bezier(.55,0,.8,.6)' });
@@ -5112,7 +5131,7 @@ function lookFx(ev, delay, hold) { // Gegner (oder du) sieht sich Karten an: Kar
     const nd = backEl('show'); nd.classList.add('ghost'); nd.style.cssText += ';position:fixed;left:0;top:0;margin:0;z-index:85;pointer-events:none;--cw:' + w + 'px'; S.el.fx.appendChild(nd);
     const x = tb.left + tb.width / 2 - total / 2 + i * (w + gap) + w / 2, W = nd.offsetWidth || w, H = nd.offsetHeight || hh, rot = (i - (n - 1) / 2) * 4;
     const T = (px, py, sc, r) => 'translate(' + (px - W / 2) + 'px,' + (py - H / 2) + 'px) rotate(' + r + 'deg) scale(' + sc + ')';
-    const a = nd.animate([{ transform: T(fx0, fy0, .3, 0), opacity: 0, offset: 0 }, { transform: T(x, cy, 1, rot), opacity: 1, offset: 380 / dur }, { transform: T(x, cy - 6, 1.05, rot * 1.3), opacity: 1, offset: .55 }, { transform: T(x, cy, 1.03, rot), opacity: 1, offset: (380 + hold) / dur }, { transform: T(fx0, fy0, .3, 0), opacity: 0, offset: 1 }], { duration: dur, delay: delay + i * 90, fill: 'both', easing: 'cubic-bezier(.3,.7,.3,1)' });
+    const a = nd.animate([{ transform: T(fx0, fy0, .3, 0), opacity: 0, offset: 0 }, { transform: T(x, cy, 1, rot), opacity: 1, offset: 380 / dur }, { transform: T(x, cy - 6, 1.05, rot * 1.3), opacity: 1, offset: .55 }, { transform: T(x, cy, 1.03, rot), opacity: 1, offset: (380 + hold) / dur }, { transform: T(fx0, fy0, .3, 0), opacity: 0, offset: 1 }], { duration: dur, delay: delay + i * 90, fill: 'both', easing: EASE.out });
     a.addEventListener('finish', () => nd.remove()); a.addEventListener('cancel', () => nd.remove()); track(a);
   }
   const lsrc = revealReason(ev);
@@ -5188,7 +5207,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     } catch (e) { S.fxErr = e; }
     return info;
   }
-  const kt = opp ? kk() : 1, OW = ms => opp ? Math.round(ms * 1.6 * Math.max(.4, kt)) : ms;
+  const backlog = S.vq.length > 3 ? .45 : S.vq.length > 1 ? .7 : 1;   // queue piles up: every beat gets shorter
+  const kt = opp ? kk() : 1, OW = ms => Math.round(ms * (opp ? clamp(kt, .6, 1.4) : 1) * backlog);
   const NL = S.loc, cur = {};
   S.root.querySelectorAll('[data-fx]').forEach(n => { if (!n.closest('.modal-back')) cur[n.getAttribute('data-fx')] = n; });   // Modal-Karten (Assign/Pile) teilen die Karten-id: nie als Flugziel
   const steps = [], flips = {}, rots = [];
@@ -5212,7 +5232,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const evStat = {}; statEvs.forEach(e => { evStat[e.cardId] = 1; });
   const deathAt = {}; let storyMs = 0;
   const dmgs = [], resolved = [], projCap = { n: opp && S.vq.length > 2 ? 0 : 4 };
-  const SH = { fly: opp ? 380 : 260, hold: opp ? Math.max(1300, Math.round(2300 * kt)) : 380 }, SH0 = SH;   // Gegnerkarte: ca. 2,5 s bei normalem Tempo
+  const SH = { fly: opp ? 380 : MT.base, hold: opp ? Math.max(1300, Math.round(2300 * kt)) : 380 }, SH0 = SH;   // Gegnerkarte: ca. 2,5 s bei normalem Tempo
   const swd = clamp(window.innerHeight * 0.27, 110, 230), cr = centerRect(swd, swd * 1.396);
   const tEl = t => S.root.querySelector('.card[data-card-id="' + t + '"]') || S.root.querySelector('.bf[data-target-id="' + t + '"] .bfc') || S.root.querySelector('.bf[data-target-id="' + t + '"]');
 
@@ -5247,7 +5267,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         const from = ff[id] || snap.rect[id];
         if (el && from) {
           const dur = opp ? Math.max(420, Math.round(750 * kt)) : 380;
-          const s = step(opp ? dur + 250 : 240, d => { sfx('move', d + 40, { pan: panOf(el) }); if (opp) pulseLane(nz, d + dur * .6); const tr = el.getBoundingClientRect(); if (tr.width) EFX.trail(ctr(from), ctr(tr), n.pi === v.me ? [100, 175, 255] : [255, 115, 105], { delay: d, dur: Math.max(260, dur * .9) }); }, 1); flips[id] = { from, step: s, dur };
+          const s = step(opp ? dur + 250 : 240, d => { sfx('move', d + 40, { pan: panOf(el) }); if (opp) pulseLane(nz, d + dur * .6); const tr = el.getBoundingClientRect(); if (tr.width) EFX.trail(ctr(from), ctr(tr), [92, 184, 255], { delay: d, dur: Math.max(260, dur * .9) }); }, 1); flips[id] = { from, step: s, dur };
           if (opp && n.card.controller !== v.me) { pushLast(n.card.defId, pn(n.card.controller) + ' moves ' + ci(n.card.defId).name + ' → ' + (nz === 'base' ? 'Base' : bfName(nz))); }
         }
       }
@@ -5258,10 +5278,11 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
           if (nz === 'trash' && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)) fxs().slash(from, d);
           const g = ghostOf(node, from), fc = ctr(from), tc = to ? ctr(to) : { x: fc.x, y: fc.y + 60 };
           const crumble = nz === 'trash' && EFX.on() && fxFull();
-          const kfs = crumble ? [{ transform: 'none', filter: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', filter: 'grayscale(1) brightness(.7)', opacity: 1, offset: .22 },
-            { transform: 'translate(0,14px) scale(.92,.62) rotate(-5deg)', filter: 'grayscale(1) brightness(.4)', opacity: 0, offset: .55 }, { transform: 'translate(0,16px) scale(.9,.55)', opacity: 0, offset: 1 }] :
-            [{ transform: 'none', filter: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', filter: 'grayscale(1) brightness(.7)', opacity: 1, offset: .35 },
-              { transform: 'translate(' + (tc.x - fc.x) + 'px,' + (tc.y - fc.y) + 'px) scale(.4) rotate(12deg)', filter: 'grayscale(1) brightness(.5)', opacity: 0, offset: 1 }];
+          const kfs = crumble ? [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', opacity: 1, offset: .22 },
+            { transform: 'translate(0,14px) scale(.92,.62) rotate(-5deg)', opacity: 0, offset: .55 }, { transform: 'translate(0,16px) scale(.9,.55)', opacity: 0, offset: 1 }] :
+            [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', opacity: 1, offset: .35 },
+              { transform: 'translate(' + (tc.x - fc.x) + 'px,' + (tc.y - fc.y) + 'px) scale(.4) rotate(12deg)', opacity: 0, offset: 1 }];
+          shadeOn(g, 'dead', [{ opacity: 0, offset: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: 1 }], { duration: 780, delay: d });
           animGhost(g, kfs, { duration: 780, delay: d });
           if (crumble) { EFX.shatter(from, defRgb(n.card.defId), { delay: d + 110 }); if (to) EFX.projectile(ctr(from), ctr(to), [170, 176, 196], { delay: d + 420, dur: 480, size: 5, arc: .1 }); }
           floatText('✖', 'death', from, d); sfx('death', d + 120, { pan: panX(from) }); burstAt(from, { n: 16, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 150);
@@ -5300,7 +5321,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const p = PL[id]; if (NL[id] || !p || !isBoardZone(p.zone) || !p.card.token) return;
     const node = snap.el[id], from = snap.rect[id]; if (!node || !from) return;
     if (combatRes && p.zone === combatRes) { combatDead.push({ id, node, from, to: null, defId: p.card.defId, pi: p.pi }); return; }
-    step(OW(150), d => { const g = ghostOf(node, from); animGhost(g, [{ transform: 'none', opacity: 1, filter: 'none', offset: 0 }, { transform: 'scale(.3)', opacity: 0, filter: 'brightness(2)', offset: 1 }], { duration: 420, delay: d }); }, 2, { fly: 450 });
+    step(OW(150), d => { const g = ghostOf(node, from); animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'scale(.3)', opacity: 0, offset: 1 }], { duration: 420, delay: d }); shadeOn(g, 'flash', [{ opacity: 0 }, { opacity: .8 }], { duration: 420, delay: d }); }, 2, { fly: 450 });
   });
   // Kampf wie in MTG Arena: Angreifer und Verteidiger stellen sich gegenueber und prallen aufeinander (Funken, Beben), Schadenszahlen und
   // Pfeile (wer wem wie viel) erscheinen an jeder Einheit, kurze Pause - erst dann zerfallen die Toten.
@@ -5308,29 +5329,29 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const bfn = S.root.querySelector('.bf[data-bf="' + combatRes + '"]'); const br = bfn && bfn.getBoundingClientRect();
     const ct = evNew.find(e => e.type === 'combatTotals' && e.to === combatRes), tp = ct && fxs().planTally(ct, sctx);
     const tally = tp ? step(OW(tp.dur), null, 1) : null; if (tally) tally.story = tp.dur;
-    const clash = step(OW(620), null, 1), pause = step(OW(560), null, 1.8), die = step(OW(420), null, 2);
+    const clash = step(OW(400), null, 1), pause = step(OW(40), null, 1.8), die = step(OW(300), null, 2);
     const dirOf = pi => pi === v.me ? -1 : 1;
     if (tally) tally.fn = d => {
-      tp.play(d, Math.max(300, clash.delay - d), die.delay);
+      tp.play(d, Math.max(300, clash.delay - d), clash.delay + 200);
       // the fallen stay on the table (static copy) until the clash takes over
       combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); animGhost(g, [{ opacity: 1 }, { opacity: 1 }], { duration: Math.max(1, clash.delay) }); });
       const alive = ct.sides.map(sd => ({ p: sd.player, n: sd.units.filter(u => NL[u.id] && isBoardZone(NL[u.id].zone)).length, t: sd.total }));
-      const [a, b] = alive; if (a && b) tp.win(die.delay + 80, a.n && !b.n ? a.p : b.n && !a.n ? b.p : a.t === b.t ? -1 : a.t > b.t ? a.p : b.p);
+      const [a, b] = alive; if (a && b) tp.win(Math.max(d, clash.delay - 140), a.n && !b.n ? a.p : b.n && !a.n ? b.p : a.t === b.t ? -1 : a.t > b.t ? a.p : b.p);
     };
     clash.fn = d => {
       const cx = br ? br.left + br.width / 2 : window.innerWidth / 2, cy = br ? br.top + br.height / 2 : window.innerHeight / 2;
-      const T = Math.max(900, die.delay - d + 360), up = (px, dir) => dir * px;
-      const lungeKf = dir => [{ translate: '0 0', offset: 0 }, { translate: '0 ' + up(36, dir) + 'px', offset: 240 / T }, { translate: '0 ' + up(26, dir) + 'px', offset: 330 / T }, { translate: '0 ' + up(26, dir) + 'px', offset: (T - 360) / T }, { translate: '0 0', offset: 1 }];
+      const T = Math.max(620, die.delay - d + 280), up = (px, dir) => dir * px;
+      const lungeKf = dir => [{ translate: '0 0', offset: 0 }, { translate: '0 ' + up(36, dir) + 'px', offset: 240 / T }, { translate: '0 ' + up(26, dir) + 'px', offset: 330 / T }, { translate: '0 ' + up(26, dir) + 'px', offset: (T - 240) / T }, { translate: '0 0', offset: 1 }];
       Object.keys(PL).forEach(id => { const pp = PL[id]; if (pp.zone !== combatRes || !pp.card || !pp.card.defId) return; const el = NL[id] && NL[id].zone === combatRes ? cur[id] : null; if (!el) return;
-        const c = el.querySelector('.card') || el; if (c.animate) track(c.animate(lungeKf(dirOf(pp.pi)), { duration: T, delay: d, easing: 'cubic-bezier(.3,.7,.3,1)' })); });
-      combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); const Y = up(36, dirOf(cd.pi)), Y2 = up(26, dirOf(cd.pi)), TT = Math.max(900, die.delay - d) + 640;
-        animGhost(g, [{ transform: 'none', filter: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,' + Y + 'px)', filter: 'brightness(1.5)', opacity: 1, offset: 240 / TT }, { transform: 'translate(0,' + Y2 + 'px)', filter: 'none', opacity: 1, offset: 330 / TT },
-          { transform: 'translate(0,' + Y2 + 'px)', filter: 'grayscale(.6) brightness(.8)', opacity: 1, offset: (die.delay - d + 60) / TT }, { transform: 'translate(0,' + (Y2 + 10) + 'px) scale(.94) rotate(-4deg)', filter: 'grayscale(1) brightness(.45)', opacity: 0, offset: Math.min(.98, (die.delay - d + 600) / TT) }, { opacity: 0, offset: 1 }], { duration: TT, delay: d }); });
-      EFX.impact(cx, cy, [255, 226, 160], { delay: d + 230, n: 34, big: true }); sfx('clash', d + 230, { pan: panX({ x: cx }), intensity: 0.8 });
+        const c = el.querySelector('.card') || el; if (c.animate) track(c.animate(lungeKf(dirOf(pp.pi)), { duration: T, delay: d, easing: EASE.out })); });
+      combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); const Y = up(36, dirOf(cd.pi)), Y2 = up(26, dirOf(cd.pi)), TT = Math.max(620, die.delay - d) + 420;
+        animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,' + Y + 'px)', opacity: 1, offset: 240 / TT }, { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: 330 / TT },
+          { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: Math.max(340, die.delay - d + 60) / TT }, { transform: 'translate(0,' + (Y2 + 10) + 'px) scale(.94) rotate(-4deg)', opacity: 0, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 0, offset: 1 }], { duration: TT, delay: d }); shadeOn(g, 'dead', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: Math.max(340, die.delay - d + 60) / TT }, { opacity: 1, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 1, offset: 1 }], { duration: TT, delay: d }); });
+      EFX.impact(cx, cy, [255, 226, 160], { delay: d + 200, n: 34, big: true }); sfx('clash', d + 230, { pan: panX({ x: cx }), intensity: 0.8 });
       if (S.el.table && S.el.table.animate) track(S.el.table.animate([{ translate: '0 0' }, { translate: '0 5px', offset: .25 }, { translate: '0 -4px', offset: .5 }, { translate: '0 2px', offset: .75 }, { translate: '0 0' }], { duration: 320, delay: d + 240 }));
       scenePulse(combatRes, 'combat', d + 240);
       let k = 0; Object.keys(combatEv).forEach(tid => { const ce = combatEv[tid]; const rect = (cur[tid] && cur[tid].getBoundingClientRect()) || snap.rect[tid]; if (!rect || !ce.amount) return;
-        const dl = d + 300 + (k++) * 70; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) { const pm = pv.computed && pv.computed[sid] && pv.computed[sid].might; dmgArrow(sr, rect, ce.src.length === 1 ? ce.amount : (pm != null ? pm : ''), dl - 40, 1100); } });
+        const dl = d + 240 + (k++) * 40; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) dmgArrow(sr, rect, '', dl - 120, MT.slow); });
         fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
     };
     die.fn = d => { combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
@@ -5379,7 +5400,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const loc = NL[it.cardId]; const to = loc && loc.zone === 'trash' ? pileRect('trash', loc.pi) : null;
     const outEv = evNew.find(e => (e.type === 'counter' || e.type === 'fizzle') && e.itemId === it.id), outcome = outEv ? (outEv.type === 'counter' ? 'countered' : 'fizzled') : 'resolved';
     S.chGhost = (S.chGhost || []).filter(g => g.until > Date.now()); if (outcome !== 'resolved' || (S.fxOn !== false && S.fx !== 'aus')) S.chGhost.push({ it, outcome, until: Date.now() + (outcome === 'resolved' ? 900 : 1900) });
-    const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 700 + 800 * kt });
+    const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 520 + 420 * kt });
+    rs.w = OW(MT.base + MT.fast);
     resolved.push({ it, step: rs });
     { const rl = (v.log || []).filter(e => e.n > prevLogN && !/^(phase|cost|pay|play|spell|ability|trigger|option|priority|chain)$/.test(e.kind || '')).slice(-2).map(e => e.text);
       S.chRes = { outcome, name: ci(it.defId).name, text: outcome === 'resolved' && evNew.some(e => e.type === 'reveal' && e.count && e.sourceId === it.cardId) ? 'Reveals cards, then counts them' : outcome === 'countered' ? 'the effect does not happen' : outcome === 'fizzled' ? 'no valid target any more' : rl.length ? rl.join(' · ') : (it.targets && it.targets.length ? 'Effect applied to ' + chTargetEls(it).map(t => t.name).join(', ') : 'Effect applied'), until: Date.now() + 3600 }; clearTimeout(S.chResT); S.chResT = setTimeout(() => { try { renderChain(); } catch (e) { /* ignore */ } }, 3700); try { if (!(v.chain || []).length) renderChain(); else { const hd = S.el.chain.querySelector('.ch-head'), re = chResultEl(); S.el.chain.querySelectorAll('.ch-result').forEach(n => n.remove()); if (hd && re) hd.after(re); chGhostSync(); } } catch (e) { /* ignore */ } }
@@ -5395,7 +5417,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       if (hw.kind === 'activate') { srcGlow(el, d, hexRgb(seatCol(hw.player))); floatText('⚡ ' + String(hw.ability || 'Ability').slice(0, 40), 'buff abil-pulse', r, d, true); }
       else if (hw.accelerated) { floatText('Ready!', 'buff ready-flash', r, d + 120, true); srcGlow(el, d + 120, [111, 240, 160]); }
       if (hw.kind === 'play' && hw.player === v.me && howNotable(hw)) howFloat(hw, r, d);
-    }, 1);
+    }, 1, { par: true });
   });
   // Ursachen sichtbar: statChange / effect / runeMana -> Quelle leuchtet, Strahl zum Ziel, "+1 Shield" mit Kurzerklaerung
   let nCause = 0, nRune = 0;
@@ -5404,8 +5426,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       step(OW(120), d => { sfx('rune_exhaust', d, {});
         const pe = S.el.table.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]') || S.root.querySelector('.pool[data-pool="' + (e.player === v.me ? 'me' : 'opp') + '"]');
         const to = (pe && pe.getBoundingClientRect().width && pe.getBoundingClientRect()) || zoneRectOf('runes', e.player, null, null), from = sctx.rectOf(e.sourceId) || zoneRectOf('runes', e.player, null, null);
-        if (to && from && nRune++ < 8) fxs().chip('rune', e.mode === 'recycle' ? '+1 ' + (e.domain || 'Power') : '+1 ⚡', from, to, d + nRune * 70, 520, () => { if (pe) hitFx(pe, 0, true); });
-      }, 1);
+        if (to && from && nRune++ < 8) fxs().chip('rune', e.mode === 'recycle' ? '+1 ' + (e.domain || 'Power') : '+1 ⚡', from, to, d + nRune * 60, MT.slow, () => { if (pe) hitFx(pe, 0, true); });
+      }, 1, { par: true });
       return;
     }
     if ((e.type !== 'statChange' && e.type !== 'effect') || nCause >= 4) return;
@@ -5419,6 +5441,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const srcEl = e.sourceId != null ? cur[e.sourceId] : null;
       if (srcEl) srcGlow(srcEl, d, col);
       const sr = srcEl && srcEl.getBoundingClientRect();
+      if (e.type === 'statChange') { if (e.sourceName) { const te = cur[tgt[0]], ar = te && te.getBoundingClientRect(); caption(why, d, 'effect', 1500, ar && ar.width ? ar : null); } return; }
       if (e.type !== 'statChange') tgt.forEach(t => {
         const te = cur[t]; if (!te) return; const tr = te.getBoundingClientRect(); if (!tr.width) return;
         if (sr && sr.width && te !== srcEl) { beamFx(ctr(sr), ctr(tr), col, d, 520); EFX.trail(ctr(sr), ctr(tr), col, { delay: d, dur: 480, w: 8 }); }
@@ -5428,7 +5451,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       sfx(e.delta < 0 ? 'death' : 'trigger', d + 300, {});
       const t0 = tgt.map(t => cur[t]).filter(Boolean)[0]; const ar = t0 && t0.getBoundingClientRect();
       caption(why, d, 'effect', 1500, ar && ar.width ? ar : null);
-    }, 1);
+    }, 1, { par: true });
   });
   const rcTg = {}; let rcStep = null;
   evNew.filter(e => e.type === 'reveal' && e.count).slice(0, 2).forEach(ev => {
@@ -5464,13 +5487,14 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   { const dm = storyDmg.length && fxs().planDamage(storyDmg, sctx);
     if (dm) { const s = step(OW(dm.dur), d => {
         const rv = resolved.find(x => storyDmg.some(e => e.sourceId === x.it.cardId));
-        const base = rv ? Math.max(d, rv.step.delay + 420) : d; dm.play(base); storyMs = Math.max(storyMs, base + dm.dur);
+        const base = rv ? Math.max(d, rv.step.delay + MT.base + MT.fast) : d; dm.play(base); storyMs = Math.max(storyMs, base + dm.dur);
         Object.keys(dm.hit).forEach(id => { deathAt[id] = base + dm.hit[id] + 260; });
         dm.items.forEach(it => { if (/^bf\d/.test(it.e.to || '')) scenePulse(it.e.to, 'damage', base + dm.hit[it.tid]); });
-      }, 1.5); s.story = dm.dur; }
+      }, 1.5); s.story = dm.dur;
+      if (statEvs.length) s.w = OW(Math.max(0, Math.max.apply(null, Object.values(dm.hit)) - MT.base)); }   // what follows starts once the hit has landed
     const st = statEvs.length && fxs().planStats(statEvs, sctx);
-    if (st) { const s = step(OW(st.dur), d => { st.play(d); storyMs = Math.max(storyMs, d + st.dur); }, storyDmg.length && statEvs[0].n > storyDmg[0].n ? 1.6 : 1.4); s.story = st.dur; }
-    evNew.filter(e => e.type === 'heal' && !(PL[e.targetIds[0]] && NL[e.targetIds[0]] && (PL[e.targetIds[0]].card.damage || 0) > (NL[e.targetIds[0]].card.damage || 0))).slice(0, 4).forEach(e => step(OW(90), d => { const r = sctx.rectOf(e.targetIds[0]); if (r) fxs().heal(r, e.amount, d); }, 1));
+    if (st) { const s = step(OW(MT.fast / 2), d => { st.play(d); storyMs = Math.max(storyMs, d + st.dur); }, storyDmg.length && statEvs[0].n > storyDmg[0].n ? 1.6 : 1.4); s.story = st.dur; }
+    evNew.filter(e => e.type === 'heal' && !(PL[e.targetIds[0]] && NL[e.targetIds[0]] && (PL[e.targetIds[0]].card.damage || 0) > (NL[e.targetIds[0]].card.damage || 0))).slice(0, 4).forEach(e => step(OW(90), d => { const r = sctx.rectOf(e.targetIds[0]); if (r) fxs().heal(r, e.amount, d); }, 1, { par: true }));
   }
   if (combatRes) combatFx();
   evNew.filter(e => e.type === 'hide' && e.to).slice(0, 3).forEach(e => {
@@ -5488,8 +5512,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       // Punkt fliegt vom Battlefield (erobert / gehalten) zur Punkteleiste
       const bfs = v.battlefields.filter(b => b.controller === i), won = bfs.find(b => { const pb = pv.battlefields.find(x => x.id === b.id); return pb && pb.controller !== i; }) || bfs.find(b => (b.units || []).some(u => u.controller === i)) || bfs[0];
       const bn = won && S.root.querySelector('.bf[data-bf="' + won.id + '"] .bfc'); const pt = n.querySelector('.pts'); const pr2 = (pt || n).getBoundingClientRect();
-      let arr = 0; if (EFX.on()) arr = EFX.dot(bn ? ctrOf(bn.getBoundingClientRect()) : ctrOf(centerRect(10, 10)), ctrOf(pr2), [255, 214, 90], { delay: d, dur: 620 }) || 0;
-      floatText('+' + dp + ' point' + (dp > 1 ? 's' : ''), 'score', pr, d + arr, true); fxs().chip('score', '★ +' + dp, bn ? bn.getBoundingClientRect() : centerRect(10, 10), pr2, d, Math.max(300, arr || 620)); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: 600, delay: d + arr, easing: 'ease-out' })); } }, 1);
+      let arr = 0; if (EFX.on()) arr = EFX.dot(bn ? ctrOf(bn.getBoundingClientRect()) : ctrOf(centerRect(10, 10)), ctrOf(pr2), [255, 214, 90], { delay: d, dur: 420 }) || 0;
+      fxs().chip('score', '★ +' + dp, bn ? bn.getBoundingClientRect() : centerRect(10, 10), pr2, d, 420); sfx('score', d + arr, { pan: panX(pr) }); burstAt(pr, { n: 34, color: [255, 214, 90], speed: 4.6, g: .06, life: 46, size: 3 }, d + arr); EFX.impact(pr2.left + pr2.width / 2, pr2.top + pr2.height / 2, [255, 214, 90], { delay: d + arr, n: 16 }); if (pt && pt.animate) track(pt.animate([{ transform: 'scale(2)', color: '#fff' }], { duration: MT.base, delay: d + arr, easing: EASE.out })); } }, 2.2);
   });
   v.battlefields.forEach(b => { // Erobern / Halten: Welle ueber das Battlefield in der Farbe des Kontrolleurs
     const pb = pv.battlefields.find(x => x.id === b.id); if (!pb || b.controller == null) return;
@@ -5550,7 +5574,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   else if (sd && psd && sd.combat && !psd.combat) step(0, d => banner('Combat – ' + bfName(sd.bf), 'sd', d, swordsIcon()), 0, { float: 900, min: t0 });
   evNew.filter(e => (e.type === 'conquer' || e.type === 'hold') && e.to).slice(0, 1).forEach(e => step(0, d => banner((e.player === v.me ? 'You' : pn(e.player)) + (e.type === 'conquer' ? (e.player === v.me ? ' conquer ' : ' conquers ') : (e.player === v.me ? ' hold ' : ' holds ')) + bfName(e.to), 'sd ' + e.type, d), 0, { float: 900, min: combatRes ? 1200 : t0 }));
   const CAP = { damage: 1, death: 1, score: 1, combat: 1, showdown: 1, control: 1 };
-  (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(rcStep && (e.kind === 'damage' || e.kind === 'death'))).slice(-3).forEach((e, i) => caption(e.text, 150 + i * 520, e.kind));
+  const shown = combatRes || storyDmg.length || rcStep;
+  (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(shown && (e.kind === 'damage' || e.kind === 'death' || e.kind === 'combat')) && e.kind !== 'score').slice(-1).forEach(e => caption(e.text, combatRes ? 1200 : 150, e.kind));
   (v.log || []).filter(e => e.n > prevLogN).slice(-12).forEach((e, i) => {   // Burn / XP / Show Off als Schwebetexte
     const tx = String(e.text || ''); let m;
     if ((m = /puts the top (\d+) card\(s\) of the deck into the trash/.exec(tx)) && e.player != null) { const r = pileRect('deck', e.player); if (r) { floatText('Burn ' + m[1], 'dmg', r, 120 + i * 80, true); sfx('death', 140 + i * 80); } }
@@ -5561,7 +5586,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   steps.sort((a, b) => a.prio - b.prio);
   const hasRv = evNew.some(e => e.type === 'reveal' || e.type === 'look');
   const budget = hasRv ? 1e9 : (opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100) + Math.min(4200, steps.reduce((a, s) => a + (s.story || 0), 0));   // story steps keep their time; the rest is compressed as before
-  let t = 0; steps.forEach(s => { s.delay = t; t += s.w; });
+  let t = 0; steps.forEach(s => { s.delay = t; if (!s.par) t += s.w; });
   const kk2 = t > budget ? budget / t : 1; steps.forEach(s => { s.delay *= kk2; });
   Object.keys(flips).forEach(k => { const f = flips[k]; if (f.step && !f.step.stage && !f.step.fly) f.step.fly = 600; });
   { const sw = stageSweep(steps); info.ms = Math.round(t * kk2) + sw.shift; }
@@ -5572,16 +5597,16 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
     if (f.from && !f.pop && stageHit(f.from, el.getBoundingClientRect())) return;   // kein Flug ueber einem offenen Showcase
     if (f.pop && f.from) { flipAnim(el, f.from, { delay, dur: f.dur || 400, pop: true }); return; }
-    if (f.pop) { track(el.animate([{ transform: 'scale(.2)', opacity: 0 }], { duration: 320, delay, fill: 'backwards', easing: 'cubic-bezier(.2,1.2,.4,1)' })); return; }
+    if (f.pop) { track(el.animate([{ transform: 'scale(.2)', opacity: 0 }], { duration: 320, delay, fill: 'backwards', easing: EASE.card })); return; }
     flipAnim(el, f.from, { delay, dur: f.dur || 320, reveal: f.reveal, backFrom: f.backFrom || f.reveal, backSize: f.backSize });
   });
   if (rots.some(r => r.el.closest('.runes'))) sfx(rots.some(r => r.el.closest('.runes') && r.ex) ? 'rune_exhaust' : 'rune_channel', 60);
-  rots.forEach(r => { const c = r.el.querySelector('.card'); if (!c) return; track(c.animate([{ transform: r.ex ? 'rotate(0deg)' : 'rotate(14deg)', filter: r.ex ? 'none' : 'saturate(.4) brightness(.7)' }], { duration: 300, easing: 'ease-out' })); });
+  rots.forEach(r => { const c = r.el.querySelector('.card'); if (!c) return; track(c.animate([{ transform: r.ex ? 'rotate(0deg)' : 'rotate(14deg)', filter: r.ex ? 'none' : 'saturate(.4) brightness(.7)' }], { duration: MT.base, easing: EASE.out })); });
   Object.keys(cur).forEach(key => {
     if (flips[key]) return;
     const fr = ff[key] || snap.rect[key]; if (!fr) return;
-    if (stageHit(fr, cur[key].getBoundingClientRect())) { slideEl(cur[key], fr, 260); return; }   // kein Geisterflug ueber einem offenen Showcase - das Element gleitet aber selbst an seinen Platz (nie hart springen)
-    flipAnim(cur[key], fr, { dur: 280, delay: 0 });
+    if (stageHit(fr, cur[key].getBoundingClientRect())) { slideEl(cur[key], fr, MT.base); return; }   // kein Geisterflug ueber einem offenen Showcase - das Element gleitet aber selbst an seinen Platz (nie hart springen)
+    flipAnim(cur[key], fr, { dur: MT.base, delay: 0 });
   });
   return info;
 }

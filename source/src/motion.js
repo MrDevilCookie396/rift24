@@ -51,5 +51,9 @@
     p = document.createElement('div'); p.className = 'statuspill'; p.setAttribute('role', 'status'); p.textContent = text; document.body.appendChild(p);
     p.__t = setTimeout(() => { p.classList.add('out'); setTimeout(() => p.remove(), 420); }, ms || 6000); return p;
   }
-  RB.Motion = { spring, flip, tick, status, off, springSamples };
+  // one timing scale / easing family / colour meaning, used by ui.js and fxstory.js (CSS twins: --m-* / --c-* in motion.css)
+  const T = { fast: 160, base: 280, slow: 520 };
+  const E = { out: 'cubic-bezier(.2,.8,.3,1)', spring: 'cubic-bezier(.34,1.38,.5,1)', io: 'cubic-bezier(.45,0,.25,1)' };
+  const C = { dmg: [255, 90, 77], buff: [111, 240, 160], banish: [184, 107, 255], move: [92, 184, 255], res: [255, 211, 90] };
+  RB.Motion = { spring, flip, tick, status, off, springSamples, T, E, C };
 })();

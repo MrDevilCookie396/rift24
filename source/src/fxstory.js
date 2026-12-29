@@ -6,14 +6,14 @@
 const RB = root.RB = root.RB || {};
 RB.FxStory = { create(X) {
   const { S, h, EFX } = X;
-  const CAP = 4200;                                   // ms: one story never runs longer
+  const CAP = 1600;                                   // ms: one story never runs longer (normal speed)
   const ctr = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   const rectAt = (x, y, w, hh) => ({ left: x - (w || 0) / 2, top: y - (hh || 0) / 2, width: w || 0, height: hh || 0 });
   const low = () => S.fx === 'aus';                   // Low graphics: numbers only
   const still = () => !S.fxOn;                        // reduced motion: numbers, nothing moves
   const plain = () => low() || still();
   const later = (fn, ms) => { (S.rcT = S.rcT || []).push(setTimeout(() => { try { fn(); } catch (e) { S.fxErr = e; } }, Math.max(0, ms))); };
-  const anim = (el, kf, o) => X.track(el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.22,.8,.3,1)' }, o)));
+  const anim = (el, kf, o) => X.track(el.animate(kf, Object.assign({ fill: 'both', easing: 'cubic-bezier(.2,.8,.3,1)' }, o)));
   const node = (cls, text, x, y) => { const n = h('div', { class: 'fxs ' + cls }, text == null ? null : String(text)); n.style.left = x + 'px'; n.style.top = y + 'px'; return n; };
   const T = (dx, dy, k) => 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')';
   // element that exists from `at` to `at+dur`
@@ -32,12 +32,12 @@ RB.FxStory = { create(X) {
   }
   function counter(cls, value, x, y, at) {
     const n = node('fxs-counter ' + cls, value, x, y); n.setAttribute('data-n', String(value));
-    later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n); if (!plain()) anim(n, [{ opacity: 0, transform: T(0, 0, .4) }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 180 }); else n.style.transform = T(0, 0, 1); }, at);
+    later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n); if (!plain()) anim(n, [{ opacity: 0, transform: T(0, 0, .4) }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 160 }); else n.style.transform = T(0, 0, 1); }, at);
     return {
       el: n, val: value,
       add(v) { this.val += v; this.set(this.val); },
-      set(v) { this.val = v; n.textContent = String(v); n.setAttribute('data-n', String(v)); if (!plain() && n.isConnected) anim(n, [{ scale: '1.4', filter: 'brightness(1.8)' }, { scale: '1', filter: 'none' }], { duration: 240, fill: 'none' }); },
-      close(t) { later(() => { if (!n.isConnected) return; const a = anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' }); a.addEventListener('finish', () => n.remove()); }, t); }
+      set(v) { this.val = v; n.textContent = String(v); n.setAttribute('data-n', String(v)); if (!plain() && n.isConnected) anim(n, [{ scale: '1.35' }, { scale: '1' }], { duration: 160, fill: 'none' }); },
+      close(t) { later(() => { if (!n.isConnected) return; const a = anim(n, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }); a.addEventListener('finish', () => n.remove()); }, t); }
     };
   }
   const speed = opp => { const q = S.vq.length; return (opp ? Math.max(.65, Math.min(1.1, X.kk())) : 1) * (q > 3 ? .4 : q > 1 ? .65 : 1); };
@@ -72,13 +72,13 @@ RB.FxStory = { create(X) {
     evs.slice(0, 10).forEach(e => {
       const tid = (e.targetIds || [])[0], tr = tid && c.rectOf(tid); if (!tr || !e.amount) return;
       const ps = parts(e, c), fan = prevSrc === e.sourceId && !ps.length;
-      const it = { e, tid, tr, ps, lethal: c.lethal(tid), at: fan && items.length ? items[items.length - 1].at + 170 : t };
-      it.shot = it.at + (ps.length && !plain() ? 120 + (ps.length - 1) * 240 + 420 + 260 : 0);
-      it.hit = it.shot + (plain() ? 0 : 340);
-      items.push(it); t = it.hit + 180; prevSrc = e.sourceId;
+      const it = { e, tid, tr, ps, lethal: c.lethal(tid), at: fan && items.length ? items[items.length - 1].at + 90 : t };
+      it.shot = it.at + (ps.length && !plain() ? 60 + (ps.length - 1) * 160 + 280 + 120 : 0);
+      it.hit = it.shot + (plain() ? 0 : 220);
+      items.push(it); t = it.hit + 100; prevSrc = e.sourceId;
     });
     if (!items.length) return null;
-    const total = Math.max.apply(null, items.map(i => i.hit)) + 600;
+    const total = Math.max.apply(null, items.map(i => i.hit)) + 420;
     const s = Math.min(c.speed, CAP / total);
     const hit = {}; items.forEach(i => { hit[i.tid] = Math.max(hit[i.tid] || 0, i.hit * s); });
     return { dur: total * s, hit, items, play(d) {
@@ -91,9 +91,9 @@ RB.FxStory = { create(X) {
         if (it.ps.length && !plain()) {
           const bx = sr.left + sr.width / 2, by = Math.max(30, sr.top - 8);
           const ctn = counter('fxs-dmgtally', 0, bx, by, at); ctn.el.setAttribute('data-tid', it.tid);
-          it.ps.forEach((p, i) => chip('plus' + (p.bonus || p.mult ? ' bonus' : ''), p.text, p.rect || sr, rectAt(bx, by), at + (120 + i * 240) * s, 420 * s, () => { if (p.mult) ctn.set(ctn.val * p.mult); else ctn.add(p.n); X.sfx('trigger', 0, {}); }));
-          later(() => { if (ctn.val !== e.amount) ctn.set(e.amount); }, d + (it.shot - 200) * s);   // prevention etc.: the counter always ends on the real amount
-          ctn.close(d + it.hit * s + 120);
+          it.ps.forEach((p, i) => chip('plus' + (p.bonus || p.mult ? ' bonus' : ''), p.text, p.rect || sr, rectAt(bx, by), at + (60 + i * 160) * s, 280 * s, () => { if (p.mult) ctn.set(ctn.val * p.mult); else ctn.add(p.n); X.sfx('trigger', 0, {}); }));
+          later(() => { if (ctn.val !== e.amount) ctn.set(e.amount); }, d + (it.shot - 100) * s);   // prevention etc.: the counter always ends on the real amount
+          ctn.close(d + it.hit * s);
         }
         if (!plain()) {
           if (e.sourceId != null) { const orbA = ctr(sr); const o = node('fxs-orb', '', orbA.x, orbA.y); o.style.setProperty('--fxc', 'rgb(' + col + ')');
@@ -112,11 +112,11 @@ RB.FxStory = { create(X) {
     const x = rect.left + rect.width / 2, y = rect.top + rect.height * .3;
     later(() => {
       if (!S.el.fx) return;
-      if (plain()) { const n = node('fxf dmg dmgnum' + (lethal ? ' lethal' : ''), '-' + amount, x, y); show(n, 0, 1000); return; }
+      if (plain()) { const n = node('fxf dmg dmgnum' + (lethal ? ' lethal' : ''), '-' + amount, x, y); show(n, 0, 700); return; }
       X.floatText('-' + amount, 'dmg' + (lethal ? ' lethal' : ''), rect, 0, amount >= 3 || lethal);
       if (lethal) { const c = node('fxs-crack', null, x, rect.top + rect.height / 2); c.style.width = rect.width + 'px'; c.style.height = rect.height + 'px';
         c.innerHTML = '<svg viewBox="0 0 100 140" preserveAspectRatio="none"><path d="M52 0 L44 34 L60 52 L40 78 L56 96 L46 140 M44 34 L14 46 M60 52 L92 40 M40 78 L8 96 M56 96 L90 112"/></svg>';
-        show(c, 0, 760, [{ opacity: 0, transform: T(0, 0, .8) }, { opacity: 1, transform: T(0, 0, 1.06), offset: .12 }, { opacity: 1, transform: T(0, 0, 1), offset: .7 }, { opacity: 0, transform: T(0, 0, 1) }]); }
+        show(c, 0, 560, [{ opacity: 0, transform: T(0, 0, .8) }, { opacity: 1, transform: T(0, 0, 1.06), offset: .12 }, { opacity: 1, transform: T(0, 0, 1), offset: .7 }, { opacity: 0, transform: T(0, 0, 1) }]); }
     }, at);
   }
 
@@ -124,7 +124,7 @@ RB.FxStory = { create(X) {
   function planTally(ev, c) {
     const sides = (ev.sides || []).map(sd => ({ player: sd.player, total: sd.total, units: (sd.units || []).filter(u => c.rectOf(u.id)) }));
     const n = Math.max(1, ...sides.map(sd => sd.units.length));
-    const dur = plain() ? 500 : (250 + (n - 1) * 220 + 460 + 380) * c.speed;
+    const dur = plain() ? 400 : (60 + (n - 1) * 110 + 260 + 100) * c.speed;
     let ctns = [];
     return { dur, play(d, avail, endAt) {
       const s = plain() ? 1 : Math.min(c.speed, avail / (dur / c.speed)), br = c.bfRect(ev.to);
@@ -137,10 +137,10 @@ RB.FxStory = { create(X) {
         const mine = sd.player === c.me, x = pos[k].x, y = pos[k].y;
         const ctn = counter('fxs-total ' + (mine ? 'me' : 'opp'), plain() ? sd.total : 0, x, y, d); ctn.el.setAttribute('data-p', String(sd.player));
         if (!plain()) {
-          sd.units.slice(0, 8).forEach((u, i) => chip('plus might', '+' + u.might, c.rectOf(u.id), rectAt(x, y), d + (250 + i * 220) * s, 460 * s, () => { ctn.add(u.might); X.sfx('trigger', 0, {}); }));
-          later(() => { if (ctn.val !== sd.total) ctn.set(sd.total); }, d + (250 + (n - 1) * 220 + 520) * s);
+          sd.units.slice(0, 8).forEach((u, i) => chip('plus might', '+' + u.might, c.rectOf(u.id), rectAt(x, y), d + (60 + i * 110) * s, 260 * s, () => { ctn.add(u.might); X.sfx('trigger', 0, {}); }));
+          later(() => { if (ctn.val !== sd.total) ctn.set(sd.total); }, d + (60 + (n - 1) * 110 + 280) * s);
         }
-        ctn.close(endAt + 700);
+        ctn.close(endAt);   // gone before the damage numbers need the space
         return { ctn, sd };
       });
     }, win(at, winner) { later(() => ctns.forEach(o => o.ctn.el.classList.add(o.sd.player === winner ? 'win' : 'lose')), at); } };
@@ -150,7 +150,7 @@ RB.FxStory = { create(X) {
   function planStats(evs, c) {
     const list = evs.filter(e => e.delta && c.cur[e.cardId] && c.wasThere(e.cardId) && (e.stat === 'might' || !/^Ended:/.test(e.reason || ''))).slice(0, 6);
     if (!list.length) return null;
-    const s = c.speed, dur = plain() ? 300 : Math.min(CAP, (list.length - 1) * 180 + 1100) * s;
+    const s = c.speed, dur = plain() ? 300 : Math.min(CAP, (list.length - 1) * 110 + 720) * s;
     return { dur, play(d) {
       list.forEach((e, i) => {
         const el = c.cur[e.cardId], tr = el.getBoundingClientRect(); if (!tr.width) return;
@@ -159,9 +159,9 @@ RB.FxStory = { create(X) {
         const up = e.delta > 0, sr = e.sourceId != null && e.sourceId !== e.cardId && c.rectOf(e.sourceId);
         const from = sr || rectAt(to.left + to.width / 2, to.top + (up ? 70 : -70));
         const label = e.stat === 'might' ? (up ? '+' : '') + e.delta + ' Might' : (up ? '+ ' : '− ') + e.stat + (Math.abs(e.delta) > 1 ? ' ' + Math.abs(e.delta) : '');
-        const at = d + i * 180 * s; let tick = null;
-        if (e.stat === 'might') { const p = ctr(to); tick = counter('fxs-badge', e.from, p.x, p.y, at); tick.el.setAttribute('data-card', e.cardId); tick.close(at + 1150 * s); }
-        chip((e.stat === 'might' ? 'stat ' : 'kw ') + (up ? 'up' : 'down'), label, from, to, at, 560 * s, () => {
+        const at = d + i * 110 * s; let tick = null;
+        if (e.stat === 'might') { const p = ctr(to); tick = counter('fxs-badge', e.from, p.x, p.y, at); tick.el.setAttribute('data-card', e.cardId); tick.close(at + 560 * s); }
+        chip((e.stat === 'might' ? 'stat ' : 'kw ') + (up ? 'up' : 'down'), label, from, to, at, 320 * s, () => {
           if (tick) { tick.el.classList.add(up ? 'up' : 'down'); tick.set(e.to); }
           if (!plain()) { X.hitFx(el, 0, true); if (up && X.fxFull()) EFX.rise(tr, [120, 240, 150], {}); }
         });
@@ -171,7 +171,8 @@ RB.FxStory = { create(X) {
 
   /* ---------------- signatures ---------------- */
   function heal(rect, amount, at) {
-    chip('heal', '+' + amount, rectAt(rect.left + rect.width / 2, rect.top + rect.height * .75), rectAt(rect.left + rect.width / 2, rect.top + rect.height * .3), at, 600);
+    // green = buff / heal
+    chip('heal', '+' + amount, rectAt(rect.left + rect.width / 2, rect.top + rect.height * .75), rectAt(rect.left + rect.width / 2, rect.top + rect.height * .3), at, 520);
     if (!plain()) for (let i = 0; i < (X.fxFull() ? 14 : 6); i++) EFX.part(rect.left + Math.random() * rect.width, rect.top + rect.height * (.35 + Math.random() * .65), { shape: '+', c: [110, 255, 150], r: 3 + Math.random() * 3, vx: (Math.random() - .5) * .4, vy: -.5 - Math.random(), g: -.005, life: 800 }, at);
   }
   function mark(cls, rect, at, dur, kf) { if (plain() || !rect) return; const n = node(cls, null, rect.left + rect.width / 2, rect.top + rect.height / 2); n.style.width = rect.width + 'px'; n.style.height = rect.height + 'px'; show(n, at, dur, kf); }

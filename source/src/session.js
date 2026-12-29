@@ -224,7 +224,7 @@
     };
 
     // ------------------------------------------------------------ KI
-    const normLevel = l => l === 'leicht' || l === 'schwer' ? l : 'normal';      // Option aiLevel: 'leicht' | 'normal' (Standard) | 'schwer'
+    const normLevel = l => l === 'leicht' || l === 'schwer' || l === 'expert' ? l : 'normal';      // Option aiLevel: 'leicht' | 'normal' (Standard) | 'schwer' | 'expert'
     s.aiLevel = normLevel(opts.aiLevel);      // aenderbar waehrend des Spiels (wirkt ab der naechsten KI-Entscheidung)
     function scheduleAI() {
       if (mode !== 'ai' || destroyed || aiTimer || !state || state.phase === 'gameover') return;
@@ -234,9 +234,21 @@
       aiTimer = setTimeout(() => {
         aiTimer = null; if (destroyed || !state || state.phase === 'gameover') return;
         const d2 = state.decision; if (!d2 || d2.player !== ap) return;
-        let a;
-        try { a = RB.AI.chooseAction(state, ap, normLevel(s.aiLevel)); } catch (e) { log(e); a = { type: d2.kind === 'main' ? 'endTurn' : 'pass' }; }
-        queue.push({ who: 'ai', p: ap, action: a }); drain();
+        const level = normLevel(s.aiLevel), fallback = e => { log(e); return { type: d2.kind === 'main' ? 'endTurn' : 'pass' }; };
+        const submit = a => { queue.push({ who: 'ai', p: ap, action: a }); drain(); };
+        if (level !== 'expert' || !RB.AI.chooseActionAsync) {
+          let a; try { a = RB.AI.chooseAction(state, ap, level); } catch (e) { a = fallback(e); }
+          submit(a); return;
+        }
+        // Expert rechnet laenger: in Scheiben, damit die Oberflaeche bedienbar bleibt. aiTimer bleibt belegt, bis das Ergebnis da ist.
+        const st = state, mark = () => JSON.stringify(st.decision) + '|' + st.phase + '|' + st.log.length, m0 = mark(), token = aiTimer = setTimeout(() => {}, 0);
+        const done = a => {
+          if (destroyed || aiTimer !== token) return;
+          aiTimer = null;
+          if (state !== st || mark() !== m0) { scheduleAI(); return; }     // Zustand hat sich inzwischen geaendert: neu rechnen
+          submit(a);
+        };
+        RB.AI.chooseActionAsync(st, ap, level).then(done, e => done(fallback(e)));
       }, delay);
     }
 

@@ -9,7 +9,7 @@
   const M = Math, TAU = M.PI * 2, nowMs = () => performance.now(), clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + (b - a) * M.random();
   const ls = { get(k, d) { try { const v = root.localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { root.localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
   const CFG = { on: ls.get('rb.critters', '1') !== '0', foil: ls.get('rb.foil', '1') !== '0' };
-  const AVOID = '.cw, .btn, button, .hand-me, .ohand, .chain, .pill, input, select, textarea, .settings-pop, .zones .card, .decide, .decide-host > *, .stage-host > *, .chainbox, .ap-host > *, .ghead';
+  const AVOID = '.rbar > *, .actionbox, .prompt, .sd-banner, .bf-tags, .toast, .cw, .pile, .rl-info, .pool, .bs, .bf-name, .flag, .btn, button, .hand-me, .ohand, .chain, .pill, input, select, textarea, .settings-pop, .zones .card, .decide, .decide-host > *, .stage-host > *, .chainbox, .ap-host > *, .ghead';
   const BLOCK = '.cw, .card, button, .btn, input, select, textarea, a, [role=button], .hand-me, .ohand, .settings-pop, .modal-back, .overlay, .chain, .popover';
   const OVER = '.modal-back, .overlay, .settings-pop, .popover';
   const KINDS = ['mossle', 'pipwing', 'whirrbit'];
@@ -152,6 +152,7 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0); const T = ts / 1000; let vis = 0;
     for (let i = 0; i < list.length; i++) { const c = list[i]; if (mouse.t && ts - mouse.t < 4000) { const dx = mouse.x - c.x; c.look = clamp(dx / 60, -1.4, 1.4) * c.f; } else c.look = 0; step(c, dt, hide); }
     list.slice().sort((a, b) => a.y - b.y).forEach(c => { if (c.al > .02) { vis++; drawOne(c, T); } }); drawParts(dt);
+    for (let i = 0; i < rects.length; i++) { const q = rects[i]; g.clearRect(q[0] + 5, q[1] + 5, q[2] - q[0] - 10, q[3] - q[1] - 10); }   // never paint over a game element, even mid-path
     const ms = performance.now() - t0; stats.frames++; stats.ms += ms; if (ms > stats.max) stats.max = ms;
     if (!vis && hide && !parts.length) { stopDraw(); schedule(500); return; }
     raf = requestAnimationFrame(tick);
@@ -423,7 +424,7 @@
     C3.fg = fgDetect(w); const out = [], cds = [], els = document.querySelectorAll(AVOID3); for (let i = 0; i < els.length; i++) { const el = els[i], r = el.getBoundingClientRect(); if (r.width < 3 || r.height < 3) continue; const q = [r.left, r.top, r.right, r.bottom]; if (C3.fg && el.matches(SOFT) && !el.closest(HARDANC)) { cds.push(q); continue; } out.push(q); } C3.rects = out; C3.cards = cds; C3.over = !!document.querySelector(OVER); C3.deciding = deciding();
   }
   // Vordergrund-Ebene (layer:'fg' in world3d): nur dann duerfen Wesen ueber Karten laufen; sonst bleiben Karten harte Hindernisse (altes Verhalten)
-  function fgDetect(w) { try { return !!(w.state && w.state.layers); } catch (e) { return false; } } // world3d: ST.layers = Vordergrund-Canvas vorhanden (layer:'fg')
+  function fgDetect() { return false; }   // creatures never walk over cards: every card / pile / counter is a hard obstacle // world3d: ST.layers = Vordergrund-Canvas vorhanden (layer:'fg')
   function deciding() { const S = S_(); const d = S && S.view && S.view.decision; return !!((S && (S.drag || (S.pd && S.pd.started))) || (d && !d.waiting && d.player === S.view.me && d.kind !== 'main' && d.kind !== 'priority') || (S && S.sel && S.sel.length) || document.body.classList.contains('dragging')); }
   function cardAt(x, z, rr) { const R_ = C3.cards; if (!R_ || !R_.length) return -1; const w = W3(); w.project(x, 0, z, _p); w.project(x + 1, 0, z, _q); const s = M.abs(_q.x - _p.x) || 100, px = _p.x, py = _p.y - .1 * s, py2 = _p.y + 1, e = (rr || 0) * s * .5; for (let i = 0; i < R_.length; i++) { const q = R_[i]; if (px > q[0] - e && px < q[2] + e && ((py > q[1] - e && py < q[3] + e) || (py2 > q[1] - e && py2 < q[3] + e))) return i; } return -1; }
   function free(x, z, hh, rr, nc) {
@@ -668,9 +669,12 @@
     const t = C3.btn; if (!t || C3.over) return; const co = coarse(), now = nowMs(); t.classList.toggle('h', co); if (now - (C3.trayAt || 0) < 1200) return; C3.trayAt = now;
     const w = t.offsetWidth, h = t.offsetHeight, vw = innerWidth, vh = innerHeight; if (!w) return; const R_ = []; document.querySelectorAll(AVOID3).forEach(e => { if (e.closest('.rb-snacktray')) return; const r = e.getBoundingClientRect(); if (r.width > 3 && r.height > 3) R_.push([r.left - 3, r.top - 3, r.right + 3, r.bottom + 3]); });
     const hit = p => { const r = [p[0], p[1], p[0] + w, p[1] + h]; if (r[0] < 2 || r[1] < 50 || r[2] > vw - 2 || r[3] > vh - 2) return true; return R_.some(q => r[2] > q[0] && r[0] < q[2] && r[3] > q[1] && r[1] < q[3]); };
-    const cur = [parseFloat(t.style.left), parseFloat(t.style.top)]; if (cur[0] === cur[0] && !hit(cur)) return;
+    const cur = t._pos || [NaN, NaN]; if (t._pos && !hit(cur)) return;
     const cands = co ? [[8, vh - h - 8], [8, vh * .62], [8, vh * .4], [vw - w - 8, vh * .5], [vw * .3, vh - h - 3], [vw - w - 8, 60]] : [[12, vh - h - 14], [12, vh * .66], [12, vh * .45], [vw - w - 12, vh * .5], [150, vh - h - 8]];
-    let best = null; for (let i = 0; i < cands.length && !best; i++) if (!hit(cands[i])) best = cands[i]; best = best || cur[0] === cur[0] ? best || cur : cands[0]; t.style.left = Math.round(best[0]) + 'px'; t.style.top = Math.round(best[1]) + 'px'; t.style.bottom = 'auto';
+    let best = null; for (let i = 0; i < cands.length && !best; i++) if (!hit(cands[i])) best = cands[i];
+    for (let y = vh - h - 4; !best && y >= 50; y -= 16) for (let x = vw - w - 4; !best && x >= 2; x -= 16) if (!hit([x, y])) best = [x, y];   // no preferred spot free: any free spot
+    t.style.visibility = best ? '' : 'hidden'; if (!best) return;   // never sit on a control
+    t._pos = [Math.round(best[0]), Math.round(best[1])]; t.style.left = '0px'; t.style.top = '0px'; t.style.bottom = 'auto'; t.style.translate = t._pos[0] + 'px ' + t._pos[1] + 'px';   // translate: moving it is not a layout shift
   }
   function sdGhost(on, kind, x, y, bad) { let g = C3.ghost; if (!g || !g.isConnected) { g = C3.ghost = document.createElement('div'); g.className = 'rb-sn-ghost'; g.appendChild(document.createElement('i')); document.body.appendChild(g); } if (!on) { g.style.display = 'none'; return; } g.setAttribute('data-critter-snack', kind); g.style.display = 'block'; g.style.left = x + 'px'; g.style.top = y + 'px'; g.className = 'rb-sn-ghost' + (bad ? ' bad' : ''); }
   function sdEnd() { document.removeEventListener('pointermove', trayMove, true); document.removeEventListener('pointerup', trayUp, true); document.removeEventListener('pointercancel', trayCancel, true); C3.sd = null; sdGhost(false); if (C3.prev) { C3.prev.visible = false; C3.ring.visible = false; } }

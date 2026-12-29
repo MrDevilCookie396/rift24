@@ -8,7 +8,9 @@
   --m-spring: cubic-bezier(.34, 1.38, .5, 1);            /* leichter Overshoot (Fallback) */
   --m-spring-soft: cubic-bezier(.3, 1.15, .5, 1);        /* sanft, kaum Overshoot (Fallback) */
   /* Dauern */
-  --m-fast: 120ms; --m-base: 220ms; --m-slow: 380ms; --m-exit: 160ms;
+  --m-fast: 160ms; --m-base: 280ms; --m-slow: 520ms; --m-exit: 160ms;
+  /* colour meaning: damage, buff, banish, move, resource */
+  --c-dmg: #ff5a4d; --c-buff: #6ff0a0; --c-banish: #b86bff; --c-move: #5cb8ff; --c-res: #ffd35a;
   /* Radien / Abstaende / Typo (HIG-artig) */
   --r-xs: 6px; --r-sm: 9px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
@@ -44,7 +46,7 @@
 .btn.primary:hover:not(:disabled) { box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 6px 20px rgba(185, 151, 79, .4); }
 .btn:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #8fd1ff; outline-offset: 2px; border-radius: var(--r-xs); }
 /* Ruhiger Leerlauf: Hand-Faecher animiert weich (Feder) beim Neuordnen, ohne will-change-Dauerlast */
-@media (hover: hover) { .handrow .cw { will-change: auto; transition: transform var(--m-slow) var(--m-spring-soft), translate var(--m-base) var(--m-ease), margin var(--m-base) var(--m-ease); } .handrow .cw:hover { transition-duration: var(--m-fast), var(--m-fast), var(--m-fast); transition-timing-function: var(--m-spring); } }
+@media (hover: hover) { .handrow .cw { will-change: auto; transition: transform var(--m-base) var(--m-spring-soft), translate var(--m-fast) var(--m-ease), margin var(--m-fast) var(--m-ease); } .handrow .cw:hover { transition-duration: var(--m-fast), var(--m-fast), var(--m-fast); transition-timing-function: var(--m-spring); } }
 /* Containment: grosse Panels beeinflussen das Layout des Tisches nicht (weniger Reflow-Kosten) */
 .log, .modal-body, .toasts { contain: layout style; }
 /* Leises Status-Pill fuer System-Hinweise (statt Toast mitten im Geschehen) */

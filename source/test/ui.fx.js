@@ -35,6 +35,10 @@ function scenario(kind) {
     await page.evaluate(v => {
       const S = RB.UI._S; window.__log = []; const t0 = performance.now(), seen = {}; window.__bad = 0;
       const note = k => { if (!seen[k]) { seen[k] = 1; window.__log.push([Math.round(performance.now() - t0), k]); } };
+      // the tally can step faster than a slow headless frame: record every data-n write, not only what a poll happens to see
+      window.__mo = new MutationObserver(ms => ms.forEach(m => { if (m.target.classList.contains('fxs-dmgtally')) { if (m.oldValue != null) note('tally:' + m.oldValue); note('tally:' + m.target.getAttribute('data-n')); } if (m.target.classList.contains('fxs-badge')) { if (m.oldValue != null) note('badge:' + m.oldValue); note('badge:' + m.target.getAttribute('data-n') + (m.target.classList.contains('up') ? ':up' : '')); } })); window.__mo.observe(S.el.fx, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['data-n'] });
+      // short-lived numbers: also record them the moment they are added (a slow frame can outlast them)
+      window.__mo2 = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (!n.classList) return; if (n.classList.contains('dmgnum')) note('dmg:' + n.textContent); if (n.classList.contains('fxs-badge')) note('badge:' + n.dataset.n); }))); window.__mo2.observe(S.el.fx, { childList: true });
       window.__poll = setInterval(() => { const q = x => S.el.fx.querySelectorAll(x), op = n => +getComputedStyle(n).opacity > .1;
         q('.fxs-dmgtally').forEach(n => note('tally:' + n.dataset.n)); q('.fxs-total').forEach(n => { note('total-' + n.dataset.p + ':' + n.dataset.n); if (n.classList.contains('win')) note('win'); });
         q('.fxs-badge').forEach(n => note('badge:' + n.dataset.n + (n.classList.contains('up') ? ':up' : '')));
@@ -43,7 +47,7 @@ function scenario(kind) {
       S.lastRecv = v; S.lastRecvT = performance.now() + 6e6; RB.UI._applyView(v, false);
     }, a);
     if (ms.shots) { let last = 0; for (const [t, name] of ms.shots) { await sleep(t - last); last = t; await L.snap(page, name); } await sleep(ms.wait - last); } else await sleep(ms.wait);
-    return page.evaluate(() => { clearInterval(window.__poll); return { log: window.__log, bad: window.__bad, left: RB.UI._S.el.fx.querySelectorAll('.fxs').length, err: String(RB.UI._S.fxErr || '') }; });
+    return page.evaluate(() => { clearInterval(window.__poll); window.__mo.disconnect(); window.__mo2.disconnect(); return { log: window.__log, bad: window.__bad, left: RB.UI._S.el.fx.querySelectorAll('.fxs').length, err: String(RB.UI._S.fxErr || '') }; });
   };
   const SHOT = !!process.env.SHOT;
   for (const [w, h, mobile] of [[1440, 900, false], [915, 412, true]]) {

@@ -20,10 +20,18 @@ const inter = (a, b) => Math.min(a.right, b.right) > Math.max(a.left, b.left) + 
     const run = async (n, split) => {
       const on = await page.evaluate(() => document.querySelector('.hand-me').classList.contains('hs-on'));
       if (on !== split) { await page.evaluate(() => document.querySelector('[data-act="hand-split"]').click()); await sleep(900); }
+      if (!cfg.m) await page.mouse.move(2, Math.round(cfg.h / 2));   // the resting hand is measured: a hovered card lifts and pushes its neighbours aside
       return page.evaluate(async ([n, mstr]) => {
         const S = RB.UI._S, p = S.view.players[S.view.me]; if (!S.__h0) S.__h0 = p.hand.slice(); const base = S.__h0;
         p.hand = Array.from({ length: n }, (_, i) => i < base.length && n <= base.length ? base[i] : Object.assign({}, base[i % base.length], i >= base.length ? { id: 'x' + i } : {}));
         window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 700)); window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 300)); window.dispatchEvent(new Event('resize')); await new Promise(r => setTimeout(r, 300));
+        const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
+        let prev = '';
+        for (let k = 0, same = 0; k < 60 && same < 3; k++) {
+          document.getAnimations().forEach(a => { const t = a.effect && a.effect.target; if (t && t.closest && t.closest('.hand-me') && a.effect.getComputedTiming().endTime !== Infinity) a.finish(); });
+          await frame(); const now = [...document.querySelectorAll('.hand-me .cw')].map(c => { const b = c.getBoundingClientRect(); return Math.round(b.left) + ',' + Math.round(b.top); }).join(';');
+          same = now === prev ? same + 1 : 0; prev = now;
+        }
         const m = eval('(' + mstr + ')')(); const hits = [];
         m.top22.forEach((c, i) => m.obst.forEach(o => { if (o.own && o.own === m.cardEls[i]) return; if (innerWidth < 1000 && /hg|tytab/.test(o.n)) return; const q = o; if (Math.min(c.right, q.right) > Math.max(c.left, q.left) + 1 && Math.min(c.bottom, q.bottom) > Math.max(c.top, q.top) + 1) hits.push([i, o.n]); }));
         return { W: m.W, cards: m.cards, hits, hgHint: m.hgHint };

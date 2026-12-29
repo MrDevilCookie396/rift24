@@ -26,8 +26,8 @@ let n = 0, diff = 0, facedown = 0;
 for (let g = 0; g < N; g++) {
   const team = g % 4 === 3;
   let ids = team ? [names[g % 12], names[(g + 1) % 12], names[(g + 2) % 12], names[(g + 3) % 12]] : [names[(g * 5 + 5) % 12], names[(g * 5 + 6) % 12]];
-  for (const level of ['leicht', 'normal', 'schwer']) {
-    for (const X of [A, B]) { X.seed(7 + g); X.limits = { ms: Infinity, nodes: level === 'schwer' ? 600 : null }; }
+  for (const level of ['leicht', 'normal', 'schwer', 'expert']) {
+    for (const X of [A, B]) { X.seed(7 + g); X.limits = { ms: Infinity, nodes: level === 'schwer' ? 600 : level === 'expert' ? 400 : null }; }
     const s = E.createGame({ seed: 500 + g, quickStart: true, skipValidation: true, players: ids.map(i => ({ deckId: i })) });
     for (let i = 0; i < 500 && s.phase !== 'gameover' && s.turn <= 14; i++) {
       const p = s.decision.player;

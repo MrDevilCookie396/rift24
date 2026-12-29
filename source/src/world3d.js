@@ -534,8 +534,16 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   function drawPts(m, pos, scl) { if (!m.p) return; const pu = P.part.u; gl.uniform3f(pu.u_pos, pos[0], pos[1], pos[2]); gl.uniform3f(pu.u_scl, scl[0], scl[1], scl[2]); gl.bindVertexArray(m.p.vao); const n = M.max(1, (m.pn * ST.q.part) | 0); gl.drawArrays(gl.POINTS, 0, n); ST.draws++; ST.pts += n; }
   /* --- Vordergrund-Schicht: Karten-Rechtecke (Ausblenden der Strukturen ueber Karten, weich ein-/ausgeblendet) */
   const CRS = new Map(), CR = new Float32Array(160), CW = new Float32Array(40), CZ = new Float32Array(40); let NCR = 0, crT = 0;
+  /* Kreaturen / Spielzeug / Effekte der Vordergrund-Ebene liegen optisch HINTER allem Spielrelevanten: die Rechtecke werden aus dem fertigen
+     Vordergrund-Bild ausgeschnitten (gilt fuer jede Groesse und jeden Pfad, ohne 40er-Grenze des Shaders). */
+  const PUNCH_SEL = '.cw, .card, .pile, .rl-info, .pool, .bs, .bf-name, .flag, .bf-mid > *, .bf .bfwrap, .hero-cap, .btn, button:not(.rb-tr-toggle), .pill, .decide, .chainbox, .hand-me, .ohand, .hint-txt';
+  const PUNCH = [];
+  let punchAt = 0;
+  function punchRefresh(tb) { const now = performance.now(); if (now - punchAt < 250 && PUNCH.length) return; punchAt = now; PUNCH.length = 0; const els = tb.querySelectorAll(PUNCH_SEL); for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (r.width > 4 && r.height > 4) PUNCH.push([r.left - 2, r.top - 2, r.width + 4, r.height + 4]); } }
+  function punchOut() { const sx = fgCv.width / M.max(1, C.W), sy = fgCv.height / M.max(1, C.H); for (let i = 0; i < PUNCH.length; i++) { const r = PUNCH[i]; fgR.clearRect(r[0] * sx, r[1] * sy, r[2] * sx, r[3] * sy); } }
+  W.punch = () => PUNCH.map(r => r.slice());
   function cardsRefresh() {
-    const tb = document.querySelector('.table'); if (!tb) return; CRS.forEach(e => { e.seen = false; });
+    const tb = document.querySelector('.table'); if (!tb) return; punchRefresh(tb); CRS.forEach(e => { e.seen = false; });
     const els = tb.querySelectorAll('.bf .cw, .brow .cw, .bf .bfwrap, .bf-name, .bf .bs, .bf-mid > *, .bf-sum, .brow .pile, .brow .rl-info, .brow .runes, .brow .hero-cap');
     const stand = false, tbd = tb.querySelector('.tboard');
     for (let i = 0; i < els.length; i++) { const el = els[i]; let r, cz = -99;
@@ -708,7 +716,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pp.p); gl.uniformMatrix4fv(pu.u_vp, false, C.vp); gl.uniform1f(pu.u_time, t); gl.uniform1f(pu.u_pxk, K * C.d); gl.uniform1f(pu.u_dpr, ST.dpr); gl.uniform1f(pu.u_flick, 1);
         for (let i = 0; i < ACTORS.length; i++) { const a = ACTORS[i]; if (a.visible && a.mesh && a.layer === 'fg') drawPts(a.mesh, a.pos, a.scl); }
         gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
-        fgR.clearRect(0, 0, fgCv.width, fgCv.height); fgR.drawImage(oc, 0, 0); if (!ST.fgOn) { ST.fgOn = true; fgCv.style.display = 'block'; }
+        fgR.clearRect(0, 0, fgCv.width, fgCv.height); fgR.drawImage(oc, 0, 0); punchOut(); if (!ST.fgOn) { ST.fgOn = true; fgCv.style.display = 'block'; }
       } else if (ST.fgOn && fgR) { fgR.clearRect(0, 0, fgCv.width, fgCv.height); ST.fgOn = false; fgCv.style.display = 'none'; }
       ST.fgFrames++;
       gl.clearColor(ENV.c2[0], ENV.c2[1], ENV.c2[2], 1);

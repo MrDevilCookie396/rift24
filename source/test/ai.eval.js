@@ -1,5 +1,5 @@
 // Self-play ueber gemischte Meta-Decks. node test/ai.eval.js [games=64] [level=normal] [opp=old|v28[:level]] [from=0]
-//   z.B. node test/ai.eval.js 100 expert v28        (neu 'expert' gegen v28 'normal')
+//   z.B. node test/ai.eval.js 100 expert v28        (neu 'expert' gegen v28 'normal'); ... expert self:schwer (gegen Hard)
 // Misst Siegrate, sinnlose Buffs, Zuege mit verschwendetem Mana (Zugende trotz spielbarer Einheit/Gear), Spiellaenge, Rechenzeit.
 const fs = require('fs'), path = require('path');
 const RB = require('./load'), E = RB.Engine;
@@ -11,8 +11,11 @@ function loadFixture(f) {
   new Function('globalThis', src)(root);
   return root.RB.AI;
 }
-const NEW = RB.AI, OLD = loadFixture('ai.' + OPP[0] + '.js'), isBuff = NEW.isTempBuff;
+const NEW = RB.AI, SELF = OPP[0] === 'self', OLD = SELF ? NEW : loadFixture('ai.' + OPP[0] + '.js'), isBuff = NEW.isTempBuff;
 if (process.env.EXP) Object.assign(NEW.expert, JSON.parse(process.env.EXP));
+if (process.env.XP) Object.assign(NEW.xp, JSON.parse(process.env.XP));
+// MS=n: Zeitbudget nur fuer die Expert-Entscheidungen (Gegner behaelt sein Standardbudget)
+const MS = +(process.env.MS || 0);
 if (process.env.W) Object.assign(NEW.W, JSON.parse(process.env.W));
 const ids = Object.values(RB.Cards.decks).filter(d => d.group === 'Meta').map(d => d.id);
 const zero = () => ({ w: 0, l: 0, d: 0, buffs: 0, pointless: 0, mainBuffs: 0, spells: 0, turns: 0, wasted: 0, ms: 0, n: 0, maxMs: 0 });
@@ -35,8 +38,10 @@ for (let g = FROM; g < FROM + N; g++) {
       const d = s.decision; if (!d) throw new Error('no decision'); const p = d.player, t = T[who(p)];
       if (s.turn !== lastTurn) { flush(); sdTurn.clear(); lastTurn = s.turn; }
       if (s.showdown) sdTurn.add(s.turn);
+      const lv = p === newSeat ? LEVEL : OPPLEVEL;
+      NEW.limits = { ms: MS && lv === 'expert' ? MS : null, nodes: MS && lv === 'expert' ? 1e9 : null };
       const t0 = Date.now();
-      const act = (p === newSeat ? NEW : OLD).chooseAction(s, p, p === newSeat ? LEVEL : OPPLEVEL);
+      const act = (p === newSeat ? NEW : OLD).chooseAction(s, p, lv);
       const dt = Date.now() - t0; t.ms += dt; t.n++; if (dt > t.maxMs) t.maxMs = dt;
       if (act.type === 'endTurn') { t.turns++; if (canDeploy(s, p)) t.wasted++; }
       if (act.type === 'play') {

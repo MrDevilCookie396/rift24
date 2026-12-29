@@ -566,7 +566,7 @@
   return AI; })();
   // =====================================================================================================================
   // RB.AI - Computergegner v2.
-  //   RB.AI.chooseAction(state, p, level)   -> action   (state-basiert; 'leicht' | 'normal' | 'schwer' = Experte (Alias 'expert'))
+  //   RB.AI.chooseAction(state, p, level)   -> action   (state-basiert; 'leicht' | 'normal' | 'schwer' (UI: Hard) | 'expert')
   //   RB.AI.chooseActionAsync(...)          -> Promise<action>, rechnet in Scheiben
   //   RB.AI.legacy                          -> eingefrorene KI v1 (gleiche Schnittstelle, Referenz fuer test/ai.strength.test.js)
   //   RB.AI.chooseFromView(view, level, rejected) -> action|null   (reine View-Heuristik, z.B. fuer Online-Gast / Tipps)
@@ -594,7 +594,7 @@
   AI.stats = { decisions: 0, fallbacks: 0, ms: 0, errors: 0, maxMs: 0, sims: 0 };
   AI.resetStats = () => { AI.stats = { decisions: 0, fallbacks: 0, ms: 0, errors: 0, maxMs: 0, sims: 0 }; };
   AI.lastError = null;
-  const counters = [0, 1, 2, 3].map(() => ({ key: '', n: 0, acts: new Set(), cancelled: new Set() }));
+  let counters = [0, 1, 2, 3].map(() => ({ key: '', n: 0, acts: new Set(), cancelled: new Set() }));
   function mem(p, key) { const c = counters[p]; if (c.key !== key) { c.key = key; c.n = 0; c.acts = new Set(); c.cancelled = new Set(); } return c; }
   function bump(p, key) { return ++mem(p, key).n; }
   const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -605,9 +605,14 @@
   const outOfNodes = () => nodesLeft <= 0 || now() > deadline;
 
   // ---------------------------------------------------------------- Engine-Helfer
+  function copy(o) {                 // schnelle Tiefenkopie (~2,5x schneller als JSON)
+    if (o === null || typeof o !== 'object') return o;
+    if (Array.isArray(o)) { const a = new Array(o.length); for (let i = 0; i < o.length; i++) a[i] = copy(o[i]); return a; }
+    const r = {}; for (const k in o) { const v = o[k]; if (v !== undefined) r[k] = copy(v); } return r;
+  }
   function cloneFast(s) {            // ohne Log und Undo-Snapshots (schnell)
     const lg = s.log, un = s.undo, ev = s.events; s.log = []; s.events = []; if (un !== undefined) delete s.undo;      // Protokoll/Ereignisse: fuer die Suche unnoetig (spart >50 % der Klonzeit)
-    try { const c = JSON.parse(JSON.stringify(s)); c.simZ = true; return c; } finally { s.log = lg; s.events = ev; if (un !== undefined) s.undo = un; }
+    try { const c = copy(s); c.simZ = true; return c; } finally { s.log = lg; s.events = ev; if (un !== undefined) s.undo = un; }
   }
   function trySim(s, p, a) {         // Klon + Aktion; null wenn abgelehnt
     AI.stats.sims++;
@@ -782,7 +787,6 @@
     const harm = harmsMate(s, c, p);
     return { s: c, score: evaluate(c, p) - (harm ? 1000 : 0), harm };
   }
-
   // ---------------------------------------------------------------- Zielwahl (generisch per Lookahead)
   function combos(arr, k, cap) {
     const out = [], cur = [];
@@ -969,6 +973,7 @@
     for (const a of mainCands(s, p, legal, m, null)) {
       if (kids.length >= 10 && outOfNodes()) break;   // mindestens 10 Kandidaten bewerten, auch wenn das Zeitbudget knapp ist (Last/langsames Geraet)
       nodesLeft--; const r = sim(s, p, a, 0); if (r && !r.harm) kids.push({ a, r, v: r.score });
+      if (cfg.cap && kids.length >= cfg.cap) break;
     }
     kids.sort((x, y) => y.r.score - x.r.score);
     if (cfg.depth > 1) {
@@ -981,6 +986,7 @@
     }
     let best = null;
     for (const k of kids) if (!best || k.v > best.v + 1e-9 || (Math.abs(k.v - best.v) <= 1e-9 && k.r.score > best.r.score)) best = k;
+    if (cfg.out) { cfg.out.base = base; cfg.out.kids = kids; }
     if (best && best.v > base + 0.5 && best.r.score > base - 8) { if (best.a.type === 'activate') m.acts.add(best.a.cardId + ':' + best.a.ability); return best.a; }
     return { type: 'endTurn' };
   }
@@ -1111,7 +1117,72 @@
   }
   AI.determinize = determinize;
 
-  // ================================================================ Experte ('schwer' / 'expert')
+  // ================================================================ Gelernte Stellungsbewertung (Stufe 'expert')
+  // Merkmale nur aus oeffentlicher Information + eigener Hand; Netz per Selbstspiel trainiert (test/ai.gen.js, test/ai.train.js).
+  const REMOVAL_RE = /\bdeals? |\bkill|\bstun|-\d+ \[S\]|\bbanish|return [^.]*unit/i;
+  function features(s, me) {
+    const E_ = E(), ws = (E_.winScore ? E_.winScore(s) : 8) || 8, mine = seatsOf(s, me), foes = foesOf(s, me);
+    const might = c => Math.max(0, E_.getMight(s, c) - tempMight(c));
+    const side = seats => {
+      const o = { pts: s.players[seats[0]].points, base: 0, ready: 0, nb: 0, nbf: 0, bfm: 0, gank: 0, gear: 0, hand: 0, runes: 0, rr: 0, hid: 0, champ: 0, legend: 0, deck: 0 };
+      for (const q of seats) {
+        const pl = s.players[q];
+        for (const c of pl.base) if (isUnitC(c)) { const m = might(c); o.base += m; o.nb++; if (!c.exhausted) o.ready += m; } else o.gear++;
+        o.hand += pl.hand.length; o.runes += pl.runes.length; for (const r of pl.runes) if (!r.exhausted) o.rr++;
+        if (pl.championZone) o.champ++; if (pl.legend && !pl.legend.exhausted) o.legend++; o.deck += pl.deck.length; o.hid += hiddenCount(s, q);
+      }
+      return o;
+    };
+    const a = side(mine), b = side(foes), bfs = [];
+    for (const bf of s.battlefields) {
+      let am = 0, bm = 0, an = 0, bn = 0, ag = 0, bg = 0;
+      for (const c of bf.units) {
+        const m = might(c), g = E_.hasKeyword(s, c, 'Ganking');
+        if (ally(c.controller, me)) { am += m; an++; if (g) ag += m; } else { bm += m; bn++; if (g) bg += m; }
+      }
+      a.bfm += am; b.bfm += bm; a.nbf += an; b.nbf += bn; a.gank += ag; b.gank += bg;
+      const ctl = ally(bf.controller, me) ? 1 : foe(bf.controller, me) ? -1 : 0;
+      bfs.push({ ctl, am, bm, an, bn, ag, bg });
+    }
+    bfs.sort((x, y) => (y.ctl * 100 + y.am - y.bm) - (x.ctl * 100 + x.am - x.bm));
+    const myTurn = ally(s.active, me) ? 1 : 0;
+    const held = bfs.filter(x => x.ctl > 0).length, theirs = bfs.filter(x => x.ctl < 0).length;
+    let safe = 0, open = 0, take = 0, lose = 0;
+    for (const x of bfs) {
+      const threat = b.base + (b.gank - x.bg), reach = a.base + (a.gank - x.ag);
+      if (x.ctl > 0) { if (threat <= x.am) safe++; else lose += Math.min(1, (threat - x.am) / 4); }
+      else if (reach > x.bm) { take++; open += Math.min(1, (reach - x.bm) / 4); }
+    }
+    // eigene Hand
+    const A = s.players[me]; let hu = 0, hcheap = 0, hplay = 0, hreact = 0, hrem = 0, he = 0, hbig = 0;
+    const next = A.runes.length + 2;
+    for (const c of A.hand.concat(A.championZone || [])) {
+      const d = D()[c.defId]; if (!d) continue; const e = d.energy || 0; he += e;
+      if (d.type === 'unit') { hu++; if (e <= 3) hcheap++; if (e <= next) hplay += e; }
+      if (e >= 6) hbig++;
+      if (d.type === 'spell') { if (d.keywords && (d.keywords.Reaction || d.keywords.Action) && e <= Math.max(a.rr, 0)) hreact++; if (REMOVAL_RE.test(d.text || '')) hrem++; }
+    }
+    const na = ws - a.pts, nb = ws - b.pts;
+    const f = [
+      a.pts / ws, b.pts / ws, (a.pts - b.pts) / 4, Math.max(0, 4 - na) / 3, Math.max(0, 4 - nb) / 3, myTurn,
+      held / 2, theirs / 2,
+      // Sieg durch Halten in Reichweite (beim naechsten Zugbeginn)
+      (!myTurn && a.pts + held >= ws) ? 1 : 0, (myTurn && b.pts + theirs >= ws) ? 1 : 0,
+      a.base / 10, b.base / 10, a.ready / 10, b.ready / 10, a.nb / 4, b.nb / 4, a.bfm / 10, b.bfm / 10, a.nbf / 3, b.nbf / 3,
+      (a.base + a.bfm - b.base - b.bfm) / 8, a.gank / 6, b.gank / 6, a.gear / 3, b.gear / 3,
+      a.hand / 5, b.hand / 5, a.runes / 10, b.runes / 10, a.rr / 6, b.rr / 6, a.hid / 2, b.hid / 2, a.champ, b.champ, a.legend, b.legend, a.deck / 30, b.deck / 30,
+      safe / 2, lose / 2, take / 2, open / 2,
+      hu / 4, hcheap / 3, hplay / 10, hreact / 2, hrem / 2, he / 20, hbig / 2,
+      Math.min(30, s.turn) / 20
+    ];
+    for (const x of bfs) f.push(x.ctl, x.am / 8, x.bm / 8, Math.max(-1, Math.min(1, (x.am - x.bm) / 4)), x.an / 3, x.bn / 3);
+    while (f.length < 63) f.push(0);
+    f.length = 63;
+    return f;
+  }
+  AI.features = features;
+
+  // ================================================================ Stufe 'schwer' (Hard)
   // Zugplanung: Beam-Suche ueber Aktionsfolgen der eigenen Hauptphase; die besten Endstellungen werden mit einem simulierten
   // Gegnerzug (Angriffe/Eroberungen, Ausspielen) bis zum eigenen Zugbeginn weitergerechnet (Hold-Punkte, Verluste inklusive).
   const EXP = AI.expert = { depth: 6, beam: 5, rootCap: 40, childCap: 14, leaves: 14, roll: 0.65, risk: 0.6, oppSteps: 6, icost: 0.3, rcost: 1.4, rmin: 3, W: { thr: 0, might: 2.5, bf: 10 } };
@@ -1274,10 +1345,93 @@
     return { type: 'choose', ids };
   }
 
+  // ================================================================ Stufe 'expert' (1v1): Monte-Carlo ueber die Kandidaten der Normal-KI
+  // Die besten Zuege der Normal-KI werden in mehreren ausgewuerfelten Welten (gleiche Welten fuer alle Kandidaten) bis zum eigenen
+  // naechsten Zug ausgespielt (beide Seiten mit der Normal-Politik, Gegner reagiert). Bewertet wird die Stellung am Ende mit einem
+  // per Selbstspiel gelernten Netz (test/ai.gen.js, ai.train.js, ai.embed.js) plus der Heuristik.
+  AI.NET = {"n":63,"H":24,"w":[0.016,-0.003,-0.069,-0.149,0.255,0.038,0.148,0.16,-0.366,0.256,-0.242,0.066,0.112,-0.133,-0.047,0.042,-0.219,0.116,0.153,0.137,-0.074,-0.112,0.107,-0.177,-0.075,0.168,-0.074,0.045,0.032,-0.238,0.212,-0.303,0.351,0.123,0.095,-0.043,-0.102,-0.059,-0.109,-0.035,0.095,-0.076,0.021,-0.145,0.256,-0.073,0.073,0.042,0,0.052,-0.055,0.136,-0.011,0.076,0.086,0.031,0.079,0.034,-0.16,-0.128,0.041,-0.026,-0.026,0.019,-0.06,-0.394,0.48,0.55,-1.045,-0.106,-0.311,0.111,0.511,-0.811,0.069,-0.28,-0.042,0.124,-0.256,-0.019,0.124,0.01,-0.102,0.322,0.237,-0.073,-0.142,0.196,0.028,-0.009,-0.109,0.246,-0.441,-0.18,0.078,0.384,-0.335,-0.021,0.03,-0.186,-0.191,-0.003,0.061,-0.079,-0.65,-0.136,-0.37,0.237,-0.39,0.03,0.056,0.197,0.187,0.236,-0.196,-0.475,0.066,0.057,-0.285,0.025,0.418,0.027,0.094,0.373,-0.185,-0.189,0.333,-0.048,0.012,-0.141,0.752,0.23,-0.225,-0.009,-0.017,-0.093,0.214,-0.455,-0.197,0.348,-0.389,0.229,-0.333,0.028,-0.2,-0.107,0.233,-0.287,-0.371,-0.202,0.607,-0.448,-0.51,0.031,0.123,-0.346,0.459,-0.4,0.205,0.092,-0.343,0.12,0.228,0.193,0.011,0.114,0.112,-0.323,0.258,0.124,0.033,-0.244,0.355,-0.188,-0.169,0.253,-0.066,-0.661,0.096,-0.002,-0.381,0.281,-0.127,0.201,0.169,-0.05,-0.438,-0.436,0.218,-0.067,-0.352,0.078,-0.141,-0.088,0.133,0.361,-0.12,-0.103,0.058,-0.386,0.172,-0.54,-0.031,-0.507,0.197,-0.337,0.027,-0.363,-0.198,-0.472,-0.249,-0.121,0.212,0.423,-0.084,-0.242,-0.061,0.04,-0.023,0.31,-0.273,0.136,-0.181,0.048,-0.436,0.257,0.256,0.127,-0.272,0.191,0.186,-0.088,-0.261,0.011,0.065,0.081,0.243,0.119,0.275,0.031,0.159,-0.23,-0.231,0.082,-0.024,-0.122,0.1,0.129,-0.013,0.214,0.155,-0.321,0.209,-0.228,0.03,0.056,0.107,0.214,-0.111,-0.611,0.524,0.013,0.089,-0.15,0.055,0.217,-0.018,0.294,-0.179,-0.023,-0.144,-0.037,-0.204,-0.007,-0.096,-0.054,-0.049,-0.072,0.272,-0.149,0.178,-0.088,0.21,-0.304,0.312,0.061,-0.127,-0.39,0.192,-0.146,-0.04,-0.103,0.059,0.164,0.015,-0.046,0.213,0.07,0.106,-0.127,0.134,-0.234,-0.165,0.01,0.065,0.122,-0.125,-0.097,0.071,0.225,0.127,0.103,-0.064,-0.162,-0.187,0.06,0.121,0.092,0.014,0.012,0.006,-0.414,0.669,0.908,-1.143,-0.272,0.032,0.027,0.937,-1.221,-0.027,-0.205,-0.176,0.282,-0.185,0.396,-0.1,-0.007,0.188,0.177,0.087,0.236,-0.028,0.137,-0.096,0.148,-0.102,0.247,-0.487,-0.181,0.329,0.592,-0.095,0.023,-0.141,0.098,-0.048,0.253,0.06,-0.058,0.598,-0.041,-0.23,0.311,-0.292,0.063,-0.047,0.056,0.243,-0.17,-0.053,0.159,-0.032,-0.501,0.046,-0.087,-0.36,0.115,0.334,-0.114,-0.166,0.407,0.057,-0.007,0.291,0.485,-0.344,0.241,0.12,-0.344,-0.02,0.223,-0.048,-0.3,-0.073,0.072,-0.12,0.527,0.116,-0.262,0.106,0.3,-0.044,0.056,-0.236,-0.46,0.095,0.18,0.364,-0.314,0.249,-0.263,0.156,-0.159,0.109,-0.75,0.464,0.024,-0.428,-0.459,0.002,-0.272,-0.17,-0.376,0.415,-0.22,-0.332,-0.142,-0.071,-0.292,-0.542,0.017,0.122,0.527,0.252,0.046,0.204,0.21,0.038,-0.006,0.104,-0.282,-0.112,0.439,0.139,0.071,0.08,-0.067,0.12,0.228,-0.03,0.039,0.547,-0.044,0.201,0.215,0.172,-0.088,0.128,0.163,-0.172,0.013,0.032,-0.027,0.093,0.393,0.103,0.176,-0.536,0.102,-0.083,-0.033,0.008,-0.335,0.148,-0.269,0.587,0.156,0.22,-0.51,0.363,-0.224,-0.215,-0.326,-0.029,-0.051,-0.25,-0.304,0.166,-0.215,-0.012,0.014,-0.039,-0.04,-0.213,-0.046,0.002,0.39,0.221,0.068,-0.25,-0.189,-0.184,-0.044,-0.141,0.076,-0.084,0.542,0.134,0.167,0.161,-0.062,0.113,0.253,0.175,0.5,-0.448,-0.275,-0.049,-0.203,-0.104,-0.273,-0.147,-0.407,0.145,-0.203,0.162,-0.054,0.045,-0.365,-0.267,-0.015,0.386,0.003,-0.445,-0.368,-0.46,0.16,0.195,0.264,-0.657,0.007,-0.344,0.231,0.065,0.238,-0.226,0.045,-0.339,-0.008,-0.02,0.074,-0.19,0.012,-0.173,0.106,-0.001,0.104,0.184,-0.481,-0.007,0.016,0.049,0.206,-0.026,-0.162,-0.121,0.065,-0.292,-0.074,0.356,-0.278,0.05,-0.224,-0.145,-0.042,-0.164,0.156,-0.143,-0.358,0.341,0.132,-0.006,0.175,-0.07,0.387,0.085,0.12,0.055,0.015,-0.136,-0.151,-0.221,-0.029,0.093,-0.006,-0.221,0.067,0.262,-0.091,-0.046,-0.118,0.256,-0.139,0.049,0.006,0.063,-0.437,0.278,0.021,-0.025,-0.158,0.01,-0.006,-0.008,-0.203,-0.035,-0.018,-0.147,-0.114,0.111,-0.057,-0.079,0.111,-0.052,0.092,0.097,0.204,0.066,-0.035,0.055,-0.066,0.098,0.07,0.029,-0.2,-0.067,-0.028,-0.216,0.038,0.013,0.226,-0.112,-0.566,0.602,0.14,0.131,-0.112,-0.319,0.204,-0.29,0.419,-0.062,0.324,0.182,0.117,-0.08,-0.122,0.167,-0.139,-0.32,-0.234,0.227,-0.039,0.246,-0.148,0.141,-0.433,0.169,-0.036,-0.078,-0.259,0.296,-0.09,0.134,-0.007,0.046,0.107,0.014,-0.233,0.244,-0.133,0.026,0.024,0.071,-0.066,-0.075,0.025,-0.105,0.153,0.105,-0.085,0.174,0.024,0.238,0.182,-0.055,0.068,-0.001,-0.026,-0.026,-0.077,-0.223,0.011,0.262,0.042,0.327,0.775,-0.514,-0.03,0.231,-0.009,1.21,-0.398,0.444,0.159,0.182,0.268,0.097,0.08,-0.16,-0.013,-0.069,-0.097,0.253,0.302,0.024,0.05,0.154,0.058,-0.269,0.465,-0.358,-0.217,0.06,0.34,-0.353,0.07,-0.244,0.311,0.006,0.064,-0.076,-0.17,0.366,0.244,0.17,0.315,-0.07,0.472,-0.124,0.051,0.106,-0.194,-0.131,-0.047,-0.323,-0.121,0.172,-0.246,-0.068,-0.144,0.328,0.099,-0.141,-0.17,-0.088,0.094,0.267,-0.044,0.116,0.141,-0.281,0.238,0.226,0.048,-0.448,-0.148,0.429,-0.039,0.248,-0.179,0.291,0.107,0.432,0.14,0.152,0.259,0.538,-0.299,-0.576,0.143,0.149,0.052,-0.38,0.52,-0.081,0.484,-0.158,0.339,-0.117,-0.44,-0.286,0.083,-0.2,-0.241,-0.315,0.472,0.068,-0.034,0.005,-0.518,0.16,-0.383,-0.11,-0.082,-0.187,0.523,0.088,0.122,0.414,0.121,0.121,0.16,0.197,0.121,0.063,0.207,-0.055,-0.018,-0.059,-0.082,-0.081,-0.006,0.079,-0.516,0.346,0.24,-0.123,0.038,-0.58,0.441,-0.116,0.182,-0.037,-0.166,-0.144,-0.016,-0.059,0.064,-0.171,0.127,-0.218,-0.193,0.233,0.002,0.129,-0.107,0.19,-0.38,0.227,-0.138,0.107,-0.24,0.208,0.156,0.07,-0.053,-0.016,-0.043,0.075,0.118,-0.204,0.076,-0.113,-0.15,0.133,-0.031,-0.004,-0.011,-0.241,-0.02,0.129,-0.087,-0.218,0.131,0.121,-0.162,-0.188,-0.035,-0.038,0.258,-0.13,0.218,0.004,-0.024,0.068,-0.176,0.249,-0.57,0.007,0.424,-0.344,-0.09,-0.222,-0.053,-0.65,0.103,-0.668,-0.073,-0.249,0.267,-0.417,-0.096,-0.417,-0.276,-0.622,-0.34,-0.026,-1.088,-0.41,-0.023,-0.041,-0.301,0.589,-0.264,-0.145,0.031,-0.763,-0.191,0.336,0.111,0.046,-0.135,-0.112,0.224,-0.558,0.138,-0.076,-0.771,0.02,-0.557,0.574,-0.067,0.071,0.264,-0.045,-0.119,-0.333,0.039,0.338,0.005,-0.064,-0.207,-0.661,-0.206,0.186,-0.43,-0.31,0.02,0.213,0.087,0.381,0.572,-0.549,-0.017,0.003,0.214,0.454,-0.396,0.573,-0.077,0.249,0.163,0.212,0.264,-0.224,-0.022,-0.344,0.085,0.39,0.068,-0.033,0.456,0.059,-0.008,-0.355,0.513,-0.395,0.091,0.018,0.164,-0.011,-0.134,-0.124,0.03,-0.097,-0.007,-0.246,0.319,-0.131,0.169,-0.044,-0.175,0.099,-0.118,-0.209,-0.162,0.172,0.02,0.105,-0.084,-0.196,-0.332,0.036,-0.268,0.001,-0.355,0.189,0.249,-0.239,-0.369,0.05,-0.062,-0.054,-0.148,0.356,-0.455,-0.179,0.164,0.243,0.086,-0.081,-0.343,-0.39,0.191,0.149,0.056,0.019,-0.336,-0.152,0.1,0.281,-0.027,-0.501,0.113,0.221,-0.499,-0.212,-0.2,0.349,-0.639,0.564,-0.227,0.151,-0.101,0.229,-0.028,0.318,0.077,0.145,-0.007,0.054,-0.186,0.094,-0.114,0.145,-0.186,0.18,-0.121,-0.246,0.05,-0.063,-0.458,-0.163,-0.073,-0.128,0.24,0.021,0.074,-0.201,0.275,-0.133,-0.301,0.05,0.201,-0.266,0.06,0.215,0.15,0.668,0.264,-0.257,0.166,0.058,0,0.036,-0.302,0.343,-0.012,0.503,-0.316,0.283,0.187,-0.109,0.118,0.027,0.13,0.112,0.128,-0.266,0.21,-0.082,0.113,-0.6,0.348,-0.078,0.034,0.088,0.677,-0.876,-0.271,-0.25,-0.171,-0.419,-0.337,-0.184,0.143,-0.19,0.126,-0.08,-0.289,0.263,0.098,0.202,-0.428,-0.111,0.204,0.066,-0.074,0.017,-0.071,-0.037,0.077,0.193,0.11,0.058,0.07,0.021,-0.238,0.092,-0.136,-0.071,-0.068,0.583,0.765,-0.318,0.213,-0.082,0.144,1.355,0.231,0.018,0.195,-0.055,0.18,-0.326,0.446,0.009,-0.333,0.184,0.04,-0.14,0.571,-0.429,0.06,-0.407,0.35,-0.305,-0.074,-0.198,-0.334,0.22,0.59,-0.911,0.372,0.275,0.275,0.107,0.084,0.09,0.092,0.414,0.25,0.256,-0.231,-0.129,0.019,-0.065,0.028,0.77,1.541,-0.038,0.115,-0.29,-0.262,0.019,0.095,-0.076,-0.032,0.476,-0.053,0.136,0.655,-0.217,0.024,0.25,-0.225,0.396,0.388,0.348,0.027,-0.009,-0.123,0.674,-0.113,-0.379,0.322,-0.172,-0.069,0,0.006,0.03,0.538,0.275,0.062,-0.51,-0.384,-0.18,0.136,0.232,-0.061,0.138,-0.346,0.726,-0.329,0.421,-0.063,0.283,-0.111,-0.02,-0.224,-0.124,0.023,-0.256,0.106,-0.464,-0.124,-0.147,-0.277,0.018,-0.048,0.274,-0.092,-0.11,0.287,0.267,0.084,0.188,-0.071,0.228,0.058,0.042,0.103,-0.263,0.535,0.05,0.066,-0.037,-0.032,0.145,-0.296,1.008,-0.102,-0.094,0.369,0.047,-0.036,0.147,-0.448,-0.292,0.467,-0.005,0.108,0.007,0.69,0.223,0.442,0.123,-0.165,-0.668,-0.559,0.337,0.45,0.495,-0.186,-0.031,-0.475,0.742,-0.223,0.26,0.4,0.045,-0.096,0.256,-0.096,-0.038,-0.188,0.018,-0.183,0.236,0.135,-0.052,-0.54,0.3,-0.163,0.185,0.058,0.02,0.388,0.263,-0.051,0.413,0.279,0.213,0.552,-0.028,0.098,-0.544,0.454,-0.064,-0.106,-0.063,-0.023,-0.361,-0.27,-0.064,-0.534,0.104,0.232,-0.159,0.13,-0.765,0.52,-0.126,0.171,0.013,-0.054,-0.038,-0.266,-0.209,0.217,-0.221,0.331,-0.116,0.07,0.268,-0.114,-0.094,0.081,0.5,-0.131,0.362,0.194,-0.091,-0.393,0.841,0.017,0.252,-0.243,0.046,0.227,-0.016,-0.163,-0.292,-0.184,0.052,0.033,-0.21,0.145,-0.244,0.6,0.091,0.073,-0.004,-0.047,-0.14,0.262,-0.251,-0.194,0.154,-0.136,0.126,0.171,-0.112,0.325,0.184,0.096,-0.196,-0.269,0.254,0.778,-0.933,-0.142,-0.181,-0.245,0.196,-1.405,-0.006,-0.433,-0.29,0.069,-0.105,0.014,0.221,-0.034,-0.007,0.154,0.035,0.02,0.083,0.131,-0.169,-0.047,-0.233,0.314,-0.592,-0.103,-0.004,0.425,-0.639,0.109,0.066,0.004,-0.055,0.064,-0.084,0.035,-0.108,-0.085,-0.307,0.395,-0.286,0.426,0.142,0.222,0.036,-0.078,-0.154,0.104,0.154,-0.065,-0.309,0.053,0.008,0.081,0.14,0.292,0.024,-0.254,0.145,-0.04,-0.077,0.088,-0.692,0.737,0.613,-0.228,-0.125,-0.113,-0.137,1.26,-0.197,-0.484,-0.135,-0.04,-0.432,0.056,0.529,0.009,-0.1,0.096,0.25,0.045,-0.139,0.026,0.05,-0.046,-0.092,0.369,-0.474,0.347,-0.006,0.181,-0.232,0.137,-0.246,-0.004,-0.084,-0.21,0.065,0.136,0.067,0.065,-0.136,-0.073,-0.297,0.08,0.035,0.351,0.497,1.663,0.003,-0.252,0.494,-0.024,-0.17,-0.225,-0.079,-0.033,0.249,-0.099,-0.168,0.055,-0.116,-0.067,-0.006,0.154,-0.247,0.191,0.002,0.414,-0.224,-0.252,0.236,-0.001,-0.005,0.306,0.553,0.003,-0.546,0.156,-0.245,0.319,0.365,-0.493,-0.534,-0.221,0.23,0.447,0.151,-0.196,0.535,0.543,-0.662,-0.094,-0.012,-0.098,0.227,-0.345,0.157,-0.148,0.096,-0.101,-0.038,0.076,0.081,-0.099,0.027,-0.048,0.226,0.204,-0.233,0.174,-0.098,0.146,-0.328,0.239,-0.304,-0.025,-0.042,0.436,-0.443,-0.033,-0.047,0.028,-0.067,0.011,-0.022,0.174,-0.053,0.119,0.046,0.089,-0.032,0.055,0.165,-0.034,0.053,-0.148,-0.051,0.013,0.051,-0.232,-0.028,0.051,0.023,0.059,0.227,0,-0.022,-0.1,-0.039,-0.028]};   // NET-WEIGHTS
+  const XP = AI.xp = { top: 4, slack: 20, mcw: 40, shrink: 2, prior: 1, margin: 0.01, heur: 0.25, fast: { depth: 1, beam: 0, cap: 8 }, cfg: { depth: 3, beam: 5 }, W: { thr: 0 } };
+  function netZ(s, me) {
+    const N = AI.NET, x = features(s, me), n = N.n, H = N.H, w = N.w, OV = H * (n + 1), OU = OV + H;
+    let z = w[w.length - 1];
+    for (let i = 0; i < n; i++) z += w[OU + i] * x[i];
+    for (let j = 0; j < H; j++) { const o = j * (n + 1); let a = w[o + n]; for (let i = 0; i < n; i++) a += w[o + i] * x[i]; z += w[OV + j] * Math.tanh(a); }
+    return z;
+  }
+  // ---- Monte-Carlo-Modus: Kandidaten der Normal-KI in ausgewuerfelten Welten ausspielen (gleiche Welten fuer alle Kandidaten)
+  function freshCounters() { return [0, 1, 2, 3].map(() => ({ key: '', n: 0, acts: new Set(), cancelled: new Set() })); }
+  function playoutStep(c, d) {                 // Aktion der schnellen Ausspiel-Politik
+    const q = d.player;
+    if (d.kind === 'main') return mainChoice(c, q, d, legalAI(c, q), XP.fast);
+    if (d.kind === 'priority') return reactionChoice(c, q, d, legalAI(c, q), 2);
+    return quickReply(c, q, q, 0);
+  }
+  function* mcPlayout(world, p, first) {       // gibt nach jeder Aktion ab, damit die Oberflaeche nicht ruckelt
+    let c = trySim(world, p, first); if (!c) return null;
+    const own = freshCounters();               // Zug-Zaehler der Ausspielwelt getrennt von den echten
+    let turns = 0, turn = c.turn;
+    for (let i = 0; i < 160 && c.phase !== 'gameover'; i++) {
+      const d = c.decision; if (!d) break;
+      if (c.turn !== turn) { turn = c.turn; turns++; }
+      if (d.kind === 'main' && d.player === p && turns >= 1) break;
+      const keep = counters; counters = own;
+      try {
+        const a = playoutStep(c, d);
+        if (c.undo) delete c.undo;             // Undo-Stapel der Ausspielwelt nicht mitschleppen (Speicher)
+        let r; try { r = E().applyAction(c, d.player, a); } catch (e) { break; }
+        if (!r.ok) {
+          const f = d.kind === 'main' ? { type: 'endTurn' } : fallbackCandidates(c, d.player)[0];
+          try { if (!f || !E().applyAction(c, d.player, f).ok) break; } catch (e) { break; }
+        }
+      } finally { counters = keep; }
+      yield;
+    }
+    return c.phase === 'gameover' ? (ally(c.winner, p) ? 8 : -8) : netZ(c, p) + XP.heur * Math.max(-600, Math.min(600, evaluate(c, p))) / 100;
+  }
+  function* mcMain(s, p, run) {
+    const out = {}, m = mem(p, memKey(s, p)), before = new Set(m.acts);
+    const cfg = Object.assign({ out }, XP.cfg);
+    const pick0 = mainChoice(s, p, s.decision, legalAI(s, p), cfg);
+    m.acts = before;
+    if (!out.kids) return pick0;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const ranked = out.kids.slice().sort((x, y) => y.v - x.v || y.r.score - x.r.score);
+    let cands = [];
+    for (const k of ranked) if (cands.length < XP.top && k.v > out.base - XP.slack) cands.push({ a: k.a, prior: k.v });
+    if (!cands.some(c => same(c.a, pick0))) cands.push({ a: pick0, prior: out.base });
+    if (pick0.type !== 'endTurn') cands.push({ a: { type: 'endTurn' }, prior: out.base });
+    else cands.find(c => same(c.a, pick0)).prior = out.base + 1;
+    for (const c of cands) { c.sum = 0; c.cnt = 0; c.diff = 0; if (same(c.a, pick0)) c.base = true; }
+    const base = cands.find(c => c.base);
+    const val = c => (c.cnt ? c.diff / c.cnt : 0) * c.cnt / (c.cnt + XP.shrink) + XP.prior * Math.max(-60, Math.min(60, c.prior - base.prior)) / 100;
+    let alive = cands, w = 0;
+    while (alive.length > 1 && w < XP.mcw && run.frac() < 0.95) {
+      const world = determinize(s, p, 'mc' + w), vals = new Map();
+      let complete = true;
+      for (const c of [base].concat(alive.filter(x => x !== base))) {
+        if (run.frac() > 1 && (w > 0 || vals.size >= 2)) { complete = false; break; }   // Zeitgrenze (auch langsame Geraete)
+        const v = yield* mcPlayout(world, p, c.a); run.nodes += 60;
+        if (v != null) vals.set(c, v);
+      }
+      if (vals.has(base)) for (const [c, v] of vals) { c.diff += v - vals.get(base); c.cnt++; }
+      w++;
+      if (!complete) break;
+      if (w >= 2) { const top = alive.slice().sort((x, y) => val(y) - val(x)); alive = top.slice(0, Math.max(2, Math.ceil(top.length * 0.7))); if (!alive.includes(base)) alive.push(base); }
+    }
+    let best = base;
+    for (const c of cands) if (c.cnt && val(c) > val(best) + XP.margin) best = c;
+    if (best.a.type === 'activate') m.acts.add(actKey(best.a));
+    return best.a;
+  }
+
   // Generator: die Suche gibt zwischendurch ab, damit chooseActionAsync in Scheiben rechnen kann.
   function* expert(s, p, run) {
     const d = s.decision;
     if (d.kind === 'mulligan') return expertMulligan(s, p, d);
+    if (run.level === 'expert' && AI.NET && s.players.length === 2) {
+      if (d.kind === 'main') return yield* mcMain(s, p, run);
+      return normal(s, p, XP.cfg);
+    }
     if (d.kind === 'main') return yield* expertMain(s, p, run);
     if (d.kind === 'priority') return reactionChoice(s, p, d, legalAI(s, p), EXP.rmin, EXP.rcost);
     return normal(s, p, CFG.normal);
@@ -1353,10 +1507,10 @@
     let best = 0, bs = -1; (d.defIds || []).forEach((id, i) => { const dd = D()[id], t = dd ? String(dd.text || '') : ''; const sc = (/\b(Hold|Conquer)\b/i.test(t) ? 2 : 0) + (/can't|cannot/i.test(t) ? -1 : 0) + 1; if (sc > bs) { bs = sc; best = i; } });
     return { type: 'option', index: best };
   }
-  // Zeitbudget je Entscheidung (ms Rechenzeit). Experte: Desktop 600, Handy 300. AI.limits ueberschreibt (Tests: {ms: Infinity, nodes: n}).
+  // Zeitbudget je Entscheidung (ms Rechenzeit). Expert: Desktop 1500, Handy 600; schwer: 600 / 300. AI.limits ueberschreibt (Tests: {ms: Infinity, nodes: n}).
   const isMobile = () => { try { return typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)); } catch (e) { return false; } };
   AI.limits = { ms: null, nodes: null };
-  const normLevel = l => l === 'leicht' ? 'leicht' : (l === 'schwer' || l === 'expert') ? 'schwer' : 'normal';
+  const normLevel = l => l === 'leicht' || l === 'schwer' || l === 'expert' ? l : 'normal';
   // 2v2 Einladung: einmal je Zug, wenn der Mitspieler helfen koennte (sichtbare Hand: nur wenn er auch etwas taete; sonst Karten + bereite Runen).
   function wantsInvite(w, p) {
     if (!isTeam(w) || !AI.teamAware || w.inviteUsed) return false;
@@ -1402,7 +1556,7 @@
     let a = null;
     try {
       const w = determinize(state, p, 0);
-      a = setupChoice(w.decision) || (level === 'leicht' ? leicht(w, p) : level === 'schwer' ? yield* expert(w, p, run) : normal(w, p, cfg));
+      a = setupChoice(w.decision) || (level === 'leicht' ? leicht(w, p) : level === 'schwer' || level === 'expert' ? yield* expert(w, p, run) : normal(w, p, cfg));
       if (d.kind === 'main' && a && a.type === 'endTurn' && wantsInvite(w, p)) a = { type: 'invite' };
       a = noFriendlyFire(w, p, a);
     } catch (e) { AI.lastError = e; AI.stats.errors++; a = null; }
@@ -1417,9 +1571,9 @@
   function startRun(state, p, level) {
     level = normLevel(level);
     const cfg = CFG[level];
-    const ms = AI.limits.ms != null ? AI.limits.ms : level === 'schwer' ? (isMobile() ? 300 : 600) : cfg.ms;
-    const nodes = AI.limits.nodes != null ? AI.limits.nodes : level === 'schwer' ? (isMobile() ? 900 : 2000) : cfg.nodes;
-    const run = { level, ms, max: nodes, nodes: 0, used: 0, t0: now(), left: nodes, deadline: 0 };
+    const ms = AI.limits.ms != null ? AI.limits.ms : level === 'expert' ? (isMobile() ? 600 : 1500) : level === 'schwer' ? (isMobile() ? 300 : 600) : cfg.ms;
+    const nodes = AI.limits.nodes != null ? AI.limits.nodes : level === 'expert' ? (isMobile() ? 2500 : 6000) : level === 'schwer' ? (isMobile() ? 900 : 2000) : cfg.nodes;
+    const run = { level, team: !!(state.players && state.players.length > 2), ms, max: nodes, nodes: 0, used: 0, t0: now(), left: nodes, deadline: 0 };
     run.frac = () => Math.max(run.nodes / run.max, (run.used + now() - run.t0) / run.ms);
     AI.stats.decisions++;
     run.gen = think(state, p, level, run);
@@ -1429,7 +1583,8 @@
     run.t0 = now();
     deadline = run.t0 + Math.max(0, run.ms - run.used); nodesLeft = run.left;
     let st; const keep = Object.assign({}, W);
-    if (run.level === 'schwer') Object.assign(W, EXP.W);
+    if (run.level === 'schwer' || (run.level === 'expert' && run.team)) Object.assign(W, EXP.W);
+    else if (run.level === 'expert') Object.assign(W, XP.W);
     try { do st = run.gen.next(); while (!st.done && now() - run.t0 < sliceMs); } finally { Object.assign(W, keep); }
     run.left = nodesLeft; run.used += now() - run.t0;
     deadline = Infinity; nodesLeft = Infinity;

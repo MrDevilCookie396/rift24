@@ -1,0 +1,78 @@
+/* zzzzzzzz-motion.css - art-direction pass: one motion scale (--m-*), one colour meaning (--c-*), one number face,
+   glows that only animate opacity/transform, and alignment fixes. Loads last. */
+
+/* numbers: same face, same width per digit */
+.fxs, .fxf, .fxf.dmgnum, .rc-total b, .rc-one, .rc-orb, .mbadge, .pile-n { font-family: var(--a2-display, Georgia, serif); font-variant-numeric: lining-nums tabular-nums; }
+.fxs-chip.kw.up { font-family: var(--a2-ui, system-ui, sans-serif); }
+
+/* colour meaning */
+.fxs-chip.plus { background: #66160f; border-color: var(--c-dmg); }              /* damage parts */
+.fxs-chip.plus.bonus { background: #6d4a08; border-color: var(--c-res); }
+.fxs-chip.plus.might { background: #15335e; border-color: var(--c-move); }
+.fxs-dmgtally { border-color: var(--c-dmg); box-shadow: 0 0 .8em rgba(255, 90, 77, .8); }
+.fxf.stun { color: #ffd35a; }
+.rc-total { background: radial-gradient(circle at 50% 35%, #b8332a, #3d0a07 75%); border-color: #ffb3a8; box-shadow: 0 0 20px rgba(255, 90, 77, .8), 0 4px 10px rgba(0, 0, 0, .7); }
+.rc-total small { color: #ffdcd6; }
+.rc-one { -webkit-text-stroke-color: #5c0d07; text-shadow: 0 0 10px #ff5a4d, 0 0 22px #ff5a4d, 0 3px 4px #000; }
+.rc-orb { background: radial-gradient(circle, #ff9d92, #b8231a 70%); box-shadow: 0 0 18px 6px rgba(255, 90, 77, .75); }
+
+/* overlay glow used instead of animating box-shadow on cards / lanes */
+.fxglow { position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; z-index: 8; box-shadow: 0 0 0 .22em var(--gc), 0 0 1.6em .45em var(--gc); }
+.fxglow.lane { inset: 0; box-shadow: 0 0 0 3px var(--gc), 0 0 28px var(--gc); }
+.hitflash.good { background: #fff6c8; mix-blend-mode: screen; }
+
+/* calm table: highlights are steady, nothing breathes forever (a repaint every frame, and noise) */
+.card.playable, .card.cand, .card.hideable, .card.activatable, .card.activatable.playable, .pile.cand .card, .pile.cand .pstack, .pile.playable-pile,
+.chainbox.react .ch-stack .ch-item.top .cw .card, .eqstrip.act, .mk.ambush, .bf.contested, .fx-voll .bf.contested, .pbtns .btn.primary { animation: none; }
+
+/* one entrance / exit for the small overlays */
+.phbanner, .caption, .banner { letter-spacing: .03em; }
+.phbanner { transition: opacity var(--m-base) var(--m-ease); }
+
+/* table alignment */
+html:not(.is-mobile) .piles .pile-n { translate: 0 -10px; }                       /* count badge clear of the TRASH / DECK label */
+html.is-mobile .bf-sum:not(.vs) { right: -8px; top: -9px; bottom: -9px; }          /* might totals straddle the frame, clear of cards and rune box */
+html.is-mobile .bf-sum:not(.vs) .bs { min-width: 0; padding: 0 .4em; font-size: 11px; }
+.bs.lead { transform: scale(1.08); }
+@media (max-height: 380px) { html.is-mobile .brow.opp .piles { translate: 0 12px; } }   /* small phones: legend no longer sits on DECK / TRASH */
+
+/* dim / flash overlays on flying ghosts (instead of animated filters) */
+.fxshade { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 9; opacity: 0; }
+.fxshade.dead { background: rgba(14, 16, 24, .72); }
+.fxshade.flash { background: #fff3c4; }
+.fxshade.banish { background: #c99bff; box-shadow: 0 0 1.4em .5em #b86bff; }
+/* same for the CSS keyframes that used to animate filters */
+@keyframes dmgf { 0% { opacity: .55; } 100% { opacity: 1; } }
+@keyframes gearglint { 0% { transform: scale(1.08); } 100% { transform: none; } }
+@keyframes poolbump { 0% { transform: scale(1.35); } 100% { transform: none; } }
+@keyframes priopulse { from { opacity: .9; } to { opacity: 1; } }
+@keyframes hidglow { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+
+/* toasts, recap, how-chips, hover lifts, drop zones, lane sweep: same scale, same curves */
+.toast { animation: m-in var(--m-base) var(--m-spring-soft) backwards; transition: opacity var(--m-base) var(--m-ease), transform var(--m-base) var(--m-ease); }
+.recap { animation: m-in var(--m-base) var(--m-ease); }              /* enters upwards: never starts outside the screen */
+.howchips { animation: m-in var(--m-fast) var(--m-ease) backwards; }
+.howchips.float, .howchips.side { animation-name: m-fade; }                       /* positioned with transforms: fade only */
+.howchips .hc-cost { background: #3a2d0c; border-color: var(--c-res); color: #ffefbe; }   /* resource = gold, red stays damage */
+.card { transition: box-shadow var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), filter var(--m-fast) var(--m-ease), translate var(--m-fast) var(--m-ease); }
+.pile, .base, .bf, html .table.drop-any .bf, html .bf.dest-ok { transition: box-shadow var(--m-fast) var(--m-ease), border-color var(--m-fast) var(--m-ease), background-color var(--m-fast) var(--m-ease); }
+.table.drop-any::after, .table.drop-hover::after { animation: m-fade var(--m-fast) var(--m-ease); }
+html .bf.a2-sweep .bf-main::after { background: linear-gradient(100deg, transparent 30%, rgba(255, 244, 205, .4) 50%, transparent 70%); animation: m-sweep var(--m-slow) var(--m-ease) 1 both; }
+@keyframes m-sweep { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast, .recap, .howchips { animation: none; } }
+
+/* hovering a card in a full hand spreads its neighbours, but the outermost cards stay on screen */
+@media (hover: hover) { html .hand-me:not(.rd-on) .handrow[style*="--ov"] > .cw:first-child:has(~ .cw:hover), html .hand-me:not(.rd-on) .handrow[style*="--ov"] > .cw:hover ~ .cw:last-child { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .fxglow { display: none; } }
+/* v33: battlefield count tags sit top-right, clear of the name plate */
+html .bf .bf-tags { left: auto; right: 10px; top: 8px; justify-content: flex-end; }
+/* v33 mobile: combat banner sits inside the battlefield under its name plate (topbar already says whose turn / attacker) */
+html.is-mobile .bf .sd-banner { display: none !important; }   /* the topbar already names the combat; the battlefield keeps its combat glow */
+/* v33 mobile: response bar never runs under the + button */
+html.is-mobile .rbar .rb-sd { font-size: 10px; gap: 6px; padding: 3px 10px; max-width: 100%; overflow: hidden; }
+html.is-mobile .rbar .rb-sd .rb-k { display: none; }
+html.is-mobile .rbar .rb-sd > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* v33 mobile: waiting text fits inside the round main button */
+html.is-mobile .prompt.waiting { justify-content: center !important; align-items: center !important; text-align: center; padding: 0 8px !important; }
+html.is-mobile .prompt.waiting .ptext { width: 100%; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9.5px !important; line-height: 1.15; text-align: center; white-space: normal; overflow: hidden; }
+html.is-mobile .prompt.waiting .ptext > span:first-child { white-space: normal; text-overflow: clip; overflow: visible; max-width: 100%; }
