@@ -59,3 +59,8 @@ Same language, scaled: thinner frames (3 px), 8 px jewels, smaller plates, END T
 
 ## Test-only art
 `test/arena2.shots.js` routes `cmsassets.rgpub.io` to generated painterly SVG stand-ins (never shipped). Before/after pairs: `test/out/arena2-before-*.png` / `arena2-after-*.png`.
+
+## Refinement pass (`src/zzzzzzzzz-alive.css`, loads last)
+- 2 radii (`--r1` 8px, `--r2` 14px; pills stay round), 3 shadows (`--sh1..3`), one small-caps label style; idle cards have no domain glow (glow = actionable).
+- Ambient life only under `.fx-voll` and without reduced motion: turn wash, wandering table light, breathing glow on own ready units (own turn), 2px hand float, selection spring. transform/opacity/translate/scale only.
+- The graphics class sits on `#app`, not `<html>`: write `.fx-aus …`, never `html.fx-aus …`.

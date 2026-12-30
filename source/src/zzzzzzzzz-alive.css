@@ -1,0 +1,67 @@
+/* zzzzzzzzz-alive.css - refinement pass: quieter board (2 radii, 3 shadows, 1 label style) + gentle ambient life.
+   Loads last. Motion: transform / opacity / translate / scale only; loops only with Graphics = Full and without reduced-motion. */
+:root { --r1: 8px; --r2: 14px; --sh1: 0 2px 5px rgba(0, 0, 0, .5); --sh2: 0 6px 14px rgba(0, 0, 0, .55); --sh3: 0 14px 34px rgba(0, 0, 0, .65); }
+
+/* ---------------------------------------------------------------- radii */
+html .rlane, html .base, html .chainbox .ch-list2, html .modal, html .popover, html .toast { border-radius: var(--r2); }
+html .chainbox .ch-item, html .hero-cap, html .ntag, html .ghead .btn, html .mainrow .btn:not(.primary), html .hand-sort, html .hand-split, html .bf-hid { border-radius: var(--r1); }
+
+/* ---------------------------------------------------------------- one small-caps label style */
+html .pile-l, html .zlabel, html .hid-lab { font-family: var(--a2-display); text-transform: uppercase; letter-spacing: .14em; color: rgba(230, 196, 119, .72); text-shadow: 0 1px 2px #000; }
+
+/* ---------------------------------------------------------------- quiet what is inactive */
+/* idle cards cast a shadow only; glows are reserved for playable / candidate / selected */
+html .cw:is(.board, .zone) .card.has-img:not(.playable, .cand, .selected, .activatable, .movable, .hideable, .picked),
+html .handrow .cw.hand .card:not(.playable, .cand, .selected, .activatable, .movable, .hideable, .picked) { box-shadow: var(--sh2); }
+html .bf-side.me .cw.board .card:not(.playable, .cand, .selected, .activatable, .movable, .picked), html .base.mine .cw.board .card:not(.playable, .cand, .selected, .activatable, .movable, .picked) { box-shadow: var(--sh2), 0 .2em .5em -.2em rgba(92, 184, 255, .5); }
+html .bf-side.opp .cw.board .card:not(.playable, .cand, .selected, .activatable, .picked), html .base.opp .cw.board .card:not(.playable, .cand, .selected, .activatable, .picked) { box-shadow: var(--sh2), 0 .2em .5em -.2em rgba(255, 125, 102, .5); }
+html .cw.rune .card:not(.playable, .cand, .selected, .activatable, .picked) { box-shadow: 0 0 0 1px #000, var(--sh1); }
+html .bf.ctl-me .bfc .card:not(.cand, .playable) { box-shadow: 0 0 0 .12em #000, 0 0 0 .22em #5cb8ff, var(--sh2) !important; }
+html .bf.ctl-opp .bfc .card:not(.cand, .playable) { box-shadow: 0 0 0 .12em #000, 0 0 0 .22em #ff7d66, var(--sh2) !important; }
+/* name plate: one hairline, ownership by colour */
+html:not(.is-mobile) .bf .bf-name { border-radius: var(--r2); letter-spacing: .06em; box-shadow: 0 0 0 1px rgba(230, 196, 119, .55), var(--sh2) !important; }
+html:not(.is-mobile) .bf.ctl-me .bf-name { box-shadow: 0 0 0 1px rgba(92, 184, 255, .85), var(--sh2) !important; }
+html:not(.is-mobile) .bf.ctl-opp .bf-name { box-shadow: 0 0 0 1px rgba(255, 125, 102, .85), var(--sh2) !important; }
+/* status flags: "uncontrolled" is the default state, so it whispers */
+html .bf.ctl-none .flag.ctl { background: rgba(5, 9, 20, .45) !important; border-color: transparent; color: #9aa6c0; box-shadow: none; }
+html .bs.bs-me, html .bs.bs-opp { box-shadow: 0 0 0 1px #000, var(--sh1); }
+html .bf-hid { background: rgba(32, 16, 66, .5); border: 1px solid rgba(180, 140, 255, .4); box-shadow: var(--sh1); }
+/* desktop: the battlefield already shows "Combat" in its centre strip, the header names it and the main button says what to do (2v2 keeps the banner) */
+html:not(.is-mobile) .table:not(.t2) .bf .sd-banner { display: none; }
+/* side tools stay readable but step back until used */
+html .hand-sort, html .hand-split { opacity: .72; transition: opacity .2s ease; }
+html html .hand-sort:is(:hover, :focus-visible), html .hand-split:is(:hover, :focus-visible, .on) { opacity: 1; }
+
+/* ---------------------------------------------------------------- phones: the "12 vs 5" pill fits in the gap between the two card rows */
+html.is-mobile .bf-sum.vs { top: calc(50% + 6px); gap: 3px; }
+html.is-mobile .bf-sum.vs .bs { font-size: 10px; line-height: 11px; height: 13px; min-height: 0; min-width: 2.6em; padding: 0 .4em; box-sizing: border-box; box-shadow: 0 0 0 1px #000; }
+html.is-mobile .bf-sum.vs .bs-vs { font-size: 9px; line-height: 11px; }
+
+/* ================================================================ ALIVE (Full graphics only) */
+.lanes { position: relative; }
+/* turn change: one soft wash across the table in the new player's colour (the animation name changes, so it replays once per turn) */
+html .fx-voll .table:is(.my-turn, .opp-turn) .lanes::before { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transform-origin: 0 50%; }
+html .fx-voll .table.my-turn .lanes::before { background: linear-gradient(90deg, transparent, rgba(110, 190, 255, .16) 70%, rgba(214, 239, 255, .3) 98%, transparent); animation: al-turn-me 1.3s cubic-bezier(.3, .6, .3, 1) 1; }
+html .fx-voll .table.opp-turn .lanes::before { background: linear-gradient(90deg, transparent, rgba(255, 130, 105, .16) 70%, rgba(255, 224, 216, .28) 98%, transparent); animation: al-turn-opp 1.3s cubic-bezier(.3, .6, .3, 1) 1; }
+@keyframes al-turn-me { 0% { opacity: 0; transform: scaleX(.05); } 35% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes al-turn-opp { 0% { opacity: 0; transform: scaleX(.05); } 35% { opacity: 1; } 100% { opacity: 0; transform: scaleX(1); } }
+/* a slow pool of warm light wandering over the table */
+html .fx-voll:not(.is-mobile) .lanes::after { content: ""; position: absolute; left: 20%; right: 20%; top: 5%; bottom: 5%; z-index: 3; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 226, 160, .07), transparent); opacity: .5; animation: al-light 19s ease-in-out infinite alternate; }
+@keyframes al-light { 0% { transform: translateX(-24%) scale(.9); opacity: .35; } 50% { opacity: 1; } 100% { transform: translateX(24%) scale(1.08); opacity: .45; } }
+/* my ready units breathe, only while it is my turn (the glow sits outside the card, only its opacity changes) */
+html .fx-voll .table.my-turn :is(.bf-side.me, .base.mine) .cw.board:not(.exh, .stunned)::after { content: ""; position: absolute; inset: 0; border-radius: .5em; pointer-events: none; box-shadow: 0 0 .7em .12em rgba(120, 200, 255, .6); opacity: .2; animation: al-breathe 3.6s ease-in-out infinite; }
+@keyframes al-breathe { 50% { opacity: .75; } }
+/* cards in hand: a tiny idle float, each a little out of step; stops under the pointer */
+html .fx-voll .handrow .cw.hand:not(:hover) > .card { animation: al-float 5.6s ease-in-out infinite; }
+html .fx-voll .handrow .cw.hand:nth-child(3n+2) > .card { animation-delay: -1.9s; }
+html .fx-voll .handrow .cw.hand:nth-child(3n) > .card { animation-delay: -3.7s; }
+@keyframes al-float { 50% { translate: 0 -2px; } }
+/* selecting something answers with a small spring */
+html .fx-voll :is(.board, .hand, .zone) .card:is(.selected, .picked) { animation: al-pick .28s cubic-bezier(.3, 1.45, .5, 1) 1; }
+@keyframes al-pick { 0% { scale: .95; } 100% { scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html .lanes::before, html .lanes::after { display: none; }
+  html .table .cw.board::after, html .handrow .cw.hand > .card, html .card:is(.selected, .picked) { animation: none !important; }
+}
+/* name plate stays on one line (a wrapped name spilled out of the plate and into the hidden stash below it) */
+html:not(.is-mobile) .bf .bf-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: auto; letter-spacing: .03em; padding-left: .7em; padding-right: .7em; font-size: clamp(10px, calc(var(--cu) * .15), 13px); }

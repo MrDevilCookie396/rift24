@@ -2,7 +2,7 @@
 const L = require('./shots-lib'), sleep = L.sleep;
 const AUDIT = () => {
   const vis = e => { const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < .3) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; };
-  const sel = '.pile-l,.pile-n,.bf-name,.bf-tag,.bf-chip,.rc-total,.cnt,.pbadge,.lane-lbl,.zl,.mbadge,.bfc-pill,[class*="banner"],.rdy,.ctl-pill';
+  const sel = '.pile-l,.pile-n,.bf-name,.bf-tag,.bf-tags>*,.flag,.bs,.bf-hid,.hid-lab,.sd-banner,.zlabel,.ntag,.bf-chip,.rc-total,.cnt,.pbadge,.lane-lbl,.zl,.mbadge,.bfc-pill,[class*="banner"],.rdy,.ctl-pill';
   const els = [...document.querySelectorAll(sel)].filter(vis).filter(e => !e.closest('.cw,.card,.hand,.fxlayer,.toast'));
   const out = [];
   for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {

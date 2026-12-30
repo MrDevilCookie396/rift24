@@ -1432,6 +1432,11 @@
   }
   const DELAYED_TEXT = { readyRunes: 'Delayed effect (ready Runes)', returnControl: 'Delayed effect (return control)', playGold: 'A unit died: play a Gold token', returnBanished: 'Banished card returns to hand', empower: 'Delayed effect (Empower at end of turn)', disempower: 'Delayed effect (Disempower at end of turn)' };
   const DELAYED = {
+    // Temporary (CR 816): stirbt, wenn es noch dasselbe Objekt ist und Temporary noch hat (Reaktionen koennen es retten/aendern)
+    temporary(state, d) {
+      const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || !sameObject(state, d.tz, d.unitId) || u.controller !== d.player || !kwValue(state, u, 'Temporary') || temporarySuppressed(state, u)) return;
+      L(state, u.controller, cardName(u) + ' (Temporary) dies.', { kind: 'death' }); killUnit(state, u);
+    },
     // Hostile Takeover: am Zugende verliert der Spieler die Kontrolle ueber die Einheit; sie kommt in die Basis ihres Besitzers (d.unitId)
     returnControl(state, d) {
       const u = getCard(state, d.unitId); if (!u || !isBoardZone(u.zone) || u.controller === d.to || !sameObject(state, d.tz, d.unitId)) return;
@@ -2391,10 +2396,13 @@
           // Stufe 0: "zu Beginn deiner Beginning Phase"-Trigger (loesen sich vor dem Punkten auf)
           L(state, p, pn(state, p) + ': Beginning Phase.', { kind: 'phase' });
           fire(state, { type: 'beginning', player: p, first: !pl.firstTurnDone });
+          // CR 816.1: Temporary ist eine ausgeloeste Faehigkeit ("At the start of ... Beginning Phase, before scoring, kill this") -> je Einheit ein Trigger auf der Kette, beide Spieler duerfen darauf reagieren
+          for (const u of permanents(state)) if (u.controller === p && kwValue(state, u, 'Temporary') && isBoardZone(u.zone) && u.beginTurn !== state.turn && !(defs[u.defId].temporaryUnattached && u.attachedTo) && !temporarySuppressed(state, u))
+            state.pendingTriggers.push({ delayed: { kind: 'temporary', at: 'beginning', player: p, unitId: u.id, srcId: u.id, tz: targetStamps(state, [u.id]) }, controller: p, text: cardName(u) + ' (Temporary): kill this' });
           state.beginStage = 1; break;
         }
         // Stufe 1: Temporary-Karten sterben, dann Hold-Punkte
-        for (const u of permanents(state)) if (u.controller === p && kwValue(state, u, 'Temporary') && isBoardZone(u.zone) && u.beginTurn !== state.turn && !(defs[u.defId].temporaryUnattached && u.attachedTo) && !temporarySuppressed(state, u)) { L(state, p, cardName(u) + ' (Temporary) dies.', { kind: 'death' }); killUnit(state, u); }
+        // (Temporary-Tode laufen seit v34 als Trigger ueber die Kette, siehe Stufe 0 / DELAYED.temporary)
         if (isTeam(state)) { const m = mateOf(state, p); state.allyHeld = { team: p & 1, bfs: state.battlefields.filter(b => b.controller === m).map(b => b.id) }; }
         for (const b of state.battlefields) if (b.controller === p && b.units.some(u => u.controller === p)) scoreHold(state, p, b);   // Kontrolle ist nach dem Tod von Temporary-Einheiten evtl. noch nicht neu bestimmt: ohne eigene Einheit kein Hold-Punkt
         state.beginStage = 0; state.phase = 'channel'; break;

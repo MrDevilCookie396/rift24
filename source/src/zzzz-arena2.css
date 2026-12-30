@@ -233,11 +233,11 @@ html .hand-sort, html .hand-split { font-family: var(--a2-ui); border: 0; backgr
 html .handrow .cw.hand::before { content: none; }
 
 /* ================================================================ 6. GRAPHICS SETTINGS ======================================== */
-html.fx-reduziert .bd3d > .tboard::before, html.fx-aus .bd3d > .tboard::before { display: none; }
-html.fx-aus .bf::before, html.fx-aus .bf:is(.ctl-me, .ctl-opp)::before { -webkit-mask: none; mask: none; background: none !important; box-shadow: inset 0 0 0 3px var(--a2-gold-mid) !important; filter: none; }
-html.fx-aus .cw .card::after, html.fx-aus .card.has-img::after { -webkit-mask: none; mask: none; background: none; box-shadow: inset 0 0 0 .1em var(--a2-gold-mid); padding: 0; }
-html.fx-aus .btn.primary::before { display: none; }
-html.fx-aus .bf, html.fx-aus.w3d .bf { box-shadow: inset 0 0 0 2px rgba(230, 196, 119, .4) !important; }
+html .fx-reduziert .bd3d > .tboard::before, html .fx-aus .bd3d > .tboard::before { display: none; }
+html .fx-aus .bf::before, html .fx-aus .bf:is(.ctl-me, .ctl-opp)::before { -webkit-mask: none; mask: none; background: none !important; box-shadow: inset 0 0 0 3px var(--a2-gold-mid) !important; filter: none; }
+html .fx-aus .cw .card::after, html .fx-aus .card.has-img::after { -webkit-mask: none; mask: none; background: none !important; box-shadow: inset 0 0 0 .1em var(--a2-gold-mid); padding: 0; }
+html .fx-aus .btn.primary::before { display: none; }
+html .fx-aus .bf, html.w3d .fx-aus .bf { box-shadow: inset 0 0 0 2px rgba(230, 196, 119, .4) !important; }
 @media (prefers-reduced-motion: reduce) { html .cw.board:hover .card, html .cw.board.exh:hover .card { transition: none; } html .cw.board:hover .card { transform: none; } html .cw.board.exh:hover .card { transform: rotate(13deg); } }
 
 /* ================================================================ 7. MOBILE =================================================== */
@@ -338,7 +338,7 @@ html:not(.is-mobile) .brow.opp .zlabel, html:not(.is-mobile) .brow.me .zlabel { 
 html .bf.a2-sweep .bf-main::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 5;
   background: linear-gradient(100deg, transparent 38%, rgba(255, 244, 205, .45) 50%, transparent 62%) no-repeat; background-size: 260% 100%; background-position: 150% 0; animation: a2-sweep 1.5s cubic-bezier(.3, .6, .3, 1) 1; }
 @keyframes a2-sweep { to { background-position: -60% 0; } }
-html:is(.fx-aus, .fx-reduziert) .bf.a2-sweep .bf-main::after { animation-duration: .01s; display: none; }
+html :is(.fx-aus, .fx-reduziert) .bf.a2-sweep .bf-main::after { animation-duration: .01s; display: none; }
 @media (prefers-reduced-motion: reduce) { html .bf.a2-sweep .bf-main::after { display: none; } }
 
 /* mobile: same cinematic backdrop, no hall / posts */

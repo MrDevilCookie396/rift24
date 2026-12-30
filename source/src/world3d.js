@@ -536,7 +536,7 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   const CRS = new Map(), CR = new Float32Array(160), CW = new Float32Array(40), CZ = new Float32Array(40); let NCR = 0, crT = 0;
   /* Kreaturen / Spielzeug / Effekte der Vordergrund-Ebene liegen optisch HINTER allem Spielrelevanten: die Rechtecke werden aus dem fertigen
      Vordergrund-Bild ausgeschnitten (gilt fuer jede Groesse und jeden Pfad, ohne 40er-Grenze des Shaders). */
-  const PUNCH_SEL = '.cw, .card, .pile, .rl-info, .pool, .bs, .bf-name, .flag, .bf-mid > *, .bf .bfwrap, .hero-cap, .btn, button:not(.rb-tr-toggle), .pill, .decide, .chainbox, .hand-me, .ohand, .hint-txt';
+  const PUNCH_SEL = '.cw, .card, .pile, .rl-info, .pool, .bs, .bf-name, .flag, .bf-mid > *, .bf-tags > *, .bf-hid, .bf-gear, .bf-repl, .sd-banner, .ntag, .zlabel, .pile-n, .bf .bfwrap, .hero-cap, .btn, button:not(.rb-tr-toggle), .pill, .decide, .chainbox, .hand-me, .ohand, .hint-txt';
   const PUNCH = [];
   let punchAt = 0;
   function punchRefresh(tb) { const now = performance.now(); if (now - punchAt < 250 && PUNCH.length) return; punchAt = now; PUNCH.length = 0; const els = tb.querySelectorAll(PUNCH_SEL); for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (r.width > 4 && r.height > 4) PUNCH.push([r.left - 2, r.top - 2, r.width + 4, r.height + 4]); } }
@@ -564,6 +564,8 @@ void main(){ vec2 c=gl_PointCoord-0.5; float r=dot(c,c)*4.0; float f=exp(-r*3.2)
   function keepoutRefresh(els) {
     KO.length = 0; const tb = document.querySelector('.table'); if (!tb) return; const push = (l, t, r, b, m) => { m = m == null ? KO_M : m; if (r - l > 2 && b - t > 2) KO.push([l - m, t - m, r + m, b + m]); };
     for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (r.width >= 8 && r.height >= 8) push(r.left, r.top, r.right, r.bottom); }
+    tb.querySelectorAll('.bf-tags > *, .bf-hid, .bf-gear, .bf-repl, .sd-banner, .ntag').forEach(el => { const r = el.getBoundingClientRect(); if (r.width >= 8 && r.height >= 8) push(r.left, r.top, r.right, r.bottom); });   // Schilder/Chips: nie verdecken
+    tb.querySelectorAll('.brow, .rrow').forEach(el => { const r = el.getBoundingClientRect(); push(r.left, r.top, r.right, r.bottom, 2); });   // Spielerleisten sind HUD: keine hohen Props darueber
     tb.querySelectorAll('.bf').forEach(bf => { const R = bf.getBoundingClientRect(); if (R.width < 20) return; const mid = bf.querySelector('.bf-mid'), mr = mid && mid.getBoundingClientRect(); if (mr && mr.height > 2) push(mr.left, mr.top, mr.right, mr.bottom);
       const nomH = R.height * .43, cwN = nomH * .74;
       ['opp', 'me'].forEach(sd => { const se = bf.querySelector('.bf-side.' + sd); if (!se) return; const sr = se.getBoundingClientRect(), cs = getComputedStyle(se), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
