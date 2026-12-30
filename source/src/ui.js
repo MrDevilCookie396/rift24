@@ -459,6 +459,10 @@ const smallDevice = () => window.innerWidth < 900 || window.innerHeight < 520 ||
 const gfxDefault = () => (S.fxOn && !smallDevice() ? 'voll' : 'reduziert');
 function gfxGet() { return S.fx; }
 function gfxSet(m) { if (!FXM[m]) m = 'voll'; setFxMode(m); setScn(m === 'voll' ? 'voll' : m === 'reduziert' ? 'einfach' : 'aus'); }
+/* R3 (new 3D engine, r3/): reads the DOM board; drag/aim hit tests go through r3HitAt */
+const r3On = () => !!(root.RB && RB.R3 && RB.R3.on);
+const r3HitAt = (x, y) => (root.RB && RB.R3 && RB.R3.active ? RB.R3.domAt(x, y) : document.elementFromPoint(x, y));
+function setEngine3(b) { if (!root.RB || !RB.R3) return; RB.R3.setEnabled(!!b); if (S.inGame && S.view) refresh(); }
 function setRevStay(b) { S.revStay = !!b; lsSet('rb.revstay', b ? '1' : '0'); }
 function setStepEv(b) { S.stepEv = !!b; lsSet('rb.stepev', b ? '1' : '0'); try { renderEvBar(); } catch (e) { /* ignore */ } }
 const onOff = () => [[true, 'On'], [false, 'Off']];
@@ -471,7 +475,8 @@ const SETTINGS = [
   { id: 'groups', sec: 'Gameplay', label: 'Hand groups', desc: 'Sort your hand into Units, Spells and Gear (learning aid).', ls: 'rb.handsplit', def: false, get: () => !!S.handSplit, set: setHandSplit, opts: onOff(), leg: 'data-handsplit', bool: 1 },
   // --- Display
   { id: 'gfx', sec: 'Display', label: 'Graphics', desc: 'Full: 3D table, scenes, particles. Simple: lighter, for phones. Low: flat and fast.', ls: 'rb.fx', def: gfxDefault, get: gfxGet, set: gfxSet, opts: [['voll', 'Full'], ['reduziert', 'Simple'], ['aus', 'Low']], leg: 'data-fxmode' },
-  { id: 'view', sec: 'Display', label: 'Table view', desc: 'Camera angle of the table (needs Graphics: Full).', ls: 'rb.view', def: 'top', get: () => (root.RB && RB.TiltView ? RB.TiltView.get() : 'top'), set: v => RB.TiltView && RB.TiltView.set(v), opts: [['top', 'Top'], ['tilted', 'Tilted'], ['seated', 'Seated']], leg: 'data-viewmode', off: () => S.fx !== 'voll', offNote: 'Needs Graphics: Full', has: () => !!(root.RB && RB.TiltView) },
+  { id: 'engine', sec: 'Display', label: 'Graphics engine', desc: 'New (Preview): a living 3D world with 3D cards. Rules and controls are the same.', ls: 'rb.r3', def: false, get: () => !!(root.RB && RB.R3 && RB.R3.on), set: setEngine3, opts: [[false, 'Classic'], [true, 'New (Preview)']], leg: 'data-engine', bool: 1, has: () => !!(root.RB && RB.R3 && RB.R3.supported) },
+  { id: 'view', sec: 'Display', label: 'Table view', desc: 'Camera angle of the table (needs Graphics: Full).', ls: 'rb.view', def: 'top', get: () => (root.RB && RB.TiltView ? RB.TiltView.get() : 'top'), set: v => { if (RB.TiltView) RB.TiltView.set(v); if (root.RB && RB.R3) { try { localStorage.removeItem('rb.r3cam'); } catch (e) { /* ignore */ } RB.R3.setView(); } }, opts: [['top', 'Top'], ['tilted', 'Tilted'], ['seated', 'Seated']], leg: 'data-viewmode', off: () => S.fx !== 'voll' && !r3On(), offNote: 'Needs Graphics: Full', has: () => !!(root.RB && RB.TiltView) },
   { id: 'csz', sec: 'Display', label: 'Card size', desc: 'Size of cards on the board and in your hand.', ls: 'rb.csz', def: 'M', get: () => S.csz, set: k => setCsz(k), opts: [['S', 'S'], ['M', 'M'], ['L', 'L'], ['XL', 'XL']], leg: 'data-csz' },
   // --- Sound
   { id: 'sound', sec: 'Sound', label: 'Sound', desc: 'Turn all sound and music on or off.', ls: 'rb.mute', def: 'on', get: () => (S.mute ? 'off' : 'on'), set: v => setMute(v === 'off'), opts: [['on', 'On'], ['off', 'Off']], leg: 'data-sound' },
@@ -2984,6 +2989,7 @@ const scnOwner = bf => bf.controller == null ? null : (bf.controller === S.view.
 function destroyScene(id) { const e = S.scenes[id]; if (!e) return; try { e.handle.destroy(); } catch (x) { /* ignore */ } if (e.host && e.host.parentNode) e.host.parentNode.removeChild(e.host); delete S.scenes[id]; }
 function dropScenes() { Object.keys(S.scenes).forEach(destroyScene); S.scenes = {}; }
 function syncScenes() {
+  if (root.RB && RB.R3 && RB.R3.sync()) { if (Object.keys(S.scenes).length) dropScenes(); if (RB.World3D) RB.World3D.setMode('aus'); S.landBf = null; return; }   // new 3D engine replaces scenes / World3D
   const v = S.view; if (v && S.el.table && root.RB && RB.World3D && RB.World3D.sync(v, { fx: S.fx })) { if (Object.keys(S.scenes).length) dropScenes(); S.landBf = null; return; }   // 3D-Welt aktiv (world3d.js): 2D-Szenen nicht noetig
   if (!root.RB || !RB.Scenes || S.scn === 'aus' || !v || !S.el.table || S.sceneHold) return;
   const land = S.landBf || {}; const ids = {};
@@ -4432,7 +4438,7 @@ function drawTgAim() {
   const x1 = sr2.left + sr2.width / 2, y1 = sr2.top + sr2.height / 2;
   if (S.mx < tb.left || S.mx > tb.right || S.my < tb.top || S.my > tb.bottom + 40) { clear(aimLayer()); return; }   // Zeiger ausserhalb des Tischs (Kopfzeile / Rand): kein Zielpfeil zur Ecke
   let x2 = S.mx, y2 = S.my, ok = false;
-  const el = document.elementFromPoint(S.mx, S.my);
+  const el = r3HitAt(S.mx, S.my);
   const ce = el && el.closest && el.closest('.card[data-card-id]'), cid = ce && ce.getAttribute('data-card-id'), lane = el && el.closest && el.closest('.bf[data-target-id]'), lid = lane && lane.getAttribute('data-target-id');
   if (cid && cands.has(cid)) { const b = ce.getBoundingClientRect(); x2 = b.left + b.width / 2; y2 = b.top + b.height / 2; ok = true; } else if (lid && cands.has(lid)) { const b = (lane.querySelector('.bfc') || lane).getBoundingClientRect(); x2 = b.left + b.width / 2; y2 = b.top + b.height / 2; ok = true; }
   const lay = aimLayer(); clear(lay); lay.appendChild(aimDefs());
@@ -4456,7 +4462,7 @@ function updateHover(x, y) {
   splitHover(x, D.kind === 'play' && r.zone && r.zoneEl && r.zoneEl.classList.contains('bf') ? r.zoneEl : null);
 }
 function dropTargetAt(x, y) {
-  const el = document.elementFromPoint(x, y); const D = S.drag; const res = { el, zone: null, any: false };
+  const el = r3HitAt(x, y); const D = S.drag; const res = { el, zone: null, any: false };
   if (!el || !D) return res;
   const z = el.closest('[data-dest]'); const zd = z && z.getAttribute('data-dest');
   if (z && D.dests && D.dests.has(zd)) res.zone = zd;

@@ -18,7 +18,7 @@
   const stats = { frames: 0, ms: 0, max: 0 };
 
   // ---------------------------------------------------------------- Zustand / Umgebung
-  const fxMode = () => { const r = document.querySelector('.screen.game, .game') || document.documentElement; const c = (document.querySelector('[class*="fx-"]') || r).className || ''; return /fx-aus/.test(c) ? 'aus' : /fx-reduziert/.test(c) ? 'reduziert' : 'voll'; };
+  const fxMode = () => { if (RB.R3 && RB.R3.active) return 'aus'; const r = document.querySelector('.screen.game, .game') || document.documentElement; const c = (document.querySelector('[class*="fx-"]') || r).className || ''; return /fx-aus/.test(c) ? 'aus' : /fx-reduziert/.test(c) ? 'reduziert' : 'voll'; };
   const coarse = () => { try { return matchMedia('(pointer: coarse)').matches || innerWidth < 760; } catch (e) { return false; } };
   const S_ = () => (RB.UI && RB.UI._S) || null;
   function wantCount(fx) { if (!CFG.on || fx === 'aus') return 0; const m = coarse(); return fx === 'reduziert' ? (m ? 1 : 2) : (m ? 2 : 3); }

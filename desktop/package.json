@@ -1,0 +1,47 @@
+{
+  "name": "riftbound-arena",
+  "productName": "Riftbound Arena",
+  "version": "34.0.0",
+  "description": "Riftbound Arena desktop app",
+  "author": "Riftbound Arena",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "sync": "node scripts/sync-game.js",
+    "start": "npm run sync && electron .",
+    "dist:win": "npm run sync && electron-builder --win --publish never",
+    "dist:linux": "npm run sync && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.riftboundarena.fan",
+    "productName": "Riftbound Arena",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "app/**/*"],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "artifactName": "RiftboundArena-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Riftbound Arena"
+    },
+    "portable": { "artifactName": "RiftboundArena-Portable.${ext}" },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Game",
+      "target": [{ "target": "AppImage", "arch": ["x64"] }]
+    },
+    "appImage": { "artifactName": "RiftboundArena.AppImage" }
+  }
+}

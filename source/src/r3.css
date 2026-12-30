@@ -1,0 +1,25 @@
+/* R3 - new 3D engine (preview): the DOM board stays for logic (invisible, not clickable), the canvas shows the world. */
+.r3-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; display: block; touch-action: none; outline: none; }
+.r3-hud { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.r3-lab { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 clamp(9px, 1.25vh, 14px)/1.3 system-ui, sans-serif; color: #f2ead4; background: rgba(9, 12, 22, .74); border: 1px solid rgba(222, 190, 116, .5); border-radius: 99px; padding: 1px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.r3-lab b { color: #ffd978; } .r3-lab i { font-style: normal; margin-left: 6px; color: #9fd4ff; } .r3-lab em { font-style: normal; color: #ffc45a; margin-left: 5px; }
+.r3-lab.r3-count { min-width: 1.6em; text-align: center; }
+.r3-lab.me { border-color: rgba(110, 180, 255, .75); } .r3-lab.opp { border-color: rgba(255, 130, 105, .75); }
+.r3-lab.r3-name.act { box-shadow: 0 0 12px 2px rgba(255, 214, 120, .65); }
+.r3-lab.r3-might { font-size: clamp(11px, 1.9vh, 20px); font-weight: 800; }
+.r3-lab.r3-choose { font-size: clamp(13px, 2.4vh, 24px); background: rgba(30, 130, 80, .9); padding: 4px 18px; }
+.r3-cam { position: fixed; z-index: 3; left: 12px; top: calc(var(--hh, 40px) + 8px); opacity: .85; }
+@media (max-height: 520px) { .r3-cam { left: 4px; top: calc(var(--hh, 30px) + 3px); font-size: 10px; padding: 2px 6px; } .r3-lab { font-size: 9px; padding: 0 5px; } }
+html.r3on .rb-root .screen.game > .table.table, html.r3on .rb-root .game > .table.table { background: none !important; pointer-events: none; z-index: 1; }
+html.r3on .table::before { display: none; }
+html.r3on .table .bd3d, html.r3on .table .hall, html.r3on .table .ohand { opacity: 0 !important; }
+html.r3on .table .bd3d, html.r3on .table .bd3d *, html.r3on .table .ohand, html.r3on .table .ohand *, html.r3on .table .hall { pointer-events: none !important; }
+html.r3on .table .hand-me { pointer-events: none; }
+html.r3on .table .hand-me .card, html.r3on .table .hand-me .cw, html.r3on .table .hand-me button, html.r3on .table .hand-me .hg, html.r3on .table .t2-tools { pointer-events: auto; }
+html.r3on .game::before, html.r3on .game::after, html.r3on .screen::before, html.r3on .screen::after { display: none !important; }
+html.r3on .game { background: none !important; }
+html.r3on canvas.w3d, html.r3on .critters-layer, html.r3on #w3d, html.r3on .toys { display: none !important; }
+/* the respond bar moves to the top (over the landscape / opposing hand) so it never covers your own rows */
+html.r3on .rb-root .game > .rbar.rbar { top: calc(var(--hh, 40px) + 6px); bottom: auto; }
+html.r3on.is-mobile .rb-root .game > .hintbar.hintbar { top: calc(var(--hh, 30px) + 2px); bottom: auto; }
+html.r3on.is-mobile .rb-root .game > .rbar.rbar { left: 37%; max-width: 44%; }   /* clear of the chain panel on the right */

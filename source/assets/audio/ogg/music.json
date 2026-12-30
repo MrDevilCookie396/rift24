@@ -1,0 +1,65 @@
+{
+ "menu": {
+  "loop": true,
+  "len": 53.33333,
+  "pad": 0.5,
+  "bpm": 72,
+  "lufs": -19.5,
+  "peak": -6.9,
+  "render": 9.529
+ },
+ "calm": {
+  "loop": true,
+  "len": 50.52631,
+  "pad": 0.5,
+  "bpm": 76,
+  "lufs": -22,
+  "peak": -10.2,
+  "render": 5.41
+ },
+ "tension": {
+  "loop": true,
+  "len": 40,
+  "pad": 0.5,
+  "bpm": 96,
+  "lufs": -20.5,
+  "peak": -4.6,
+  "render": 5.764
+ },
+ "combat": {
+  "loop": true,
+  "len": 30,
+  "pad": 0.5,
+  "bpm": 128,
+  "lufs": -18.5,
+  "peak": -5,
+  "render": 5.45
+ },
+ "stakes": {
+  "loop": true,
+  "len": 27.42856,
+  "pad": 0.5,
+  "bpm": 140,
+  "lufs": -18.5,
+  "peak": -5.8,
+  "render": 4.101
+ },
+ "victory": {
+  "loop": false,
+  "len": 11.17331,
+  "pad": 0,
+  "bpm": 100,
+  "lufs": -17,
+  "peak": -6.4,
+  "render": 1.709
+ },
+ "defeat": {
+  "loop": false,
+  "len": 13.66715,
+  "pad": 0,
+  "bpm": 66,
+  "lufs": -20,
+  "peak": -7,
+  "render": 1.685
+ }
+}

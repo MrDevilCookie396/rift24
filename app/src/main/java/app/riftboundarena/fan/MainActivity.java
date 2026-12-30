@@ -55,6 +55,9 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
+        // Card images need CORS headers to be usable as WebGL textures.
+        final CardImageProxy cardImages = new CardImageProxy(getCacheDir());
+
         webView = new WebView(this);
         webView.setBackgroundColor(0xFF0B1630);
         setContentView(webView);
@@ -74,7 +77,8 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                WebResourceResponse card = cardImages.intercept(request);
+                return card != null ? card : assetLoader.shouldInterceptRequest(request.getUrl());
             }
 
             @Override

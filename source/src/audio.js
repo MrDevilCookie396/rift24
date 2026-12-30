@@ -1,5 +1,5 @@
 (function (root) { const RB = root.RB = root.RB || {};
-  // RB.Audio - rein synthetisches Sounddesign (Foley), komponierte adaptive Partitur und Ambiente (Web Audio, keine Audiodateien, kein Netz).
+  // RB.Audio - orchestral score and layered effects (pre-rendered, src/audio.data.js; kein Netz), synthesized critter/toy voices and ambience.
   // API: init(), play(name, {pan,intensity,domain}), music.start(mood)/setMood/stop, ambience(theme), setVolume({master,sfx,music,ambience}), mute(bool), names, moods, themes.
   const LSK = 'rb.audio.vol';
   const DEF = { master: 0.7, sfx: 1, music: 0.3, ambience: 0.35 };
@@ -10,7 +10,6 @@
 
   /* ------------------------------------------------------------ Hilfen */
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  function hash(a, b, c) { let h = 2166136261; [a, b, c].forEach(v => { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h, 16777619); }); return h >>> 0; }
   const mf = m => 440 * Math.pow(2, (m - 69) / 12);
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const DOM = ['Fury', 'Calm', 'Mind', 'Body', 'Chaos', 'Order'];
@@ -64,7 +63,7 @@
     const rv = ctx.createGain(); rv.gain.value = 0.75;
     G.revIn.connect(hp); hp.connect(cv); cv.connect(rv); rv.connect(G.master);
     G.cat = {}; G.duck = ctx.createGain(); G.duck.connect(G.master);   // Sidechain-artiges Ducken: Musik/Ambiente weichen kurz lauten Effekten
-    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 10500; soft.Q.value = 0.5; soft.connect(G.master);   // nimmt Effekten die Schaerfe
+    const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 14000; soft.Q.value = 0.5; soft.connect(G.master);   // nimmt Effekten die Schaerfe
     ['sfx', 'music', 'ambience'].forEach(k => { const bus = ctx.createGain(), send = ctx.createGain(); bus.connect(k === 'sfx' ? soft : G.duck); send.connect(G.revIn); G.cat[k] = { bus, send }; });
     if (o.offline) { G.master.gain.value = 0.9 * Math.pow(DEF.master, 1.6); G.cat.sfx.bus.gain.value = G.cat.sfx.send.gain.value = 1; G.cat.music.bus.gain.value = G.cat.music.send.gain.value = Math.pow(DEF.music, 1.4); G.cat.ambience.bus.gain.value = G.cat.ambience.send.gain.value = Math.pow(DEF.ambience, 1.4); } else applyLevels(G);
     return G;
@@ -359,214 +358,47 @@
   };
   Object.assign(SFX, FOLEY);
   const ALIAS = { chain: 'chain_add', resolve: 'chain_resolve', rune: 'rune_channel', channel: 'rune_channel', exhaust: 'rune_exhaust', recycle: 'rune_recycle', land: 'unit', cast: 'spell', hit: 'damage', die: 'death', lose: 'defeat', win: 'victory', gong: 'turn', fanfare: 'score', ui_click: 'click', ui_hover: 'hover', cardplay: 'play', draw_card: 'draw', to_hand: 'hand', bf: 'battlefield', roll: 'dice', capture: 'conquer', shield: 'block', card_slide: 'slide', card_flick: 'flick', card_place: 'place', shuffle_deck: 'shuffle', coins: 'coin', magic: 'whoosh', sword: 'clash' };
-  const GAP = { flick: 70, slide: 120, place: 60, shuffle: 600, coin: 80, whoosh: 120, toy_coin: 70, toy_coinring: 90, toy_chip: 50, toy_die: 60, toy_bell: 350, toy_ball: 90, toy_feather: 300, toy_pop: 150, critter_squeak: 180, critter_chirp: 200, critter_whirr: 400, critter_cheer: 900, critter_purr: 420, critter_mew: 260, critter_yip: 260, critter_notice: 300, critter_love: 500, critter_munch: 160, critter_yawn: 1200, critter_sad: 1500, critter_thud: 120, critter_boop: 140, critter_sniff: 500, critter_pad: 110, critter_blub: 300, click: 40, hover: 60, draw: 70, hand: 60, unit: 90, play: 90, spell: 100, projectile: 80, impact: 60, clash: 60, block: 60, damage: 60, death: 100, rune_channel: 50, rune_exhaust: 50, rune_recycle: 50, chain_add: 100, chain_resolve: 100, move: 90, showdown: 400, score: 250, turn: 700, victory: 2500, defeat: 2500, error: 200, hide: 120, battlefield: 300, dice: 400, conquer: 600, hold: 600, trigger: 120, heal: 120, equip: 90 };
+  const GAP = { flick: 70, slide: 120, place: 60, shuffle: 600, coin: 80, whoosh: 120, toy_coin: 70, toy_coinring: 90, toy_chip: 50, toy_die: 60, toy_bell: 350, toy_ball: 90, toy_feather: 300, toy_pop: 150, critter_squeak: 180, critter_chirp: 200, critter_whirr: 400, critter_cheer: 900, critter_purr: 420, critter_mew: 260, critter_yip: 260, critter_notice: 300, critter_love: 500, critter_munch: 160, critter_yawn: 1200, critter_sad: 1500, critter_thud: 120, critter_boop: 140, critter_sniff: 500, critter_pad: 110, critter_blub: 300, click: 40, hover: 60, draw: 70, hand: 60, unit: 90, play: 90, spell: 100, projectile: 80, impact: 60, clash: 60, block: 60, damage: 60, death: 100, rune_channel: 50, rune_exhaust: 50, rune_recycle: 50, chain_add: 100, chain_resolve: 100, move: 90, showdown: 400, score: 250, turn: 700, victory: 2500, defeat: 2500, error: 200, hide: 120, buff: 120, battlefield: 300, dice: 400, conquer: 600, hold: 600, trigger: 120, heal: 120, equip: 90 };
   const TRIM = { click: 3.2, hover: 9, hand: 3, rune_channel: 1.5, rune_exhaust: 1.91, rune_recycle: 0.96, projectile: 2.2, chain_add: 2, chain_resolve: 0.77, dice: 0.99, clash: 2.19, spell: 2.14, move: 1.23, hide: 1.03, block: 1.92, equip: 1.3, error: 1, heal: 1.4, draw: 1.53, critter_squeak: 1.36, critter_chirp: 1.55, critter_whirr: 1.74, critter_purr: 0.84, critter_mew: 1.35, critter_notice: 1.64, critter_love: 0.58, critter_munch: 1.3, critter_yawn: 1.41, critter_sad: 1.62, critter_thud: 1.4, critter_blub: 1.3, critter_boop: 3.05, critter_sniff: 2.43, critter_pad: 5, toy_chip: 4.79, toy_die: 5, toy_ball: 4.03, toy_feather: 4.62, toy_pop: 2.45, critter_cheer: 1.62, impact: 1.38, damage: 1.26, conquer: 0.81, showdown: 0.81, victory: 0.81, flick: 3.02, slide: 1.36, place: 1.64, play: 1.43, whoosh: 1.6, coin: 1.4, toy_coin: 0.73, toy_coinring: 2.95 };
-  const PRIO = { victory: 3, defeat: 3, turn: 3, score: 3, conquer: 3, hold: 3, battlefield: 3, spell: 2, unit: 2, damage: 2, death: 2, play: 2 };
+  SFX.buff = SFX.heal;
+  const PRIO = { showdown: 3, buff: 2, victory: 3, defeat: 3, turn: 3, score: 3, conquer: 3, hold: 3, battlefield: 3, spell: 2, unit: 2, damage: 2, death: 2, play: 2 };
 
-  /* ------------------------------------------------------------ Musik: komponierte, adaptive Partitur (D-Moll / D-Dur), 6 Abschnitte, Ereignisschlange mit 25-ms-Taktgeber
-     EIN Taktgeber, mehrere Schichten (Drohne, Pad, Chor, Streicher, Harfe, Melodie, Puls, Rahmentrommel, Kriegstrommeln, Horn, FX).
-     Stimmung = Mischtabelle der Schichten (weiche Ueberblendung per Gain-Rampen); Kontext (Gegnerzug, Punktestand >= 6) faerbt die Mischung.
-     Harmonik: i-VII-VI-v und Verwandte (Pool je Stimmung, pro 8-Takte-Phrase gewuerfelt), Leitmotiv (8 Takte) mit Variation je Phrase. */
-  const KEY = 50;   // D
-  const SC = { minor: [0, 2, 3, 5, 7, 8, 10], major: [0, 2, 4, 5, 7, 9, 11] };
-  const deg = (root, sc, d) => root + 12 * Math.floor(d / 7) + SC[sc][((d % 7) + 7) % 7];
-  const PR = { minor: [[0, 6, 5, 4], [0, 5, 2, 6], [0, 3, 6, 2], [0, 2, 5, 6], [0, 5, 0, 4], [5, 6, 0, 4]], major: [[0, 4, 5, 3], [0, 3, 4, 0], [0, 5, 3, 4]] };
-  const LAYERS = ['drone', 'pad', 'choir', 'strings', 'harp', 'mel', 'pulse', 'perc', 'drums', 'horn', 'fx'];
-  const MIX = {
-    lobby:   { bpm: 58, sc: 'minor', pr: [0, 1], drone: 0.9, pad: 0.8, choir: 0.55, strings: 0.25, harp: 0.8, mel: 0.7, pulse: 0, perc: 0.25, drums: 0, horn: 0, fx: 0.25, fade: 3.5 },
-    calm:    { bpm: 64, sc: 'minor', pr: [0, 1, 2], drone: 0.8, pad: 0.7, choir: 0.3, strings: 0.2, harp: 0.75, mel: 0.55, pulse: 0, perc: 0.35, drums: 0, horn: 0, fx: 0.15, fade: 3.5 },
-    opp:     { bpm: 62, sc: 'minor', pr: [2, 4, 0], drone: 0.95, pad: 0.6, choir: 0, strings: 0.3, harp: 0.3, mel: 0.2, pulse: 0.35, perc: 0.12, drums: 0, horn: 0, fx: 0.2, fade: 3 },
-    tension: { bpm: 84, sc: 'minor', pr: [4, 2, 1], drone: 0.9, pad: 0.5, choir: 0.2, strings: 0.7, harp: 0.25, mel: 0.15, pulse: 0.9, perc: 0.55, drums: 0.2, horn: 0, fx: 0.6, fade: 2.5 },
-    combat:  { bpm: 116, sc: 'minor', pr: [2, 4, 0], drone: 0.6, pad: 0.4, choir: 0.45, strings: 0.8, harp: 0, mel: 0.7, pulse: 1, perc: 0.3, drums: 1, horn: 0.7, fx: 0.7, fade: 1.6 },
-    climax:  { bpm: 96, sc: 'minor', pr: [1, 0, 3], drone: 0.8, pad: 0.8, choir: 0.7, strings: 0.85, harp: 0.6, mel: 0.8, pulse: 0.55, perc: 0.6, drums: 0.25, horn: 0.5, fx: 0.5, fade: 2.5 },
-    victory: { bpm: 88, sc: 'major', pr: [0, 1], drone: 0.6, pad: 1, choir: 1, strings: 0.8, harp: 1, mel: 1, pulse: 0, perc: 0.4, drums: 0.3, horn: 0.8, fx: 0.4, fade: 0.9 },
-    defeat:  { bpm: 50, sc: 'minor', pr: [5, 0], drone: 1, pad: 0.8, choir: 0.5, strings: 0.3, harp: 0.15, mel: 0.5, pulse: 0, perc: 0.15, drums: 0, horn: 0, fx: 0.2, fade: 1.6 }
-  };
-  const MOODS = MIX, MTRIM = 2.3, MLV = { lobby: 1, calm: 1.1, opp: 1.1, tension: 1, combat: 0.7, climax: 0.9, victory: 0.9, defeat: 1.1 };
-  // Mischung fuer Stimmung + Kontext ({opp, hi}); 'hi' (Punktestand >= 6) zieht Richtung 'climax', Gegnerzug daempft Melodie/Chor
-  function mixFor(mood, ctx) {
-    const base = MIX[mood] || MIX.calm, m = Object.assign({}, base); ctx = ctx || {};
-    if (ctx.opp && (mood === 'calm' || mood === 'lobby')) { const o = MIX.opp; LAYERS.forEach(k => { m[k] = o[k]; }); m.pr = o.pr; m.bpm = o.bpm; }
-    if (ctx.hi && mood !== 'victory' && mood !== 'defeat') { const C = MIX.climax, w = (mood === 'combat') ? 0.25 : 0.6; LAYERS.forEach(k => { m[k] = clamp(m[k] + (C[k] - m[k]) * w, 0, 1); }); m.bpm = base.bpm * (mood === 'combat' ? 1.03 : 1.1); }
-    return m;
+  /* ------------------------------------------------------------ Assets: pre-rendered orchestra (music loops) and layered SFX from src/audio.data.js (assets/audio/tools)
+     Entries are base64 strings or {url}. Decoded lazily after the first gesture, at 32 kHz to save memory on phones. */
+  const DSR = 32000, BANK = { sfx: {}, music: new Map(), pending: {}, errors: 0, lastError: null, sfxAll: null };
+  const assets = () => RB.AudioAssets || { music: {}, sfx: {} };
+  function bytes(src) {
+    if (typeof src !== 'string') return root.fetch(src.url).then(r => { if (!r.ok) throw new Error('audio ' + r.status); return r.arrayBuffer(); });
+    const bin = root.atob(src), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return Promise.resolve(u.buffer);
   }
-  // Leitmotiv: je Takt [Stufe, Startschlag, Dauer in Schlaegen]
-  const THEME = [
-    [[0, 0, 1.5], [2, 1.5, 0.5], [4, 2, 2]], [[3, 0, 1], [2, 1, 1], [0, 2, 2]],
-    [[1, 0, 1.5], [3, 1.5, 0.5], [6, 2, 2]], [[5, 0, 1], [4, 1, 1], [3, 2, 2]],
-    [[5, 0, 1.5], [7, 1.5, 0.5], [10, 2, 2]], [[9, 0, 1], [8, 1, 1], [7, 2, 2]],
-    [[8, 0, 1.5], [6, 1.5, 0.5], [4, 2, 1], [6, 3, 1]], [[4, 0, 2], [5, 2, 1], [6, 3, 1]]
-  ];
-  // Faerbung eines Melodietons gegen den Akkord: Halbton-Reibung wird zum Akkordton aufgeloest
-  function fitTone(m, ns) { const pc = ((m % 12) + 12) % 12; let best = null; for (let i = 0; i < ns.length; i++) { const cp = ((ns[i] % 12) + 12) % 12, d = (pc - cp + 12) % 12; if (d === 0) return m; if (d === 1) best = -1; else if (d === 11 && best == null) best = 1; } return best == null ? m : m + best; }
-  // Phrase-Variationen des Leitmotivs: 0 Original, 1 Original + Glocken-Oktave, 2 Atempause (nur Echo), 3 gespiegelt, 4 Terz hoeher
-  const VAR = ['orig', 'bells', 'rest', 'inv', 'third'];
-  // Plucked string: Karplus-Strong (vorgerechnete Puffer, je Ton gecacht -> wenig CPU)
-  function pluckBuf(G, midi) {
-    const key = 'p' + midi; if (G.pl[key]) return G.pl[key];
-    if (G.plN > 70) { G.pl = {}; G.plN = 0; }
-    const c = G.ctx, sr = c.sampleRate, f = mf(midi), N = Math.max(4, Math.round(sr / f - 0.5)), len = Math.floor(sr * (f < 200 ? 3.2 : 2.4)), b = c.createBuffer(1, len, sr), d = b.getChannelData(0), r = mulberry(midi * 977);
-    const ring = new Float32Array(N); let prev = 0; for (let i = 0; i < N; i++) { const x = r() * 2 - 1; prev = prev * 0.55 + x * 0.45; ring[i] = prev; }   // vorgefiltertes Anzupfen
-    let p = 0, last = ring[N - 1], damp = 0.9972 - Math.min(0.004, f / 90000);
-    for (let i = 0; i < len; i++) { const cur = ring[p], o = (cur + last) * 0.5 * damp; ring[p] = o; last = cur; d[i] = cur; p = p + 1 === N ? 0 : p + 1; }
-    const fade = Math.floor(sr * 0.05); for (let i = 0; i < fade; i++) d[len - 1 - i] *= i / fade;
-    b.actualF = sr / (N + 0.5); G.pl[key] = b; G.plN++; return b;
+  let decoder = null;
+  function decode(src) {
+    const OC = root.OfflineAudioContext || root.webkitOfflineAudioContext; decoder = decoder || new OC(2, 1, DSR);
+    return bytes(src).then(ab => new Promise((res, rej) => { const p = decoder.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(() => {}); }));
   }
-  const VOW = { ah: [[800, 1, 9], [1150, 0.5, 11], [2900, 0.12, 14]], oh: [[500, 1, 8], [800, 0.4, 10], [2800, 0.07, 14]], oo: [[330, 1, 8], [650, 0.22, 10], [2700, 0.04, 14]], eh: [[600, 1, 9], [1700, 0.35, 11], [2600, 0.1, 14]] };
-  function scoreVoices(K) {
-    const c = K.c, G = K.G, V = {};
-    // Gezupfte Saite (Harfe/Laute) via Puffer
-    V.pluck = (t, midi, g, o) => { o = o || {};
-      const s = c.createBufferSource(), b = pluckBuf(G, midi); s.buffer = b; s.playbackRate.value = mf(midi) / b.actualF * (1 + (K.rng() - 0.5) * 0.002);
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = o.lp || Math.min(9000, mf(midi) * 6); lp.Q.value = 0.4;
-      const e = c.createGain(), dur = o.dur || (midi < 55 ? 2.6 : 1.9); e.gain.setValueAtTime(g, t); e.gain.setTargetAtTime(0.0001, t + dur * 0.35, dur * 0.28);
-      s.connect(lp); lp.connect(e); e.connect(K.out.in); if (K.out.send) { const sg = c.createGain(); sg.gain.value = o.rv == null ? 0.7 : o.rv; e.connect(sg); sg.connect(K.out.send); }
-      s.start(t); s.stop(t + dur + 0.3); K.trk(s); return s; };
-    // Chor: Saege durch parallele Formantfilter (a/o/u/e), langsames Anschwellen, Vibrato
-    V.choir = (t, d, m, g, vow) => { const f = mf(m), F = VOW[vow || 'ah'], a = Math.min(1.3, d * 0.42), r = Math.min(1.6, d * 0.45);
-      const e = c.createGain(); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(g, t + a); e.gain.setValueAtTime(g, Math.max(t + a, t + d - r)); e.gain.exponentialRampToValueAtTime(0.0001, t + d);
-      const mix = c.createGain(); mix.gain.value = 1; F.forEach(p => { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = p[0]; bp.Q.value = p[2]; const pg = c.createGain(); pg.gain.value = p[1]; mix.connect(bp); bp.connect(pg); pg.connect(e); });
-      const end = t + d + 0.1, oscs = [];
-      [-8, 6].forEach(det => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(mix); oscs.push(o); });
-      const lf = c.createOscillator(), ld = c.createGain(); lf.frequency.value = 4.6 + K.rng() * 0.8; ld.gain.setValueAtTime(0, t); ld.gain.linearRampToValueAtTime(14, t + a + 0.4); lf.connect(ld); oscs.forEach(o => ld.connect(o.detune)); oscs.push(lf);
-      e.connect(K.out.in); if (K.out.send) { const sg = c.createGain(); sg.gain.value = 0.9; e.connect(sg); sg.connect(K.out.send); }
-      oscs.forEach(o => { o.start(t); o.stop(end); K.trk(o); }); };
-    // Streicher / Cello / Horn (gefilterte Saegen)
-    V.strings = (t, d, m, g) => [-7, 7].forEach(x => K.osc(t, d, { type: 'sawtooth', f: mf(m), det: x, gain: g, a: Math.min(1.1, d * 0.4), r: Math.min(1.2, d * 0.4), lp: 1500, lq: 0.5, vib: { r: 5.2, d: 6 }, rv: 0.7 }));
-    V.cello = (t, d, m, g) => K.osc(t, d, { type: 'sawtooth', f: mf(m), gain: g, a: 0.05, r: Math.min(0.2, d * 0.4), lp: mf(m) * 3.2, lp1: mf(m) * 1.6, lq: 0.7, vib: { r: 5, d: 5 }, rv: 0.35 });
-    V.horn = (t, d, m, g) => [-5, 5].forEach(x => K.osc(t, d, { type: 'sawtooth', f: mf(m), det: x, gain: g, a: Math.min(0.25, d * 0.4), r: Math.min(0.5, d * 0.4), lp: mf(m) * 1.4, lp1: Math.min(mf(m) * 4.5, 2800), lq: 0.9, vib: { r: 5, d: 6 }, rv: 0.5 }));
-    // Holzfloete (Leitstimme): Sinus + leise Oktave, verzoegertes Vibrato, etwas Atem
-    V.flute = (t, d, m, g) => { const f = mf(m), a = Math.min(0.07, d * 0.3), r = Math.min(0.25, d * 0.45); K.osc(t, d, { type: 'triangle', f, gain: g, a, r, lp: Math.min(4200, f * 4), vib: { r: 5.1, d: 7 }, rv: 0.55 }); K.osc(t, d * 0.8, { f: f * 2, gain: g * 0.18, a: a * 1.5, r, rv: 0.5 }); K.nz(t, Math.min(0.18, d), { color: 'pink', ft: 'bandpass', f: f * 2, q: 3, gain: g * 0.45, a: 0.02, rv: 0.3 }); };
-    V.tick = (t, g) => K.nz(t, 0.045, { color: 'pink', ft: 'bandpass', f: 1700, q: 3.5, gain: g, a: 0.001, rv: 0.25 });
-    V.bell = (t, m, g) => K.bell(t, mf(m), 2.4, g, 0.7, [[1, 1, 1], [2.76, 0.2, 0.45], [5.4, 0.07, 0.25]]);
-    V.drum = (t, g, f) => { f = f || 80; K.osc(t, 0.5, { f: f * 1.6, f1: f, fd: 0.09, gain: g, a: 0.003, lp: 420, rv: 0.35 }); K.nz(t, 0.05, { color: 'brown', ft: 'lowpass', f: 900, gain: g * 0.6, a: 0.002 }); };
-    V.shaker = (t, g) => K.nz(t, 0.07, { ft: 'bandpass', f: 6200, q: 0.9, gain: g, a: 0.012, rv: 0.2 });
-    V.roll = (t, d, g0, g1, n) => { for (let i = 0; i < n; i++) K.timp(t + d * i / n, g0 + (g1 - g0) * i / Math.max(1, n - 1), 82 + i, 0.3); };
-    return V;
+  const fail = e => { BANK.errors++; BANK.lastError = String(e); return null; };
+  function loadSfx() {
+    if (BANK.sfxAll) return BANK.sfxAll;
+    const list = assets().sfx;
+    // one after another: keeps the main thread free while the game starts
+    return BANK.sfxAll = Object.keys(list).reduce((p, k) => p.then(() => Promise.all(list[k].map(decode)).then(b => { BANK.sfx[k] = b; }, fail)), Promise.resolve());
   }
-  const HARP_PAT = [[0, 1, 2, 3, 2, 1, 2, 1], [0, 2, 1, 3, 2, 1, 3, 2], [0, 1, 2, 1, 3, 2, 1, 2], [0, 2, 3, 2, 1, 2, 3, 1]];
-  const KICKS = [[1, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0], [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0]];
-  const PUL = { tension: [1, 0, 1, 1, 0, 1, 0, 1], combat: [1, 0, 1, 1, 0, 1, 1, 0], opp: [1, 0, 0, 0, 1, 0, 0, 0], calm: [1, 0, 0, 0, 1, 0, 0, 0], climax: [1, 0, 1, 1, 0, 1, 1, 0] };
-  // Zweites Thema (Bruecke)
-  const BTHEME = [
-    [[4, 0, 1], [5, 1, 1], [7, 2, 2]], [[6, 0, 1.5], [4, 1.5, 0.5], [2, 2, 2]],
-    [[3, 0, 1], [4, 1, 1], [5, 2, 2]], [[4, 0, 3], [2, 3, 1]],
-    [[7, 0, 1], [9, 1, 1], [11, 2, 2]], [[10, 0, 1.5], [9, 1.5, 0.5], [7, 2, 2]],
-    [[8, 0, 1], [6, 1, 1], [5, 2, 2]], [[4, 0, 4]]
-  ];
-  // Form: sechs Abschnitte zu je 8 Takten (eigene Harmonik, Begleitfigur, Melodiebehandlung, Instrumentierung).
-  // Nach dem ersten Durchlauf entfaellt die Einleitung. mask = Faktor auf die Stimmungs-Mischung (nur in ruhigen Stimmungen).
-  const SECTIONS = [
-    { name: 'dawn', pr: [0, 5, 2, 6], arp: 0, mel: 'call', mask: { choir: 0.5, strings: 0.4, harp: 0.75, perc: 0, fx: 1.3 } },
-    { name: 'theme', pr: [0, 6, 5, 4], arp: 1, mel: 'theme', mask: { pad: 0.85, choir: 0.45, strings: 0.6, mel: 1.25, perc: 1.1 } },
-    { name: 'journey', pr: [0, 3, 6, 2], arp: 2, mel: 'counter', mask: { pad: 0.75, choir: 0, strings: 1.8, perc: 1.3, harp: 1.1 } },
-    { name: 'hall', pr: [5, 2, 3, 4], arp: 3, mel: 'augment', mask: { choir: 2, pad: 1.15, harp: 0.55, perc: 0, strings: 0.8, fx: 1.4 } },
-    { name: 'reprise', pr: [0, 6, 5, 6], arp: 1, mel: 'harmony', mask: { choir: 1.2, strings: 1.5, harp: 0.9, mel: 1.2, perc: 1.1 }, add: { horn: 0.3 } },
-    { name: 'wander', pr: [5, 6, 2, 4], arp: 2, mel: 'bridge', mask: { pad: 0.9, choir: 0.3, strings: 1.2, mel: 1.2, perc: 0.8 } }
-  ];
-  const sectionOf = ph => ph < SECTIONS.length ? ph : 1 + (ph - 1) % (SECTIONS.length - 1);
-  const SOFT = { lobby: 1, calm: 1, opp: 1 };
-  const RANK = { lobby: 0, calm: 0, opp: 0, defeat: 0, tension: 1, climax: 2, combat: 2, victory: 2 };
-  // Ein Takt: reiht jede Note als Ereignis ein (S.at), damit Knoten erst kurz vor dem Erklingen entstehen
-  function scoreBar(S, c) {
-    const M = S.M, mix = S.eff, t0 = c.t0, spb = c.spb, ns = c.ns, r = c.r, pb = c.bar % 8, ph = c.ph, sec = c.sec, tone = M.mood, soft = !!SOFT[tone];
-    const Vl = k => S.Vk[k] || (S.Vk[k] = scoreVoices(S.L[k].K)), on = k => mix[k] > 0.02, at = (t, f) => S.at(t, f);
-    const chordStart = pb % 2 === 0 || c.restart, cdur = spb * (pb % 2 ? 4 : 8) + 1.8, lowM = ns[0] - 12, hum = () => (r() - 0.5) * 0.012;
-    if (on('drone') && chordStart) { const K = S.L.drone.K; at(t0, t => { K.osc(t, cdur, { f: mf(lowM - 12), gain: 0.10, a: 1.4, r: 1.8, rv: 0.15 }); K.osc(t, cdur, { type: 'triangle', f: mf(lowM), gain: 0.05, a: 1.4, r: 1.8, lp: 400, rv: 0.2 }); K.osc(t + spb, cdur - spb, { f: mf(lowM + 7), gain: 0.03, a: 2, r: 2, vib: { r: 0.2, d: 8 }, rv: 0.3 }); }); }
-    if (on('pad') && chordStart) { const K = S.L.pad.K, vo = [ns[0], ns[1], ns[2], sec.name === 'hall' ? ns[0] + 14 : ns[0] + 12]; vo.forEach((m, i) => at(t0 + i * 0.05, t => K.pad(t, cdur, mf(m), 0.034, 0.65))); }
-    if (on('choir') && chordStart) { const V = Vl('choir'), vow = ['ah', 'oh', 'oo', 'ah'][ph % 4]; at(t0 + 0.1, t => V.choir(t, cdur - 0.4, ns[2] + 12, 0.05, vow)); at(t0 + 0.25, t => V.choir(t, cdur - 0.6, ns[0] + 12, 0.04, vow)); if (sec.name === 'hall' || sec.name === 'reprise') at(t0 + 0.4, t => V.choir(t, cdur - 0.8, ns[1] + 12, 0.03, 'oh')); }
-    if (on('strings') && chordStart) { const V = Vl('strings'); [ns[1] + 12, ns[2] + 12, ns[0] + 24].forEach((m, i) => at(t0 + i * 0.08, t => V.strings(t, cdur - 0.2, m, 0.014))); }
-    if (on('horn') && chordStart) { const V = Vl('horn'); at(t0, t => V.horn(t, spb * 3.6, ns[0], 0.034)); if (pb % 2 === 0) at(t0 + spb * 4, t => V.horn(t, spb * 3.6, ns[2], 0.03)); }
-    if (on('harp')) { const V = Vl('harp'), vo = [ns[0] + 12, ns[1] + 12, ns[2] + 12, ns[0] + 24];
-      const pl = (tt, m, g) => { const t1 = tt + hum(), gg = g * (0.85 + r() * 0.3); at(t1, t => V.pluck(t, m, gg)); };
-      const pat = HARP_PAT[(ph + (pb >> 1)) % 4], arp = soft ? sec.arp : (sec.arp % 2) + 1;
-      if (arp === 0) { [0, 3, 5, 6].forEach((i, n) => pl(t0 + i * spb * 0.5, vo[pat[n]], n ? 0.13 : 0.2)); }
-      else if (arp === 3) { [0, 2].forEach(b => vo.forEach((m, i) => pl(t0 + b * spb + i * 0.07, m + (b ? 12 : 0), b ? 0.08 : 0.15))); }
-      else if (arp === 2) { for (let i = 0; i < 12; i++) { if (i % 3 && r() < 0.15) continue; const k = [0, 1, 2, 3, 2, 1][i % 6]; pl(t0 + i * spb / 3, vo[k] + (i >= 6 ? 12 : 0) * (pb % 2), i % 3 === 0 ? 0.16 : 0.09); } }
-      else { for (let i = 0; i < 8; i++) { if (i % 4 && r() < 0.1) continue; pl(t0 + i * spb * 0.5, vo[pat[i]] + (i > 3 && pat[i] < 2 ? 12 : 0), i % 4 === 0 ? 0.2 : 0.13); } } }
-    if (on('mel')) melodyBar(S, c, Vl('mel'), hum);
-    if (on('pulse')) { const V = Vl('pulse'), pat = PUL[tone] || PUL.tension, e = spb * 0.5;
-      for (let i = 0; i < 8; i++) if (pat[i]) { const m = lowM + (i === 6 ? 7 : 0) + (tone === 'combat' && i % 4 === 3 ? 12 : 0), g = i % 4 === 0 ? 0.07 : 0.045; at(t0 + i * e, t => V.cello(t, e * 0.8, m, g)); }
-      if (tone === 'combat' || tone === 'climax') { const vo = [ns[0] + 24, ns[2] + 12, ns[1] + 24, ns[2] + 12]; for (let i = 0; i < 16; i++) { const m = vo[(i + ph) % 4]; at(t0 + i * spb * 0.25, t => V.pluck(t, m, i % 4 === 0 ? 0.07 : 0.04, { dur: 0.35, rv: 0.35 })); } } }
-    if (on('perc')) { const V = Vl('perc'), lively = mix.perc > 0.3;
-      at(t0, t => V.drum(t, 0.26, 74)); if (lively) { at(t0 + spb * 2.5, t => V.drum(t, 0.13, 82)); at(t0 + spb, t => V.tick(t, 0.05)); at(t0 + spb * 3, t => V.tick(t, 0.06)); }
-      if (mix.perc > 0.45) at(t0 + spb * 1.5, t => V.drum(t, 0.09, 88));
-      if (mix.perc > 0.2) for (let i = 1; i < 8; i += 2) { const g = 0.02 * Math.min(1, mix.perc * 1.6) * (0.8 + r() * 0.4); at(t0 + i * spb * 0.5 + hum(), t => V.shaker(t, g)); }
-      if (pb === 7 && lively) [3, 3.5].forEach((b, i) => at(t0 + b * spb, t => V.drum(t, 0.09 + i * 0.05, 96 - i * 8))); }
-    if (on('drums')) { const K = S.L.drums.K, V = Vl('drums'), s16 = spb * 0.25, kick = KICKS[ph % 2];
-      for (let i = 0; i < 16; i++) if (kick[i]) at(t0 + i * s16, t => K.taiko(t, i === 0 ? 0.5 : i === 12 ? 0.36 : 0.22));
-      if (tone === 'combat') { at(t0 + spb, t => V.shaker(t, 0.06)); at(t0 + spb * 3, t => V.shaker(t, 0.07)); }
-      if (pb === 3 || pb === 7) at(t0 + spb * 3, t => V.roll(t, spb, 0.1, 0.28, 5)); }
-    if (on('fx')) { const K = S.L.fx.K, V = Vl('fx');
-      if (pb === 7) at(t0 + spb * 0.5, t => K.nz(t, spb * 3.4, { ft: 'bandpass', f: 400, f1: 5200, fd: spb * 3.4, q: 1, gain: 0.05, a: spb * 3, rv: 0.5 }));
-      if (pb === 0 && c.bar > 0) at(t0, t => { K.nz(t, 1.6, { ft: 'highpass', f: 4800, gain: 0.03, a: 0.04, rv: 0.6 }); V.bell(t, ns[2] + 24, 0.025); });
-      if (pb === 4 && r() < 0.6) { const m = ns[Math.floor(r() * 3)] + 36; at(t0 + spb, t => V.bell(t, m, 0.018)); } }
+  function loadMusic(name) {
+    const m = assets().music[name]; if (!m) return Promise.resolve(null);
+    const have = BANK.music.get(name); if (have) { BANK.music.delete(name); BANK.music.set(name, have); return Promise.resolve(have); }
+    return BANK.pending[name] || (BANK.pending[name] = decode(m.data).then(buf => {
+      delete BANK.pending[name]; BANK.music.set(name, buf);
+      for (const k of Array.from(BANK.music.keys())) { if (BANK.music.size <= 4) break; if (k !== name && !(R.music && R.music.cur && R.music.cur.name === k)) BANK.music.delete(k); }
+      return buf;
+    }, e => { delete BANK.pending[name]; return fail(e); }));
   }
-  // Melodie: Leitmotiv bzw. zweites Thema, je Abschnitt anders behandelt
-  function melodyBar(S, c, V, hum) {
-    const M = S.M, mix = S.eff, t0 = c.t0, spb = c.spb, ns = c.ns, pb = c.bar % 8, tone = M.mood, up = ns.map(x => x + 12), at = (t, f) => S.at(t, f);
-    const tn = dd => fitTone(deg(M.root + 12, M.sc, dd), up), lv = 0.4 + 0.6 * mix.mel, big = tone === 'combat' || tone === 'climax' || tone === 'victory';
-    const kind = big || tone === 'tension' || tone === 'defeat' ? 'theme' : c.sec.mel;
-    const each = (bar, fn, stretch, off) => bar.forEach((n, ni) => { const b = n[1] * (stretch || 1) - (off || 0); if (b >= 0 && b < 4) fn(tn(n[0]), t0 + b * spb + hum(), n[2] * spb * (stretch || 1), n, ni); });
-    const lead = (m, t, d, g) => at(t, tt => V.flute(tt, d * 0.96, m, g)), pl = (m, t, g) => at(t, tt => V.pluck(tt, m, g)), bell = (m, t, g) => at(t, tt => V.bell(tt, m, g));
-    if (big) each(THEME[pb], (m, t, d) => { at(t, tt => V.horn(tt, d * 0.95, m - 12, 0.05)); pl(m, t, 0.15); if (tone !== 'combat') bell(m + 12, t, 0.025); });
-    else if (tone === 'defeat') each(THEME[pb], (m, t, d) => { at(t, tt => V.cello(tt, d * 1.8, m - 12, 0.07)); bell(m + 12, t, 0.02); });
-    else if (tone === 'tension') each(THEME[pb], (m, t, d) => at(t, tt => V.cello(tt, d * 0.9, m - 12, 0.04)));
-    else if (kind === 'call') { if (pb % 4 === 0) each(THEME[0], (m, t) => pl(m, t, 0.2 * lv)); else if (pb % 4 === 2) each(THEME[0], (m, t) => bell(m + 12, t, 0.022 * lv)); }
-    else if (kind === 'theme') each(THEME[pb], (m, t, d, n) => { lead(m, t, d, 0.075 * lv); if (n[2] >= 2) bell(m + 12, t, 0.02 * lv); });
-    else if (kind === 'counter') { const low = ns[(pb >> 1) % 2 ? 2 : 1]; at(t0, t => V.cello(t, spb * 3.8, low, 0.055 * lv)); if (pb % 4 === 3) each(THEME[pb], (m, t, d) => lead(m, t, d, 0.055 * lv)); else if (pb % 2) each([[4, 2, 0.5], [6, 2.5, 0.5], [7, 3, 1]], (m, t) => pl(m + 12, t, 0.11 * lv)); }
-    else if (kind === 'augment') each(THEME[pb >> 1], (m, t, d) => { bell(m + 12, t, 0.035 * lv); lead(m, t, d, 0.045 * lv); }, 2, (pb % 2) * 4);
-    else if (kind === 'harmony') each(THEME[pb], (m, t, d, n) => { lead(m, t, d, 0.07 * lv); pl(tn(n[0] - 2), t + 0.012, 0.13 * lv); if (n[2] >= 2) bell(m + 12, t, 0.022 * lv); });
-    else each(BTHEME[pb], (m, t, d) => { lead(m, t, d, 0.07 * lv); pl(m - 12, t, 0.1 * lv); });
-  }
-  // Partitur-Zustand: Schichtbusse, Mischung, Taktgeber, Ereignisschlange
-  function scoreNew(G, out, seed, instant) {
-    const S = { G, out, seed: seed == null ? 20260 : seed >>> 0, bar: 0, next: 0, mood: 'calm', ctx: {}, mix: null, eff: null, M: null, L: {}, Vk: {}, instant: !!instant, prog: null, progKey: '', q: [], sec: SECTIONS[0], info: null, restart: false, events: 0, errors: 0 };
-    S.at = (t, f) => S.q.push({ t, f });
-    if (!G.pl) { G.pl = {}; G.plN = 0; }
-    LAYERS.forEach(k => { const g = G.ctx.createGain(), sg = G.ctx.createGain(); g.gain.value = sg.gain.value = 0.0001; g.connect(out.in); sg.connect(out.send);
-      const o = { in: g, send: sg }, K = kit(G, o, true); K.out = o; K.trk = s => { K.live++; G.bact++; s.onended = () => { G.bact--; K.live--; }; }; S.L[k] = { g: 0, node: g, send: sg, K }; });
-    return S;
-  }
-  // Schichtpegel = Stimmung x Abschnitts-Maske, als weiche Rampe ab Zeitpunkt t
-  function applyMix(S, t, tc, sec) {
-    const M = S.M, trim = MTRIM * (MLV[M.mood] || 1), soft = !!SOFT[M.mood], eff = {};
-    LAYERS.forEach(k => { let v = M[k]; if (soft) { const f = sec.mask[k]; if (f != null) v *= f; if (sec.add && sec.add[k]) v += sec.add[k]; } v = eff[k] = clamp(v, 0, 1);
-      const L = S.L[k], w = Math.max(0.0001, v * trim); L.g = Math.max(0.0001, v); [L.node.gain, L.send.gain].forEach(p => { try { p.cancelScheduledValues(t); if (S.instant && t <= 0.06) p.setValueAtTime(w, 0); else p.setTargetAtTime(w, t, tc); } catch (e) { p.value = w; } }); });
-    return eff;
-  }
-  function scoreMood(S, mood, ctx, secs) {
-    const M = Object.assign({ mood, root: KEY }, mixFor(mood, ctx)), prev = S.M; S.M = S.mix = M; S.mood = mood; S.ctx = ctx || {};
-    const t = S.G.ctx.currentTime || 0, tc = (secs != null ? secs : M.fade) / 3;
-    S.eff = applyMix(S, t, tc, S.sec); S.progKey = '';
-    // Steigerung oder Spielende: nicht den Takt abwarten, sondern auf dem naechsten Schlag neu ansetzen
-    const up = prev && (RANK[mood] > RANK[prev.mood] || mood === 'victory' || mood === 'defeat') && mood !== prev.mood, I = S.info;
-    if (up && I && !S.instant) {
-      const b = I.t0 + Math.ceil(Math.max(0, t + 0.12 - I.t0) / I.spb) * I.spb;
-      if (b < S.next) { S.q = S.q.filter(e => e.t < b); S.next = b; S.restart = true; if (mood === 'victory' || mood === 'defeat') S.bar = Math.ceil(Math.max(1, S.bar) / 8) * 8; }
-      if (RANK[mood] > 0 && mood !== 'victory') { const K = S.L.fx.K; S.at(b, tt => { K.taiko(tt, 0.4); K.nz(tt, 1.2, { ft: 'highpass', f: 4500, gain: 0.05, a: 0.01, rv: 0.6 }); }); }
-    }
-  }
-  function scoreBarAt(S) {
-    const M = S.M, spb = 60 / M.bpm, bar = S.bar, ph = Math.floor(bar / 8), pb = bar % 8, t0 = S.next;
-    const sec = SECTIONS[sectionOf(ph)], key = ph + M.mood + M.sc;
-    if (pb === 0 || sec !== S.sec) { S.sec = sec; S.eff = applyMix(S, t0, Math.min(1.2, spb * 1.2), sec); }
-    if (S.progKey !== key) { const rr = mulberry(hash(S.seed, ph, M.sc)), pool = M.pr; S.prog = SOFT[M.mood] && M.sc === 'minor' ? sec.pr : PR[M.sc][pool[Math.floor(rr() * pool.length)]]; S.progKey = key; }
-    const d = S.prog[pb >> 1], ns = [0, 2, 4].map(i => deg(KEY, M.sc, d + i)).map(m => m < KEY ? m + 12 : m);
-    scoreBar(S, { bar, t0, spb, ns, r: mulberry(hash(S.seed, M.mood, bar)), ph, sec, restart: S.restart });
-    S.info = { t0, spb }; S.restart = false; S.next = t0 + spb * 4; S.bar++;
-  }
-  // Takte bis `until` komponieren und faellige Ereignisse in Audioknoten verwandeln; `now` null = offline
-  function scorePump(S, until, now) {
-    if (!S.M) return;
-    while (S.next < until) scoreBarAt(S);
-    const keep = [];
-    for (let i = 0; i < S.q.length; i++) { const e = S.q[i];
-      if (e.t >= until) { keep.push(e); continue; }
-      if (now != null && e.t < now - 0.3) continue;   // verspaetet (Tab war eingefroren): verwerfen statt gebuendelt nachholen
-      try { e.f(now == null ? e.t : Math.max(e.t, now + 0.005)); S.events++; } catch (err) { S.errors++; S.lastError = String(err); } }
-    S.q = keep;
-  }
+  const TRACK = { lobby: 'menu', calm: 'calm', opp: 'calm', tension: 'tension', combat: 'combat', climax: 'stakes', victory: 'victory', defeat: 'defeat' };
+  const TRACKS = ['menu', 'calm', 'tension', 'combat', 'stakes', 'victory', 'defeat'];
+  const MOODS = TRACK, MTRIM = 3.0;   // files are mastered around -20 LUFS; MTRIM makes the default music slider sit just under the effects
+  const trackFor = (mood, ctx) => mood !== 'victory' && mood !== 'defeat' && mood !== 'lobby' && ctx && ctx.hi ? 'stakes' : TRACK[mood] || 'calm';
+  // opponent's turn in a quiet mood: same loop, slightly darker and softer
+  const shade = (mood, ctx) => ctx && ctx.opp && mood === 'calm' && !ctx.hi ? { f: 2400, g: 0.75 } : { f: 16000, g: 1 };
+
   /* ------------------------------------------------------------ Ambiente */
   const PE = [74, 76, 79, 81, 83, 86, 88];
   const chirp = (K, t, f, n, g) => { for (let i = 0; i < n; i++) K.osc(t + i * 0.07, 0.07, { f: f * (1 + 0.2 * K.rng()), f1: f * (1.3 + 0.3 * K.rng()), gain: g, a: 0.004, fm: { r: 2, i: 0.4, i1: 0.1 }, rv: 0.4 }); };
@@ -610,7 +442,10 @@
   function init() {
     try {
       const G = ctxOf(); if (!G) return false;
-      if (G.ctx.state === 'suspended' && G.ctx.resume) { const p = G.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (G.ctx.state === 'suspended' && G.ctx.resume && !(root.document && root.document.hidden)) { const p = G.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+      loadSfx();
+      // in the menus (no game running) the menu theme plays; the UI switches the mood once a match starts
+      const U = root.RB && root.RB.UI && root.RB.UI._S; if (U && !U.inGame && !R.wantMood && !R.music && !muted) R.wantMood = 'lobby';
       if (R.wantMood && !R.music) music.start(R.wantMood); if (R.wantAmb && !R.amb) ambience(R.wantAmb);
       return true;
     } catch (e) { return false; }
@@ -624,12 +459,51 @@
       const now = Date.now(), gap = GAP[name] || 50; if (now - (R.last[name] || 0) < gap) return false; R.last[name] = now;
       while (R.recent.length && now - R.recent[0] > 300) R.recent.shift();
       const pr = PRIO[name] || 1; if ((R.recent.length >= 7 && pr < 3) || (G.active > 140 && pr < 3) || G.active > 260) return false; R.recent.push(now);
+      // the end-of-game cue belongs to the music; as an effect it only sounds when the music is off
+      if (name === 'victory' || name === 'defeat') { if (R.music && lvl.music > 0.01) { music.setMood(name); return true; } loadMusic(name).then(b => { if (b) cue(G, name, fn, o, G.ctx.currentTime + 0.004); }); return true; }
       cue(G, name, fn, o, G.ctx.currentTime + 0.004);
-      if (name === 'victory' || name === 'defeat') duck(G, 0.3, 4.5); else if (pr >= 2) duck(G, pr >= 3 ? 0.55 : 0.75, pr >= 3 ? 0.9 : 0.45);
+      if (pr >= 2) duck(G, pr >= 3 ? 0.55 : 0.75, pr >= 3 ? 0.9 : 0.45);
       return true;
     } catch (e) { return false; }
   }
+  /* sample playback: variant round-robin, slight pitch/level variation, domain colour layered on top */
+  const SHIM = { play: 0.6, unit: 0.4, impact: 0.35, projectile: 0.35 };
+  const TONAL = { turn: 1, score: 1, conquer: 1, hold: 1, showdown: 1, battlefield: 1, rune_channel: 1, rune_exhaust: 1, rune_recycle: 1, chain_add: 1, chain_resolve: 1, heal: 1, buff: 1, trigger: 1, spell: 1, play: 1, victory: 1, defeat: 1 };
+  const SGAIN = { toy_coin: 0.5, hover: 0.8 };
+  const lastVar = {};
+  function sampleFor(G, name, o, I) {
+    let key = name === 'toy_coin' ? 'coin' : name;
+    if (name === 'damage') key = I < 0.3 ? 'hit_light' : I < 0.6 ? 'hit_med' : 'hit_heavy';
+    else if (name === 'spell') key = 'spell_' + dm(o.domain).toLowerCase();
+    else if (name === 'victory' || name === 'defeat') { const b = BANK.music.get(name); return b ? [b, key] : null; }
+    const list = BANK.sfx[key]; if (!list) return null;
+    let v = Math.floor(G.rng() * list.length); if (list.length > 1 && v === lastVar[key]) v = (v + 1) % list.length; lastVar[key] = v;
+    if (name === 'rune_channel' && DOM.indexOf(o.domain) >= 0) v = DOM.indexOf(o.domain) % list.length;
+    return [list[v], key];
+  }
+  function sampleCue(G, name, o, t, I) {
+    const hit = sampleFor(G, name, o, I); if (!hit) return false;
+    const c = G.ctx, d = DOM.indexOf(o.domain) >= 0 ? o.domain.toLowerCase() : null;
+    const out = (buf, at, gain, rate) => {
+      const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = gain; src.connect(g);
+      let P = null; if (c.createStereoPanner) { P = c.createStereoPanner(); P.pan.value = clamp(+o.pan || 0, -1, 1); g.connect(P); P.connect(G.cat.sfx.bus); } else g.connect(G.cat.sfx.bus);
+      if (P && o.pan1 != null) { P.pan.setValueAtTime(clamp(+o.pan || 0, -1, 1), at); P.pan.linearRampToValueAtTime(clamp(+o.pan1, -1, 1), at + (o.panDur || 0.4)); }
+      G.active++; src.onended = () => { G.active--; try { src.disconnect(); g.disconnect(); if (P) P.disconnect(); } catch (e) { /* ignore */ } };
+      src.start(at);
+    };
+    const vary = TONAL[name] ? 0.004 : 0.04;
+    let rate = 1 + (G.rng() - 0.5) * 2 * vary;
+    if (name === 'chain_add') rate = Math.pow(2, [0, 3, 5, 7, 10, 12][Math.round(I * 5)] / 12);   // the chain climbs
+    const big = PRIO[name] >= 3, gain = (SGAIN[name] || 1) * (big ? 1 : (0.75 + 0.4 * I) * (0.92 + G.rng() * 0.16));
+    out(hit[0], t, gain, rate);
+    if (d && SHIM[name] && BANK.sfx['shim_' + d]) out(BANK.sfx['shim_' + d][0], t + (name === 'play' ? 0.16 : 0.03), gain * SHIM[name], 1);
+    return true;
+  }
   function cue(G, name, fn, o, t) {
+    if (sampleCue(G, name, o, t, clamp(o.intensity == null ? 0.5 : +o.intensity, 0, 1))) return;
+    synthCue(G, name, fn, o, t);   // critters and toys, and anything not decoded yet
+  }
+  function synthCue(G, name, fn, o, t) {
     const c = G.ctx, cin = c.createGain(), send = c.createGain(); let P = null; cin.gain.value = (TRIM[name] || 1) * (PRIO[name] >= 3 ? 1 : 0.9 + G.rng() * 0.18);
     if (c.createStereoPanner) { P = c.createStereoPanner(); P.pan.value = clamp(+o.pan || 0, -1, 1); cin.connect(P); P.connect(G.cat.sfx.bus); } else cin.connect(G.cat.sfx.bus);
     send.connect(G.cat.sfx.send);
@@ -637,15 +511,15 @@
     const K = kit(G, out); K.pv = 1 + (G.rng() - 0.5) * 0.008; K.nv = 1 + (G.rng() - 0.5) * 0.12; if (P && o.pan1 != null) { P.pan.setValueAtTime(clamp(+o.pan || 0, -1, 1), t); P.pan.linearRampToValueAtTime(clamp(+o.pan1, -1, 1), t + (o.panDur || 0.25)); } fn(K, t, clamp(o.intensity == null ? 0.5 : +o.intensity, 0, 1), o.domain, o, P);
     if (K.live === 0) out.onIdle();
   }
-  /* Musik (Laufzeit): Stimmung = Mischung, Kontext (Gegnerzug / Punktestand >= 6) wird aus dem UI-Zustand gelesen */
-  function adaptCtx(base) {
+  /* Music (runtime): one seamless loop per game state, crossfaded on the beat; context (opponent turn / match point) from the UI state */
+  function adaptCtx() {
     const o = R.ctxOverride; if (o) return { opp: !!o.opp, hi: !!o.hi };
     let opp = false, hi = false;
     try {
       const S = root.RB && root.RB.UI && root.RB.UI._S, v = S && S.view;
       if (v && v.players && v.players.length >= 2 && v.phase !== 'gameover' && v.phase !== 'mulligan') {
         const goal = +v.winScore || (v.players.length > 2 ? 11 : 8);
-        hi = v.players.some(p => (+p.points || 0) >= goal - 2);   // 6 von 8 bzw. 9 von 11
+        hi = v.players.some(p => (+p.points || 0) >= goal - 2);   // 6 of 8 or 9 of 11
         const mate = v.players.length > 2 && typeof v.me === 'number' && v.active % 2 === v.me % 2;
         opp = typeof v.me === 'number' && typeof v.active === 'number' && v.active !== v.me && !mate;
       }
@@ -653,39 +527,74 @@
     return { opp, hi };
   }
   const musicCtxKey = c => (c.opp ? 'o' : '-') + (c.hi ? 'h' : '-');
+  function ramp(p, to, t, secs, curve) {   // equal-power fade from the current value
+    const from = p.value, n = 32, a = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const k = i / (n - 1); a[i] = to > from ? from + (to - from) * Math.sin(k * Math.PI / 2) : to + (from - to) * Math.cos(k * Math.PI / 2); }
+    try { p.cancelScheduledValues(0); if (secs <= 0) p.setValueAtTime(to, t); else p.setValueCurveAtTime(a, t, secs); } catch (e) { p.value = to; }
+  }
+  function endSeg(st, seg, t, fade) {
+    if (!seg || seg.ended) return; seg.ended = true;
+    const m = assets().music[seg.name];
+    if (m && m.loop) st.pos[seg.name] = (seg.offset + Math.max(0, t - seg.t0)) % m.len;
+    ramp(seg.g.gain, 0, t, fade); try { seg.src.stop(t + fade + 0.05); } catch (e) { /* ignore */ }
+  }
+  function startSeg(G, st, name, buf, fade, now) {
+    const c = G.ctx, m = assets().music[name], old = st.cur, om = old && assets().music[old.name];
+    let t = now != null ? now : c.currentTime + 0.05;
+    if (now == null && om && om.loop && !old.ended) { const beat = 60 / om.bpm; t = old.t0 + Math.ceil(Math.max(0, c.currentTime + 0.08 - old.t0) / beat) * beat; }   // next beat
+    const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.connect(g); g.connect(st.tone);
+    let offset = 0;
+    if (m.loop) { src.loop = true; src.loopStart = m.pad; src.loopEnd = m.pad + m.len; const bar = 240 / m.bpm; offset = Math.floor((st.pos[name] || 0) / bar) * bar % m.len; }
+    g.gain.value = old ? 0 : 0.001; endSeg(st, old, t, fade); ramp(g.gain, 1, t, old ? fade * 0.8 : 1.5);
+    src.start(t, m.loop ? m.pad + offset : 0);
+    const seg = st.cur = { name, src, g, t0: t, offset, ended: false }; st.events++;
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } if (st.cur === seg && R.music === st && !m.loop) { seg.ended = true; st.after = name === 'victory' ? 'menu' : 'calm'; refresh(G, st, 3); } };
+  }
+  // make the playing loop match mood + context
+  function refresh(G, st, fade) {
+    const cx = adaptCtx(), sh = shade(st.base, cx); st.ctx = cx; st.key = musicCtxKey(cx);
+    const t = G.ctx.currentTime;
+    st.tone.frequency.setTargetAtTime(sh.f, t, 0.6); st.level.gain.setTargetAtTime(sh.g * MTRIM, t, 0.6);
+    let name = trackFor(st.base, cx); const m = assets().music[name];
+    if (m && !m.loop && st.after) name = st.after;
+    if (st.want === name) return; st.want = name;
+    const up = st.cur && (name === 'combat' || name === 'stakes'), once = assets().music[name] && !assets().music[name].loop;
+    loadMusic(name).then(buf => {
+      if (!buf || R.music !== st || st.want !== name) { if (!buf && R.music === st) st.want = null; return; }
+      startSeg(G, st, name, buf, fade != null ? fade : once ? 0.4 : up ? 0.9 : 2.8);
+      if (up && BANK.sfx.impact) { const s = G.ctx.createBufferSource(), g = G.ctx.createGain(); s.buffer = BANK.sfx.impact[0]; g.gain.value = 0.25; s.connect(g); g.connect(st.level); s.start(st.cur.t0); }
+      if (name === 'calm') loadMusic('tension').then(() => loadMusic('combat'));   // ready before the first fight
+    });
+  }
   const music = {
     start(mood, seed) {
-      mood = MOODS[mood] ? mood : 'calm'; R.wantMood = mood; if (seed != null) R.seed = seed >>> 0;
+      mood = MOODS[mood] ? mood : 'calm'; R.wantMood = mood;
       const G = R.G; if (!G) return; if (R.music) { music.setMood(mood); return; }
-      const bus = mkBus(G, 'music'), S = scoreNew(G, bus, R.seed == null ? 20260 : R.seed), st = R.music = { S, bus, base: mood, key: '', chk: 0, timer: 0 };
-      const cx = adaptCtx(mood); st.key = musicCtxKey(cx); scoreMood(S, mood, cx); S.next = G.ctx.currentTime + 0.15; fadeBus(G, bus, G.ctx.currentTime, MOODS[mood].fade, true);
-      st.timer = setInterval(() => { try { tickMusic(G, st); } catch (e) { /* ignore */ } }, TICK); tickMusic(G, st);
+      const c = G.ctx, tone = c.createBiquadFilter(), level = c.createGain(); tone.type = 'lowpass'; tone.frequency.value = 16000; tone.Q.value = 0.5; level.gain.value = MTRIM;
+      tone.connect(level); level.connect(G.cat.music.bus);
+      const st = R.music = { base: mood, key: '', ctx: {}, want: null, cur: null, pos: {}, after: null, events: 0, tone, level, timer: 0 };
+      refresh(G, st);
+      st.timer = setInterval(() => { try { if (!muted && G.ctx.state === 'running' && musicCtxKey(adaptCtx()) !== st.key) refresh(G, st); } catch (e) { /* ignore */ } }, 600);
     },
-    setMood(mood) { if (!MOODS[mood]) return; R.wantMood = mood; const st = R.music; if (!st || st.base === mood) return; st.base = mood; const cx = adaptCtx(mood); st.key = musicCtxKey(cx); scoreMood(st.S, mood, cx); },
-    setContext(c) { R.ctxOverride = c ? { opp: !!c.opp, hi: !!c.hi } : null; if (R.music) { const cx = adaptCtx(R.music.base); R.music.key = musicCtxKey(cx); scoreMood(R.music.S, R.music.base, cx, 1.5); } },
+    setMood(mood) { if (!MOODS[mood]) return; R.wantMood = mood; const st = R.music; if (!st || st.base === mood) return; st.base = mood; st.after = null; refresh(R.G, st); },
+    setContext(c) { R.ctxOverride = c ? { opp: !!c.opp, hi: !!c.hi } : null; if (R.music) refresh(R.G, R.music); },
     stop() {
       R.wantMood = null; const st = R.music; if (!st) return; clearInterval(st.timer); R.music = null;
-      const G = R.G, t = G.ctx.currentTime; fadeBus(G, st.bus, t, 1.2);
+      endSeg(st, st.cur, R.G.ctx.currentTime, 1.2); setTimeout(() => { try { st.tone.disconnect(); st.level.disconnect(); } catch (e) { /* ignore */ } }, 1500);
     },
     get mood() { return R.music ? R.music.base : null; },
-    get layers() { const st = R.music; if (!st) return null; const o = {}; LAYERS.forEach(k => { o[k] = +st.S.L[k].g.toFixed(2); }); return o; },
-    get section() { return R.music ? R.music.S.sec.name : null; }, get sections() { return SECTIONS.map(s => s.name); },
-    get stats() { const S = R.music && R.music.S; return S ? { bar: S.bar, events: S.events, errors: S.errors, lastError: S.lastError || null, queued: S.q.length, ctx: Object.assign({}, S.ctx) } : null; },
-    get source() { return 'procedural'; }, get log() { return []; }, get credits() { return []; }, get creditLine() { return ''; }
+    get layers() { const st = R.music; if (!st) return null; const o = {}; TRACKS.forEach(k => { o[k] = st.cur && st.cur.name === k && !st.cur.ended ? 1 : 0; }); return o; },
+    get section() { return R.music && R.music.cur ? R.music.cur.name : null; }, get sections() { return TRACKS.slice(); },
+    get stats() { const st = R.music; return st ? { events: st.events, errors: BANK.errors, lastError: BANK.lastError, track: st.cur && st.cur.name, ctx: Object.assign({}, st.ctx), decoded: Array.from(BANK.music.keys()) } : null; },
+    get source() { return 'orchestra'; }, get log() { return []; },
+    get credits() { return ['VSCO 2 Community Edition (Versilian Studios, CC0)', 'FluidR3 GM choir & taiko (Frank Wen, CC BY 3.0; rendered by midi-js-soundfonts)']; },
+    get creditLine() { return 'Music samples: VSCO 2 CE (CC0); choir and taiko from FluidR3 GM by Frank Wen (CC BY 3.0).'; }
   };
   function mkBus(G, cat) { const c = G.ctx, b = { in: c.createGain(), send: c.createGain() }; b.in.gain.value = 0.0001; b.send.gain.value = 0.0001; b.in.connect(G.cat[cat].bus); b.send.connect(G.cat[cat].send); return b; }
   function fadeBus(G, b, t, secs, up) {
     [b.in.gain, b.send.gain].forEach(p => { try { p.cancelScheduledValues(t); p.setValueAtTime(Math.max(p.value, 0.0001), t); p.linearRampToValueAtTime(up ? 1 : 0.0001, t + secs); } catch (e) { /* ignore */ } });
     if (!up) { b.dead = true; setTimeout(() => { try { b.in.disconnect(); b.send.disconnect(); } catch (e) { /* ignore */ } }, (secs + 4) * 1000); }
     if (b.stops && !up) setTimeout(() => b.stops.forEach(f => { try { f(); } catch (e) { /* ignore */ } }), (secs + 0.3) * 1000);
-  }
-  const STAT = { ms: 0, ticks: 0 }, TICK = 25, AHEAD = 0.15;
-  function tickMusic(G, st) { const t0 = (root.performance || Date).now(); try { tickMusic2(G, st); } finally { STAT.ms += (root.performance || Date).now() - t0; STAT.ticks++; } }
-  function tickMusic2(G, st) {
-    const c = G.ctx, S = st.S; if (muted || c.state !== 'running') { S.q.length = 0; S.info = null; S.next = c.currentTime + 0.1; S.restart = true; return; }   // nach Stumm/Pause sofort mit vollem Akkord weiter
-    const now = Date.now(); if (now - st.chk > 600) { st.chk = now; const cx = adaptCtx(st.base), k = musicCtxKey(cx); if (k !== st.key) { st.key = k; scoreMood(S, st.base, cx, 3); } }
-    if (S.next < c.currentTime) S.next = c.currentTime + 0.05;
-    scorePump(S, c.currentTime + (document.hidden ? 1.6 : AHEAD), c.currentTime);
   }
   /* Ambiente */
   function ambience(theme) {
@@ -707,8 +616,10 @@
     if (v) ['master', 'sfx', 'music', 'ambience'].forEach(k => { if (typeof v[k] === 'number' && isFinite(v[k])) lvl[k] = clamp(v[k], 0, 1); });
     saveLvl(); if (R.G) applyLevels(R.G); return Object.assign({}, lvl);
   }
-  function mute(m) { muted = m == null ? !muted : !!m; saveLvl(); if (R.G) applyLevels(R.G); if (!muted) init(); return muted; }
-  try { if (root.document) root.document.addEventListener('visibilitychange', () => { /* Scheduler laeuft weiter; Lookahead passt sich an */ }); } catch (e) { /* ignore */ }
+  function mute(m) { muted = m == null ? !muted : !!m; saveLvl(); if (R.G) applyLevels(R.G); if (!muted) init(); else if (R.G) setTimeout(() => { if (muted) power(false); }, 250); return muted; }
+  // no audio processing while muted or in the background (battery, and Android must fall silent when the app is left)
+  function power(on) { const c = R.G && R.G.ctx; if (!c || !c.suspend) return; try { const p = on ? c.resume() : c.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } }
+  try { if (root.document) root.document.addEventListener('visibilitychange', () => { if (root.document.hidden) power(false); else if (!muted) power(true); }); } catch (e) { /* ignore */ }
 
   /* ------------------------------------------------------------ Offline-Rendering (Test) */
   function offCtx(secs, sr) { const OC = root.OfflineAudioContext || root.webkitOfflineAudioContext; return new OC(2, Math.ceil(secs * (sr || 44100)), sr || 44100); }
@@ -716,12 +627,14 @@
   async function renderSfx(name, o, secs, rawMode) {
     o = o || {}; name = ALIAS[name] || name; const c = offCtx(secs || 4), G = buildGraph(c, { offline: true, seed: 42, noClip: !!rawMode });
     G.cat.sfx.bus.gain.value = 1; G.cat.sfx.send.gain.value = 1; G.master.gain.value = 0.9 * Math.pow(DEF.master, 1.6);
+    await loadSfx(); if (name === 'victory' || name === 'defeat') await loadMusic(name);
     cue(G, name, SFX[name], o, 0.02); return out2(await c.startRendering());
   }
-  async function renderMusic(mood, secs, seed, rawMode, ctx, bar) {
-    const c = offCtx(secs), G = buildGraph(c, { offline: true, seed: 42, noClip: !!rawMode });
-    const bus = mkBus(G, 'music'); bus.in.gain.value = 1; bus.send.gain.value = 1;
-    const S = scoreNew(G, bus, seed, true); S.bar = bar || 0; S.sec = SECTIONS[sectionOf(Math.floor(S.bar / 8))]; scoreMood(S, mood, ctx || {}); S.next = 0.05; scorePump(S, secs); return out2(await c.startRendering());
+  async function renderMusic(mood, secs, seed, rawMode, ctx) {
+    const c = offCtx(secs), G = buildGraph(c, { offline: true, seed: 42, noClip: !!rawMode }), name = trackFor(mood, ctx), m = assets().music[name], buf = await loadMusic(name);
+    const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; g.gain.value = MTRIM * shade(mood, ctx).g; src.connect(g); g.connect(G.cat.music.bus);
+    if (m.loop) { src.loop = true; src.loopStart = m.pad; src.loopEnd = m.pad + m.len; src.start(0, m.pad); } else src.start(0);
+    return out2(await c.startRendering());
   }
   async function renderAmb(theme, secs, rawMode) {
     const c = offCtx(secs), G = buildGraph(c, { offline: true, seed: 42, noClip: !!rawMode }), def = AMB[theme];
@@ -749,7 +662,8 @@
     init, ready, play, music, ambience, setVolume, mute, demo,
     get muted() { return muted; }, get volume() { return Object.assign({}, lvl); },
     names: Object.keys(SFX), aliases: ALIAS, moods: Object.keys(MOODS), themes: Object.keys(AMB), domains: DOM.slice(),
-    _stats: STAT, _active: () => R.G ? { sfx: R.G.active, bg: R.G.bact } : null, _graph: () => R.G,
-    _render: { sfx: renderSfx, music: renderMusic, amb: renderAmb }
+    _active: () => R.G ? { sfx: R.G.active, bg: R.G.bact } : null, _graph: () => R.G,
+    _render: { sfx: renderSfx, music: renderMusic, amb: renderAmb },
+    _load: () => Promise.all([loadSfx()]).then(() => ({ sfx: Object.keys(BANK.sfx).length, errors: BANK.errors, lastError: BANK.lastError })), _loadMusic: loadMusic
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -67,6 +67,7 @@ net.js
 session.js
 engine.expert.js
 images.js
+audio.data.js
 audio.js
 scenes.js
 critters.js
@@ -79,6 +80,7 @@ world3d.themes.js
 cardtex.js
 table3d.js
 tiltview.js
+r3.bundle.js
 motion.js
 fxstory.js
 ui.js
