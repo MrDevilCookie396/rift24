@@ -170,7 +170,7 @@ function birds(n, uni, dark) {
   const seeds = new Float32Array(n * 4), R = rng(77); for (let i = 0; i < n * 4; i++) seeds[i] = R();
   const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', g.attributes.position); ig.setAttribute('seed', new THREE.InstancedBufferAttribute(seeds, 4)); ig.instanceCount = n;
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uTime: uni.uTime, col: { value: C(dark) } },
-    vertexShader: `attribute vec4 seed; uniform float uTime; void main(){ float flock=step(.5,seed.w); float an=uTime*(.07+flock*.02)+seed.x*.9+flock*3.1; float r=19.+flock*9.+seed.y*4.; vec3 c=vec3(cos(an)*r*1.3, 3.2+seed.z*2.5+flock*2.+sin(uTime*.7+seed.x*9.)*.5, sin(an)*r-6.);
+    vertexShader: `attribute vec4 seed; uniform float uTime; void main(){ float flock=step(.5,seed.w); float an=uTime*(.07+flock*.02)+seed.x*.9+flock*3.1; float r=19.+flock*9.+seed.y*4.; vec3 c=vec3(cos(an)*r*1.3, 3.2+seed.z*2.5+flock*2.+sin(uTime*.7+seed.x*9.)*.5, sin(an)*r*.45-24.);
       vec3 p=position*(.7+seed.y*.35); p.y+=sin(uTime*(7.+seed.z*3.)+seed.x*30.)*abs(p.x)*.75; float h=-an; p=vec3(cos(h)*p.x+sin(h)*p.z,p.y,-sin(h)*p.x+cos(h)*p.z); gl_Position=projectionMatrix*viewMatrix*vec4(c+p,1.); }`,
     fragmentShader: 'uniform vec3 col; void main(){ gl_FragColor=vec4(col,1.); }' });
   const mesh = new THREE.Mesh(ig, m); mesh.frustumCulled = false; return mesh;

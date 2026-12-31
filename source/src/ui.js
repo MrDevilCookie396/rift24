@@ -462,6 +462,9 @@ function gfxSet(m) { if (!FXM[m]) m = 'voll'; setFxMode(m); setScn(m === 'voll' 
 /* R3 (new 3D engine, r3/): reads the DOM board; drag/aim hit tests go through r3HitAt */
 const r3On = () => !!(root.RB && RB.R3 && RB.R3.on);
 const r3HitAt = (x, y) => (root.RB && RB.R3 && RB.R3.active ? RB.R3.domAt(x, y) : document.elementFromPoint(x, y));
+// while the 3D board is shown, everything that moves is routed there (r3/story.js): no DOM flights, no 2D particle canvas
+const r3fx = () => (root.RB && RB.R3 && RB.R3.active && RB.R3.fx) || null;
+const r3Id = el => { if (!el || !el.querySelector) return null; const c = el.matches('[data-card-id]') ? el : el.querySelector('[data-card-id]'); return c ? c.getAttribute('data-card-id') : null; };
 function setEngine3(b) { if (!root.RB || !RB.R3) return; RB.R3.setEnabled(!!b); if (S.inGame && S.view) refresh(); }
 function setRevStay(b) { S.revStay = !!b; lsSet('rb.revstay', b ? '1' : '0'); }
 function setStepEv(b) { S.stepEv = !!b; lsSet('rb.stepev', b ? '1' : '0'); try { renderEvBar(); } catch (e) { /* ignore */ } }
@@ -613,7 +616,7 @@ const PT = {
     if (L.length) this.raf = requestAnimationFrame(() => this.tick()); else cx.clearRect(0, 0, this.W, this.H);
   }
 };
-function burstAt(rect, o, delay) { if (!rect || !fxFull()) return; const c = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; if (delay > 20) setTimeout(() => PT.burst(c.x, c.y, o), delay); else PT.burst(c.x, c.y, o); }
+function burstAt(rect, o, delay) { if (!rect || !fxFull()) return; { const F = r3fx(); if (F) { F.burst(rect, o, delay); return; } } const c = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; if (delay > 20) setTimeout(() => PT.burst(c.x, c.y, o), delay); else PT.burst(c.x, c.y, o); }
 // ---- Effekt-Overlay (EFX): eigene Canvas ueber dem Tisch, pointer-events:none, zeitbasiert. Zeigt WAS WIE WO passiert:
 // Geschosse (Farbe nach Domaene), Einschlag, Heilung, Zerfall, Spur, Punkt-Flug, Welle. Voll = alles; Einfach = wenige Partikel, kein Zerfall/Welle; Aus = nichts.
 const rgbOf = hex => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ''); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [200, 210, 230]; };
@@ -731,6 +734,8 @@ const EFX = {
     } }, o.delay || 0);
   }
 };
+// R3: the same story calls, drawn in the 3D scene instead of on the 2D overlay
+['projectile', 'impact', 'wave', 'shatter', 'trail', 'dot', 'rise', 'flavor', 'part'].forEach(k => { const flat = EFX[k]; if (!flat) return; EFX[k] = function () { const F = r3fx(); if (!F) return flat.apply(this, arguments); return this.on() ? F.efx[k].apply(F.efx, arguments) : 0; }; });
 const ctrOf = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 // Kipp-Effekt + Glanz beim Ueberfahren von Karten (nur Voll); nutzt die einzelnen CSS-Eigenschaften rotate (keine Konflikte mit transform)
 const TILT = { el: null, raf: 0, ev: null };
@@ -993,6 +998,7 @@ function imgOf(defId) {
   const I = root.RB && RB.Images; let u = null;
   try { u = I && I.get ? I.get(defId) : (I && I.byDef && I.byDef[defId]); } catch (e) { u = null; }
   if (!u) { try { const inf = root.RB && RB.Engine && RB.Engine.cardInfo ? RB.Engine.cardInfo(defId) : null; u = inf && inf.imageUrl || null; } catch (e) { u = null; } }
+  if (u && RB.CardImg) u = RB.CardImg.url(u);
   return u && !IM.bad[u] ? u : null;
 }
 function imgOrient(defId) {
@@ -3150,6 +3156,7 @@ function oppHandRect(pi) { // Position der Gegnerhand (Quelle fuer fliegende Kar
 function beamFx(a, b, col, delay, dur) { // Lichtstrahl zwischen Quelle und Kettenelement
   const rc = col.join(','), id = 'bm' + Math.floor(Math.random() * 1e6);
   const svg = sv('svg', { class: 'fx-beam', width: window.innerWidth, height: window.innerHeight });
+  if (r3fx()) { r3Arrow(svg, a.x, a.y, b.x, b.y, col); S.el.fx.appendChild(svg); const an3 = svg.animate([{ opacity: 0, offset: 0 }, { opacity: 1, offset: .16 }, { opacity: 1, offset: .78 }, { opacity: 0, offset: 1 }], { duration: dur, delay, fill: 'both' }); an3.addEventListener('finish', () => svg.remove()); an3.addEventListener('cancel', () => svg.remove()); track(an3); return; }
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, bow = Math.min(40, len * .08);
   const qx = (a.x + b.x) / 2 + nx * bow, qy = (a.y + b.y) / 2 + ny * bow, d = 'M' + a.x + ',' + a.y + ' Q' + qx + ',' + qy + ' ' + b.x + ',' + b.y;
   svg.appendChild(sv('defs', null, sv('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: a.x, y1: a.y, x2: b.x, y2: b.y }, sv('stop', { offset: '0', 'stop-color': 'rgb(' + rc + ')', 'stop-opacity': '.95' }), sv('stop', { offset: '1', 'stop-color': 'rgb(' + rc + ')', 'stop-opacity': '.25' }))));
@@ -3163,6 +3170,7 @@ function beamFx(a, b, col, delay, dur) { // Lichtstrahl zwischen Quelle und Kett
 }
 // Karte der Quelle (mit Band + hervorgehobenem Text) gross in der Tischmitte zeigen, fliegt von der Quelle los
 function abilShow(it, fromRect, delay, o) {
+  if (r3fx()) fromRect = null;
   const nd = chainFace(it, 'show'); nd.classList.add('ghost'); nd.style.cssText += ';position:fixed;left:0;top:0;margin:0;z-index:84;pointer-events:none';
   S.el.fx.appendChild(nd);
   const w = nd.offsetWidth, hh = nd.offsetHeight, tb = S.el.table.getBoundingClientRect(), cx = tb.left + tb.width / 2, cy = tb.top + tb.height * 0.45;
@@ -3775,7 +3783,7 @@ function promptEl() {
       box.classList.add('confirm-only'); txt.textContent = ''; if (!S.stageOn) txt.appendChild(h('span', { class: 'wt' }, wt || d.prompt || 'Continue'));
       sub.textContent = 'You cannot respond.'; txt.appendChild(sub);
       { const oc = chainOutcome(1); if (oc && oc.summary) txt.appendChild(h('span', { class: 'oc-sum', 'data-oc-sum': '1' }, 'On Continue: ' + oc.summary)); }
-      B('Continue', '', () => send({ type: 'pass' }), { primary: true, disabled: !legalHas('pass'), act: 'pass', sub: 'Space / Enter' });
+      B('Continue', 'r3-cont', () => send({ type: 'pass' }), { primary: true, disabled: !legalHas('pass'), act: 'pass', sub: 'Space / Enter' });
     } else {
       if (wt) { box.classList.add('has-wt'); txt.textContent = ''; if (!S.stageOn) txt.appendChild(h('span', { class: 'wt' }, wt)); sub.textContent = 'You can respond or pass.'; txt.appendChild(sub); }
       { const oc = chainOutcome(1); if (oc && oc.summary) txt.appendChild(h('span', { class: 'oc-sum', 'data-oc-sum': '1' }, 'If you pass: ' + oc.summary)); }
@@ -3836,6 +3844,7 @@ function promptEl() {
 const ARC_COL = { me: ['#4aa8ff', '#e2f1ff'], opp: ['#ff6b5f', '#ffe3de'], ok: ['#6ff0a0', '#e6fff0'], gold: ['#ffd35a', '#fff6d6'] };
 function arcArrow(svg, x1, y1, x2, y2, k, o) {
   o = o || {}; const C = ARC_COL[k] || ARC_COL.gold;
+  if (r3fx()) return r3Arrow(svg, x1, y1, x2, y2, Array.isArray(C) ? C[0] : C);
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
   let nx = dy / len, ny = -dx / len; if (ny > 0) { nx = -nx; ny = -ny; }
   const bend = Math.min(o.maxBend || 130, Math.max(18, len * .26)), cx = (x1 + x2) / 2 + nx * bend, cy = (y1 + y2) / 2 + ny * bend;
@@ -4342,8 +4351,10 @@ function aimDestText(D, r) {
   return null;
 }
 // Pfeil: Stil je Absicht. place/move gerade mit Landepunkt, dmg flammender Bogen + Fadenkreuz, buff/heal Bogen mit Plus, ctrl violett gepunktet, equip metallisch mit Kettenglied
+function r3Arrow(svg, x1, y1, x2, y2, col, op) { const g = sv('g', { class: 'r3a' }); g.__a = [x1, y1, x2, y2, Array.isArray(col) ? col : rgbOf(col), op]; svg.appendChild(g); return g; }
 function aimArrow(svg, x1, y1, x2, y2, kind, o) {
-  o = o || {}; const A = AIM[kind] || AIM.spell, C = A.col; const straight = kind === 'place' || kind === 'move';
+  o = o || {}; const A = AIM[kind] || AIM.spell, C = A.col;
+  if (r3fx()) return r3Arrow(svg, x1, y1, x2, y2, C[0], o.bad ? .5 : null); const straight = kind === 'place' || kind === 'move';
   const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1; const ux = dx / len, uy = dy / len;
   let nx = dy / len, ny = -dx / len; if (ny > 0) { nx = -nx; ny = -ny; }
   const bend = straight ? 0 : Math.min(150, Math.max(24, len * .28)); const cx = (x1 + x2) / 2 + nx * bend, cy = (y1 + y2) / 2 + ny * bend;
@@ -4393,7 +4404,7 @@ function aimLayer() {
 }
 function aimOrigin(D) { const r = D.cw && D.cw.isConnected ? D.cw.getBoundingClientRect() : D.rect; return D.kind === 'play' && D.zone0 === 'hand' ? { x: r.left + r.width / 2, y: r.top + r.height * .12 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 // Axis-aligned SVG overlays only match when the board is flat; in tilted/orbited 3D the element's own .dest-hover highlight follows the transform
-function flatBoard() { const bd = S.el.table && S.el.table.querySelector('.bd3d'); const t = bd ? getComputedStyle(bd).transform : 'none'; return document.documentElement.classList.contains('is-mobile') || (!bd) || t === 'none' && !document.documentElement.classList.contains('view-tilted') && !document.documentElement.classList.contains('view-seated') && !document.documentElement.classList.contains('view-top'); }
+function flatBoard() { if (r3fx()) return true; const bd = S.el.table && S.el.table.querySelector('.bd3d'); const t = bd ? getComputedStyle(bd).transform : 'none'; return document.documentElement.classList.contains('is-mobile') || (!bd) || t === 'none' && !document.documentElement.classList.contains('view-tilted') && !document.documentElement.classList.contains('view-seated') && !document.documentElement.classList.contains('view-top'); }
 function liveArrow(D) {
   let svg = S.el.larrow;
   if (!D || !D.rect) { if (svg && svg.firstChild) clear(svg); return; }
@@ -4685,6 +4696,7 @@ function track(a) {
 function skipFx(soft) {
   // soft (Klick/Tipp waehrend Fluegen): Kartenfluege laufen in ~0,1 s zu Ende statt hart an ihr Ziel zu springen (sonst "springen die Karten" bei jedem schnellen Folgeklick); der Rest wird sofort beendet
   if (!S.el.fx) return;
+  { const F = r3fx(); if (F) F.skip(!!soft); }
   EFX.clear(); capReset(); S.capQ = {}; (S.rcT || []).forEach(clearTimeout); S.rcT = [];
   const as = S.anims.splice(0), keep = [];
   as.forEach(a => { try {
@@ -4701,7 +4713,7 @@ function takeSnap() {
 }
 function ctr(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
 function ghostOf(node, rect) {
-  const g = node.cloneNode(true);
+  const g = node.cloneNode(true); if (r3fx()) g.classList.add('r3gone');
   g.removeAttribute('data-fx'); g.classList.remove('dragging', 'flying');
   g.querySelectorAll('[data-card-id],[data-fx]').forEach(n => { n.removeAttribute('data-card-id'); n.removeAttribute('data-fx'); });
   g.classList.add('ghost');
@@ -4718,6 +4730,7 @@ function animGhost(g, kf, opt) {
   return track(a);
 }
 function backGhost(size, from, to, dur, delay) { // Kartenrueckseite fliegt von from nach to und blendet aus
+  if (r3fx()) return;
   const b = backEl(size); b.classList.add('ghost');
   b.style.cssText += ';position:fixed;left:0;top:0;margin:0;z-index:80;pointer-events:none';
   S.el.fx.appendChild(b);
@@ -4745,6 +4758,14 @@ function slideEl(el, from, dur) {
 }
 function flipAnim(el, from, o) {
   o = o || {};
+  { const F = r3fx(), id = F && r3Id(el);
+    if (F && id != null) {
+      const inHand = !!el.closest('.hand-me');
+      if (inHand) {   // only arriving cards (draw, return) fly in 3D; the DOM hand reflows by itself
+        if (o.arrive) { const hold = h('i', { class: 'r3hold' }); S.el.fx.appendChild(hold); const un = hideWhileFlying(el, hold); const done = () => { hold.remove(); un(); };
+          if (!F.flip(el, from, Object.assign({}, o, { id, defId: (S.loc[id] && S.loc[id].card.defId) || null, done }))) done(); return; }
+      } else if (el.closest('.table .bd3d')) { if (o.story) F.flip(el, from, Object.assign({}, o, { id, defId: (S.loc[id] && S.loc[id].card.defId) || null })); return; }
+    } }
   { const ce0 = el.matches && el.matches('[data-card-id]') ? el : el.querySelector && el.querySelector('[data-card-id]'), gid0 = ce0 && ce0.getAttribute('data-card-id');   // laeuft fuer dieselbe Karte schon ein Flug: ein Abbild, neuer Flug startet dort, wo das alte gerade ist
     if (gid0 && S.el.fx) S.el.fx.querySelectorAll('.flyghost[data-gid="' + gid0 + '"]').forEach(g => { const r0 = g.getBoundingClientRect(); if (r0.width > 4 && !o.reveal) from = r0; g._sup = true; try { g._un && g._un(); } catch (e) { /* ignore */ } try { g._a && g._a.cancel(); } catch (e) { /* ignore */ } g.remove(); }); }
   { const ce1 = el.matches && el.matches('[data-card-id]') ? el : el.querySelector && el.querySelector('[data-card-id]'), gid1 = ce1 && ce1.getAttribute('data-card-id');   // Showcase-/Landekopie derselben Karte fliegt bereits: keine zweite Kopie daneben
@@ -4775,6 +4796,7 @@ function flipAnim(el, from, o) {
 }
 function floatText(text, cls, rect, delay, big) {
   if (!rect) return;
+  { const F = r3fx(); if (F) { F.floatText(text, cls, rect, delay, big); return; } }
   const dmg = /\bdmg\b/.test(cls || '') && /^-/.test(String(text));   // Schadenszahl: ueber der Einheit, mit Kontur (verdeckt weder Name noch Kosten)
   const f = h('div', { class: 'fxf ' + (cls || '') + (big ? ' big' : '') + (dmg ? ' dmgnum' : '') }, text);
   f.style.left = (rect.left + rect.width / 2) + 'px'; f.style.top = (dmg ? rect.top - 2 : rect.top + rect.height / 2) + 'px';
@@ -4792,6 +4814,7 @@ function screenPulse(col, delay) { // dezentes Rand-Aufleuchten bei grossen Tref
   const a = d.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 380, delay, easing: EASE.out, fill: 'both' }); a.addEventListener('finish', () => d.remove()); a.addEventListener('cancel', () => d.remove()); track(a);
 }
 function hitFx(el, delay, good) {
+  { const F = r3fx(); if (F && el && el.closest && el.closest('.table .bd3d')) { if (!good) F.hit(r3Id(el), delay); return; } }
   const c = el.querySelector('.card') || el; if (!c.animate) return;
   const fl = h('div', { class: good ? 'hitflash good' : 'hitflash' }); c.appendChild(fl);
   const fa = fl.animate([{ opacity: 0 }, { opacity: .6, offset: .2 }, { opacity: 0 }], { duration: MT.slow, delay, fill: 'both', easing: EASE.out }); fa.addEventListener('finish', () => fl.remove()); fa.addEventListener('cancel', () => fl.remove()); track(fa);
@@ -4868,7 +4891,9 @@ function caption(text, delay, kind, dur, anchor) {
   let t = setTimeout(fire, Math.max(0, start - now));
   S.capT.push(t);
 }
-function castFx(node, from, trashRect, delay, kt) { // Zauber: gross in die Mitte, aufleuchten, in die Ablage
+function castFx(node, from, trashRect, delay, kt, info) { // Zauber: gross in die Mitte, aufleuchten, in die Ablage
+  { const F = r3fx(); if (F) { const total = 520 + 420 * (kt || .6), m = centerRect(190, 265); S.stageRect = { left: m.left, top: m.top, width: m.width, height: m.height, below: true };
+    F.cast({ id: info && info.id, defId: info && info.defId, from, to: trashRect, delay, total: total * 1.25 }); return total; } }
   const g = ghostOf(node, from); const tb = S.el.table.getBoundingClientRect();
   const fc = ctr(from);
   let cx = tb.left + tb.width / 2 - fc.x, cy = tb.top + tb.height * 0.45 - fc.y;
@@ -4892,6 +4917,9 @@ function castFx(node, from, trashRect, delay, kt) { // Zauber: gross in die Mitt
 }
 function fadeChips(nd, delay, dur) { const c = nd.querySelector('.howchips'); if (c && c.animate) track(c.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: .93 }, { opacity: 0, offset: 1 }], { duration: Math.max(300, dur), delay, fill: 'forwards' })); }
 function showcase(card, from, delay, o) { // Karte gross und offen in der Tischmitte zeigen
+  { const F = r3fx(); if (F) { const land = landRect(o.land), total = o.fly + o.hold + (land ? (o.hold > 0 ? 360 : 140) : 280), m = centerRect(230, 320);
+    S.stageRect = { left: m.left, top: m.top, width: m.width, height: m.height, below: true };
+    F.present({ id: card && card.id, defId: (o.item && o.item.defId) || (card && card.defId), from, to: land, delay, fly: o.fly, hold: o.hold, total, flip: !!o.flip }); return total; } }
   const nd = o.item ? chainFace(o.item, 'show') : cardEl(Object.assign({}, card, { exhausted: false, damage: 0, stunned: false, buffed: false }), { size: 'show', noId: true, defOnly: true });
   if (o.label && !o.item) nd.appendChild(h('div', { class: 'sc-plate' }, kindIcon(o.label.ico, 18), h('span', null, o.label.text)));
   if (!o.item && card && card.id != null) { const hc = howChips(howFor(card.id, 'play'), 'side'); if (hc) nd.appendChild(hc); }
@@ -4955,16 +4983,19 @@ function glowOn(host, delay, col, dur, cls) {
   a.addEventListener('finish', () => g.remove()); a.addEventListener('cancel', () => g.remove()); track(a);
 }
 function srcGlow(el, delay, col) { // Quelle eines Triggers leuchtet auf
+  { const F = r3fx(); if (F && el && el.closest && el.closest('.table .bd3d')) { F.ring(el.getBoundingClientRect(), col, delay); return; } }
   const c = el.querySelector('.card') || el; if (!c.animate) return;
   glowOn(c, delay, col, 900);
   const r = el.getBoundingClientRect(); EFX.impact(r.left + r.width / 2, r.top + r.height / 2, col, { delay: delay + 60, n: 8 });
 }
 function pulseLane(id, delay) {
+  { const F = r3fx(); if (F) { F.conquer(id, [255, 211, 90], delay); return; } }
   const n = S.root.querySelector('.bf[data-bf="' + id + '"]'); if (!n || !n.animate) return;
   glowOn(n, delay, [255, 211, 90], 900, 'lane');
 }
 
 function slamFx(el, delay, rect) { // Karte landet: kurzes Aufstampfen + Staub + leichtes Beben
+  if (r3fx()) return;   // the 3D flight ends in its own landing ring and dust
   if (!fxFull() || !el) return;
   const c = el.querySelector('.card') || el; const r = rect || el.getBoundingClientRect();
   if (c.animate) track(c.animate([{ scale: '1.32', translate: '0 -1.1em', offset: 0 }, { scale: '.95', translate: '0 .12em', offset: .42 }, { scale: '1.02', translate: '0 -.1em', offset: .68 }, { scale: '1', translate: '0 0', offset: 1 }], { duration: 440, delay, easing: EASE.out, fill: 'backwards' }));
@@ -4973,7 +5004,7 @@ function slamFx(el, delay, rect) { // Karte landet: kurzes Aufstampfen + Staub +
   const t = S.el.table; if (t && t.animate) track(t.animate([{ translate: '0 0' }, { translate: '0 3px', offset: .3 }, { translate: '0 -2px', offset: .6 }, { translate: '0 0' }], { duration: 240, delay: delay + 120 }));
 }
 function lungeFx(id, dir, delay) { // Angreifer rueckt kurz zum Schlachtfeld-Zentrum vor
-  if (!fxFull()) return; const n = S.root.querySelector('[data-fx="' + id + '"] .card'); if (!n || !n.animate) return;
+  if (!fxFull()) return; { const F = r3fx(); if (F) { F.lunge(id, dir, delay); return; } } const n = S.root.querySelector('[data-fx="' + id + '"] .card'); if (!n || !n.animate) return;
   track(n.animate([{ translate: '0 0', scale: '1' }, { translate: '0 ' + (dir * 26) + 'px', scale: '1.12', offset: .38 }, { translate: '0 ' + (dir * 22) + 'px', scale: '1.08', offset: .6 }, { translate: '0 0', scale: '1' }], { duration: 640, delay, easing: EASE.out }));
 }
 function flipReveal(nd, delay, at, dur) { // verdeckte Karte dreht sich auf (Rueckseite -> Vorderseite)
@@ -5011,11 +5042,12 @@ function cardGhost(defId, rect, size) { // freie Karte (Vorderseite) oder Ruecks
 }
 function pileLand(zone, pi, delay) { // Ablage/Deck bekommt die Karte: Stapel federt kurz
   const n = S.root.querySelector('[data-pk="' + (zone === 'trash' || zone === 'deck' || zone === 'runeDeck' ? zone : 'trash') + '"][data-owner="' + pi + '"]') || S.root.querySelector('[data-pile="' + zone + '"][data-owner="' + pi + '"]');
-  if (!n || !n.animate) return; const st = n.querySelector('.pstack') || n;
+  if (!n || !n.animate) return; { const F = r3fx(); if (F) { F.ring(n.getBoundingClientRect(), [200, 210, 240], delay); return; } } const st = n.querySelector('.pstack') || n;
   track(st.animate([{ scale: '1' }, { scale: '1.18', offset: .35 }, { scale: '.97', offset: .7 }, { scale: '1' }], { duration: 380, delay, easing: 'ease-out' }));
   const r = n.getBoundingClientRect(); burstAt(r, { n: 6, color: [200, 205, 225], speed: 1.4, g: 0, life: 16, size: 1.8 }, delay + 40);
 }
-function dissolveFx(rect, defId, delay, dur) { // Verbannen: Karte loest sich in Licht auf
+function dissolveFx(rect, defId, delay, dur, id) { // Verbannen: Karte loest sich in Licht auf
+  { const F = r3fx(); if (F) { F.banish(id, defId, rect, delay); floatText('Banished', 'stun', rect, delay + 250); return; } }
   const nd = cardGhost(defId, rect, 'hand'); const col = defRgb(defId), rc = col.join(',');
   const kfs = [{ transform: nd._T(rect, 1), opacity: 1, offset: 0 }, { transform: nd._T(rect, 1.03), opacity: 1, offset: .3 },
     { transform: nd._T(rect, 1.1), opacity: .55, offset: .65 }, { transform: nd._T(rect, 1.2), opacity: 0, offset: 1 }];
@@ -5025,7 +5057,8 @@ function dissolveFx(rect, defId, delay, dur) { // Verbannen: Karte loest sich in
   void rc; floatText('Banished', 'stun', rect, delay + 250);
 }
 function flyCard(defId, from, to, delay, o) { // Karte (oder Rueckseite) fliegt von from nach to, legt sich ab / schiebt sich unter das Deck
-  o = o || {}; const nd = cardGhost(defId, from, o.size || 'hand'); const dur = o.dur || 640;
+  o = o || {}; { const F = r3fx(); if (F) { F.fly({ defId, from, to, delay, dur: o.dur || 640 }); return o.dur || 640; } }
+  const nd = cardGhost(defId, from, o.size || 'hand'); const dur = o.dur || 640;
   const end = shrinkRect(to, o.fit || 1), mid = { left: (from.left + end.left) / 2, top: Math.min(from.top, end.top) - 30, width: (from.width + end.width) / 2, height: (from.height + end.height) / 2 };
   const rot = o.rot == null ? (Math.random() * 10 - 5) : o.rot;
   const kfs = [{ transform: nd._T(from, 1), opacity: 1, offset: 0 }, { transform: nd._T(mid, 1.12), opacity: 1, offset: .5 }, { transform: nd._T(end, 1, rot), opacity: o.fadeEnd === false ? 1 : 1, offset: .88 }, { transform: nd._T(end, o.under ? .9 : 1, rot), opacity: 0, offset: 1 }];
@@ -5183,7 +5216,7 @@ function stageSweep(steps) {
   return { shift: Math.round(shift), end: Math.round(end) };
 }
 let FXS = null;
-const fxs = () => FXS || (FXS = RB.FxStory.create({ S, h, EFX, sfx, floatText, hitFx, burstAt, ci, track, defRgb, domOf, panX, dmgIntensity, kk, fxFull }));
+const fxs = () => FXS || (FXS = RB.FxStory.create({ r3: r3fx, S, h, EFX, sfx, floatText, hitFx, burstAt, ci, track, defRgb, domOf, panX, dmgIntensity, kk, fxFull }));
 // what the story module may look at for one view change (old + new positions, never changes anything)
 function storyCtx(pv, v, snap, cur, evNew, opp) {
   const rectOf = id => { if (id == null) return null; const el = cur[id]; const r = el ? el.getBoundingClientRect() : (snap.rect[id] || null); return r && r.width ? r : null; };
@@ -5255,7 +5288,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const pz = p.zone, nz = n.zone;
     if (pz !== nz || p.pi !== n.pi) {
       if (combatRes && pz === combatRes && (nz === 'trash' || nz === 'banished') && snap.el[id] && snap.rect[id]) { combatDead.push({ id, node: snap.el[id], from: snap.rect[id], to: pileRect('trash', n.pi), defId: n.card.defId, pi: p.pi }); return; }
-      if (pz === 'deck' && nz === 'hand') { const from = pileRect('deck', n.pi); if (el && from) flips[id] = { from, step: step(OW(170), d => { sfx('draw', d + 120, { pan: panX(from) }); }, 3), reveal: n.pi === v.me, backFrom: true, backSize: 'hand', dur: 360 }; }
+      if (pz === 'deck' && nz === 'hand') { const from = pileRect('deck', n.pi); if (el && from) flips[id] = { arrive: true, from, step: step(OW(170), d => { sfx('draw', d + 120, { pan: panX(from) }); }, 3), reveal: n.pi === v.me, backFrom: true, backSize: 'hand', dur: 360 }; }
       else if (pz === 'runeDeck' && nz === 'runes') { const from = pileRect('runeDeck', n.pi); if (el && from) flips[id] = { from, step: step(OW(150), d => { sfx('rune_channel', d + 160, { pan: panOf(el) }); burstAt(el.getBoundingClientRect(), { n: 6, color: [255, 220, 120], speed: 1.8, g: 0, life: 22, size: 2 }, d + 200); }, 3), reveal: true, backFrom: true, backSize: 'rune', dur: 340 }; }
       else if (pz === 'hand' && nz === 'hidden') {
         const from = ff[id] || snap.rect[id]; if (el && from) flips[id] = { from, step: step(OW(320), d => sfx('hide', d + 200), 1), dur: 460 };
@@ -5282,6 +5315,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         if (node && from) step(OW(300), d0 => {
           const d = Math.max(d0, deathAt[id] || 0);   // never die before the hit has landed
           if (nz === 'trash' && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)) fxs().slash(from, d);
+          { const F = r3fx(); if (F) { if (nz === 'trash' && evNew.some(e => e.type === 'death' && (e.targetIds || []).indexOf(id) >= 0)) { F.die(id, d, n.card.defId); floatText('✖', 'death', from, d + 200); sfx('death', d + 260, { pan: panX(from) }); } else F.toPile(id, nz === 'deck' ? 'deck' : 'trash', n.pi, d, 520); return; } }
           const g = ghostOf(node, from), fc = ctr(from), tc = to ? ctr(to) : { x: fc.x, y: fc.y + 60 };
           const crumble = nz === 'trash' && EFX.on() && fxFull();
           const kfs = crumble ? [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,0) rotate(-3deg)', opacity: 1, offset: .22 },
@@ -5296,14 +5330,14 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       }
       else if (pz === 'runes' && nz === 'runeDeck') {
         const node = snap.el[id], from = snap.rect[id], to = pileRect('runeDeck', n.pi);
-        if (node && from && to) step(OW(120), d => { const g = ghostOf(node, from), fc = ctr(from), tc = ctr(to);
+        if (node && from && to) step(OW(120), d => { { const F = r3fx(); if (F) { F.toPile(id, 'runeDeck', n.pi, d, 460); return; } } const g = ghostOf(node, from), fc = ctr(from), tc = ctr(to);
           animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(' + (tc.x - fc.x) + 'px,' + (tc.y - fc.y) + 'px) scale(.8)', opacity: 0, offset: 1 }], { duration: 420, delay: d }); }, 3, { fly: 450 });
       }
       else if ((pz === 'hand' || pz === 'hidden') && nz === 'trash') {
         const node = snap.el[id], from = ff[id] || snap.rect[id], to = pileRect('trash', n.pi), isSpell = n.card.defId && typeKey(ci(n.card.defId).type) === 'spell';
         if (node && from) {
           if (isSpell) step(OW(900), d => { const nd = cardEl(n.card, { size: 'hand', noId: true, defOnly: true }); nd.classList.add('ghost'); S.el.fx.appendChild(nd); const hh = nd.offsetHeight, ww = nd.offsetWidth; nd.remove();
-            castFx(nd, { left: from.left + from.width / 2 - ww / 2, top: from.top + from.height / 2 - hh / 2, width: ww, height: hh }, to, d, kt); sfx('spell', d + 380, { domain: domOf(n.card.defId) }); burstAt(centerRect(210, 293), { n: 18, color: [150, 200, 255], speed: 3, g: 0, life: 34, size: 2.4 }, d + 400); caption(pn(n.pi) + ' casts ' + ci(n.card.defId).name, d, 'play', null, S.stageRect); if (opp) pushLast(n.card.defId, pn(n.pi) + ' casts ' + ci(n.card.defId).name); }, 1, { stage: 700 + 800 * kt });
+            castFx(nd, { left: from.left + from.width / 2 - ww / 2, top: from.top + from.height / 2 - hh / 2, width: ww, height: hh }, to, d, kt, { id, defId: n.card.defId }); sfx('spell', d + 380, { domain: domOf(n.card.defId) }); burstAt(centerRect(210, 293), { n: 18, color: [150, 200, 255], speed: 3, g: 0, life: 34, size: 2.4 }, d + 400); caption(pn(n.pi) + ' casts ' + ci(n.card.defId).name, d, 'play', null, S.stageRect); if (opp) pushLast(n.card.defId, pn(n.pi) + ' casts ' + ci(n.card.defId).name); }, 1, { stage: 700 + 800 * kt });
           else if (!hasZone) step(OW(200), d => { const g = ghostOf(node, from), fc = ctr(from), tc = to ? ctr(to) : fc;
             animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(' + (tc.x - fc.x) + 'px,' + (tc.y - fc.y) + 'px) scale(.4)', opacity: 0, offset: 1 }], { duration: 560, delay: d }); }, 2, { fly: 600 });
         }
@@ -5327,7 +5361,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const p = PL[id]; if (NL[id] || !p || !isBoardZone(p.zone) || !p.card.token) return;
     const node = snap.el[id], from = snap.rect[id]; if (!node || !from) return;
     if (combatRes && p.zone === combatRes) { combatDead.push({ id, node, from, to: null, defId: p.card.defId, pi: p.pi }); return; }
-    step(OW(150), d => { const g = ghostOf(node, from); animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'scale(.3)', opacity: 0, offset: 1 }], { duration: 420, delay: d }); shadeOn(g, 'flash', [{ opacity: 0 }, { opacity: .8 }], { duration: 420, delay: d }); }, 2, { fly: 450 });
+    step(OW(150), d => { { const F = r3fx(); if (F) { F.die(id, d, p.card.defId); return; } } const g = ghostOf(node, from); animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'scale(.3)', opacity: 0, offset: 1 }], { duration: 420, delay: d }); shadeOn(g, 'flash', [{ opacity: 0 }, { opacity: .8 }], { duration: 420, delay: d }); }, 2, { fly: 450 });
   });
   // Kampf wie in MTG Arena: Angreifer und Verteidiger stellen sich gegenueber und prallen aufeinander (Funken, Beben), Schadenszahlen und
   // Pfeile (wer wem wie viel) erscheinen an jeder Einheit, kurze Pause - erst dann zerfallen die Toten.
@@ -5353,6 +5387,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); const Y = up(36, dirOf(cd.pi)), Y2 = up(26, dirOf(cd.pi)), TT = Math.max(620, die.delay - d) + 420;
         animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,' + Y + 'px)', opacity: 1, offset: 240 / TT }, { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: 330 / TT },
           { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: Math.max(340, die.delay - d + 60) / TT }, { transform: 'translate(0,' + (Y2 + 10) + 'px) scale(.94) rotate(-4deg)', opacity: 0, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 0, offset: 1 }], { duration: TT, delay: d }); shadeOn(g, 'dead', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: Math.max(340, die.delay - d + 60) / TT }, { opacity: 1, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 1, offset: 1 }], { duration: TT, delay: d }); });
+      { const F = r3fx(); if (F) { Object.keys(PL).forEach(id => { const pp = PL[id]; if (pp.zone === combatRes && pp.card && pp.card.defId) F.lunge(id, dirOf(pp.pi), d, T); }); F.clash(br, d + 230); } }
       EFX.impact(cx, cy, [255, 226, 160], { delay: d + 200, n: 34, big: true }); sfx('clash', d + 230, { pan: panX({ x: cx }), intensity: 0.8 });
       if (S.el.table && S.el.table.animate) track(S.el.table.animate([{ translate: '0 0' }, { translate: '0 5px', offset: .25 }, { translate: '0 -4px', offset: .5 }, { translate: '0 2px', offset: .75 }, { translate: '0 0' }], { duration: 320, delay: d + 240 }));
       scenePulse(combatRes, 'combat', d + 240);
@@ -5360,7 +5395,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         const dl = d + 240 + (k++) * 40; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) dmgArrow(sr, rect, '', dl - 120, MT.slow); });
         fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
     };
-    die.fn = d => { combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
+    die.fn = d => { { const F = r3fx(); if (F) combatDead.forEach(cd => F.die(cd.id, d + 40, cd.defId)); } combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
     if (!combatDead.length) { die.w = 0; pause.w = Math.min(pause.w, OW(300)); }
   }
   // Kette: neue Elemente gross zeigen, dann ins Panel; aufgeloeste Elemente gross aufleuchten
@@ -5406,7 +5441,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const loc = NL[it.cardId]; const to = loc && loc.zone === 'trash' ? pileRect('trash', loc.pi) : null;
     const outEv = evNew.find(e => (e.type === 'counter' || e.type === 'fizzle') && e.itemId === it.id), outcome = outEv ? (outEv.type === 'counter' ? 'countered' : 'fizzled') : 'resolved';
     S.chGhost = (S.chGhost || []).filter(g => g.until > Date.now()); if (outcome !== 'resolved' || (S.fxOn !== false && S.fx !== 'aus')) S.chGhost.push({ it, outcome, until: Date.now() + (outcome === 'resolved' ? 900 : 1900) });
-    const rs = step(OW(900), d => { castFx(node, from, to, d, kt); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 520 + 420 * kt });
+    const rs = step(OW(900), d => { castFx(node, from, to, d, kt, { id: it.cardId, defId: it.defId }); sfx('chain_resolve', d + 300, { domain: domOf(it.defId) }); caption(ci(it.defId).name + (outcome === 'countered' ? ' is countered' : outcome === 'fizzled' ? ' fizzles (no valid target)' : ' resolves'), d, 'effect', null, S.stageRect); }, 1, { stage: 520 + 420 * kt });
     rs.w = OW(MT.base + MT.fast);
     resolved.push({ it, step: rs });
     { const rl = (v.log || []).filter(e => e.n > prevLogN && !/^(phase|cost|pay|play|spell|ability|trigger|option|priority|chain)$/.test(e.kind || '')).slice(-2).map(e => e.text);
@@ -5527,7 +5562,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     if (!changed && !gained) return;
     const bn = S.root.querySelector('.bf[data-bf="' + b.id + '"]'); if (!bn) return;
     const col = b.controller === v.me ? [100, 175, 255] : [255, 115, 105]; const dl = opp ? 200 : 60;
-    EFX.wave(bn.getBoundingClientRect(), col, { delay: dl }); pulseLane(b.id, dl); if (S.sceneFx) S.sceneFx(b.id, changed ? 'conquer' : 'hold', b.controller);
+    EFX.wave(bn.getBoundingClientRect(), col, { delay: dl }); if (r3fx()) r3fx().conquer(b.id, col, dl, true); else pulseLane(b.id, dl); if (S.sceneFx) S.sceneFx(b.id, changed ? 'conquer' : 'hold', b.controller);
   });
   // Kartenbewegungen aus Zonen-Ereignissen (Engine v7): Ziehen (Gegner), Ablegen, Verbrennen, Verbannen, Recyceln, Zurueck auf die Hand; gebuendelt bei vielen
   { const zev = evNew.filter(e => e.type === 'zone' && !{ play: 1, resolve: 1, die: 1, hide: 1, move: 1, channel: 1, recycleRune: 1, create: 1, remove: 1 }[e.reason]);
@@ -5538,7 +5573,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       const oldR = snap.rect[id] || zoneRectOf(ev.from, pi, null, null);
       if (why === 'draw') {
         const from = zoneRectOf('deck', pi, null, null); if (!from) return;
-        if (mine && cur[id] && !flips[id]) flips[id] = { from, step: step(OW(wDraw), d => { if (snd++ < 3) sfx('draw', d + 100, { pan: panX(from) }); }, 3), reveal: true, backFrom: true, backSize: 'hand', dur: 360 };
+        if (mine && cur[id] && !flips[id]) flips[id] = { arrive: true, from, step: step(OW(wDraw), d => { if (snd++ < 3) sfx('draw', d + 100, { pan: panX(from) }); }, 3), reveal: true, backFrom: true, backSize: 'hand', dur: 360 };
         else if (!mine) step(OW(wDraw), d => { const to = oppHandRect(pi); if (to) backGhost('ohc', from, to, 460, d); if (snd++ < 3) sfx('draw', d + 150, { pan: panX(from) * 0.6 }); }, 3, { fly: 520 });
       } else if (why === 'discard') {
         const to = zoneRectOf('trash', pi, null, null); if (!oldR || !to) return;
@@ -5548,15 +5583,15 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
         step(OW(160), d => { flyCard(defId, from, to, d, { dur: 640, fit: .8, flip: true, size: 'hand' }); pileLand('trash', pi, d + 560); if (snd++ < 3) sfx('death', d + 500, { pan: panX(to), intensity: .3 }); }, 3, { fly: 700 });
       } else if (why === 'banish') {
         const r = oldR; if (!r) return;
-        step(OW(520), d => { fxs().vortex(r, d); dissolveFx(r, defId, d, 900); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
+        step(OW(520), d => { fxs().vortex(r, d); dissolveFx(r, defId, d, 900, id); sfx('spell', d + 120, { pan: panX(r), domain: domOf(defId), intensity: .5 }); }, 2, { fly: 900 });
       } else if (why === 'recycle') {
         const to = zoneRectOf('deck', pi, null, null); if (!oldR || !to) return;
         step(OW(240), d => { flyCard(defId, oldR, to, d, { dur: 620, fit: .6, under: true }); sfx('rune_recycle', d + 480, { pan: panX(to) }); pileLand('deck', pi, d + 560); }, 3, { fly: 700 });
       } else if (why === 'return') {
         if (oldR && isBoardZone(ev.from)) step(0, d => { fxs().bounce(oldR, d); fxs().chip('draw', '⤴ to hand', oldR, (mine ? handRect() : oppHandRect(pi)) || oldR, d, 640); }, 0, { float: 0 });
         if (flips[id]) return;
-        if (mine && cur[id] && oldR) flips[id] = { from: oldR, step: step(OW(200), d => { sfx('hand', d + 260, { pan: panX(oldR) }); }, 2), dur: 440 };
-        else if (!mine && oldR) step(OW(200), d => { const to = oppHandRect(pi); if (to) backGhost('ohc', oldR, to, 460, d); }, 2, { fly: 520 });
+        if (mine && cur[id] && oldR) flips[id] = { arrive: true, from: oldR, step: step(OW(200), d => { sfx('hand', d + 260, { pan: panX(oldR) }); }, 2), dur: 440 };
+        else if (!mine && oldR) step(OW(200), d => { { const F = r3fx(); if (F) { F.away(id, d, 520); return; } } const to = oppHandRect(pi); if (to) backGhost('ohc', oldR, to, 460, d); }, 2, { fly: 520 });
       }
     }); }
   [['draw', 'deck', 'hand', 'draw', ' card'], ['channel', 'runeDeck', 'runes', 'rune', ' rune']].forEach(([type, from, to, cls, word]) => {
@@ -5601,10 +5636,10 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   Object.keys(flips).forEach(key => {
     const f = flips[key], el = cur[key]; if (!el || f.skip) return;
     const delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
-    if (f.from && !f.pop && stageHit(f.from, el.getBoundingClientRect())) return;   // kein Flug ueber einem offenen Showcase
-    if (f.pop && f.from) { flipAnim(el, f.from, { delay, dur: f.dur || 400, pop: true }); return; }
+    if (!r3fx() && f.from && !f.pop && stageHit(f.from, el.getBoundingClientRect())) return;   // kein Flug ueber einem offenen Showcase
+    if (f.pop && f.from) { flipAnim(el, f.from, { delay, dur: f.dur || 400, pop: true, story: true }); return; }
     if (f.pop) { track(el.animate([{ transform: 'scale(.2)', opacity: 0 }], { duration: 320, delay, fill: 'backwards', easing: EASE.card })); return; }
-    flipAnim(el, f.from, { delay, dur: f.dur || 320, reveal: f.reveal, backFrom: f.backFrom || f.reveal, backSize: f.backSize });
+    flipAnim(el, f.from, { delay, dur: f.dur || 320, story: true, arrive: f.arrive, reveal: f.reveal, backFrom: f.backFrom || f.reveal, backSize: f.backSize });
   });
   if (rots.some(r => r.el.closest('.runes'))) sfx(rots.some(r => r.el.closest('.runes') && r.ex) ? 'rune_exhaust' : 'rune_channel', 60);
   rots.forEach(r => { const c = r.el.querySelector('.card'); if (!c) return; track(c.animate([{ transform: r.ex ? 'rotate(0deg)' : 'rotate(14deg)', filter: r.ex ? 'none' : 'saturate(.4) brightness(.7)' }], { duration: MT.base, easing: EASE.out })); });

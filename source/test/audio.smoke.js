@@ -12,7 +12,7 @@ let fails = 0; const ok = (c, m, x) => { if (!c) fails++; console.log((c ? '  ok
     const waitFor = async (sec, ms) => { let a; for (let i = 0; i < (ms || 15000) / 250; i++) { a = await stats(); if (a.sec === sec) break; await L.sleep(250); } return a; };
     const dec = await page.evaluate(async () => { const r = await RB.Audio._load(); r.want = Object.keys(RB.AudioAssets.sfx).length; r.music = []; for (const k of Object.keys(RB.AudioAssets.music)) { const b = await RB.Audio._loadMusic(k); r.music.push([k, b ? +(b.duration - RB.AudioAssets.music[k].len - 2 * RB.AudioAssets.music[k].pad).toFixed(3) : null]); } return r; });
     ok(dec.sfx === dec.want && dec.errors === 0, 'all ' + dec.want + ' effect sets decode', dec);
-    ok(dec.music.length === 7 && dec.music.every(m => m[1] !== null && Math.abs(m[1]) < 0.05), 'all music files decode with the expected length', dec.music);
+    ok(dec.music.length === 18 && dec.music.every(m => m[1] !== null && Math.abs(m[1]) < 0.05), 'all music files decode with the expected length', dec.music);
     let a = await waitFor('calm'); ok(a.state === 'running' && a.sec === 'calm', 'calm loop plays after the first gesture', a);
     // the running session soon overwrites the simulated view again, so read the mood in the same task
     const mood = await page.evaluate(() => { const U = RB.UI, v = JSON.parse(JSON.stringify(U._S.view)); v.showdown = { bf: v.battlefields[0].id, combat: true, focus: v.me, attacker: v.me }; U._applyView(v, false); return RB.Audio.music.mood; }); ok(mood === 'combat', 'combat showdown raises intensity', mood); await L.sleep(5000);   // let the session restore the real view first
@@ -20,6 +20,29 @@ let fails = 0; const ok = (c, m, x) => { if (!c) fails++; console.log((c ? '  ok
       const got = await page.evaluate(async q => { const A = RB.Audio; A.music.setContext(q[1] || { opp: false, hi: false }); A.music.setMood(q[0]); for (let i = 0; i < 60 && A.music.section !== q[2]; i++) await new Promise(r => setTimeout(r, 250)); return A.music.section; }, [m, ctx, want]);
       ok(got === want, 'mood ' + m + ' ' + JSON.stringify(ctx) + ' -> ' + want, got);
     }
+    // variants, biomes, stingers (live context)
+    const v = await page.evaluate(async () => {
+      const A = RB.Audio, M = A.music, sleep = ms => new Promise(r => setTimeout(r, ms)), out = { layers: {}, biomes: {}, sting: [] };
+      const until = async (f, ms) => { for (let i = 0; i < (ms || 12000) / 100 && !f(); i++) await sleep(100); return f(); };
+      for (const [layer, mood, hi] of [['calm', 'calm'], ['tension', 'tension'], ['combat', 'combat'], ['stakes', 'combat', true], ['menu', 'lobby']]) {
+        A.setBiome(null); M.setContext({ opp: false, hi: !!hi }); M.setMood(mood); const pool = M.pools[layer]; await until(() => M.section === layer && pool.includes(M.variant) && M.stats.history.slice(-1)[0] === M.variant);
+        await sleep(600); const seen = [M.variant];
+        for (let n = 0; n < 5; n++) { const was = M.variant; await until(() => M.variant !== was || (M.rotate(), false), 20000); seen.push(M.variant); }
+        out.layers[layer] = seen;
+      }
+      M.setContext({ opp: false, hi: false }); M.setMood('calm'); await until(() => M.section === 'calm');
+      for (const b of ['highland', 'cliffs', 'valley']) { A.setBiome(b); await until(() => M.variant === 'calm_' + b); out.biomes[b] = M.variant; await sleep(3500); }
+      const was = M.variant; await until(() => M.rotate(), 6000); await until(() => M.variant !== was); out.biomes.after = M.variant;
+      A.setBiome(null); await sleep(3500); out.biomes.classic = M.variant;
+      for (const n of ['turn', 'turnopp', 'showdown', 'conquer', 'hold', 'bighit', 'draw']) out.sting.push([n, M.stinger(n)]);
+      await sleep(5200); const k = M.stats.stingers.length; A.play('showdown'); A.play('damage', { intensity: 0.9 }); A.play('draw'); out.hooked = M.stats.stingers.slice(k);
+      out.breaths = M.stats.breaths; out.errors = M.stats.errors; M.setContext(null); return out;
+    });
+    for (const [k, seen] of Object.entries(v.layers)) ok(seen.every((n, i) => !i || n !== seen[i - 1]) && new Set(seen).size >= 2, k + ' variants rotate without back-to-back repeats: ' + seen.join(' > '), seen);
+    ok(v.biomes.highland === 'calm_highland' && v.biomes.cliffs === 'calm_cliffs' && v.biomes.valley === 'calm_valley', 'setBiome switches the calm flavour', v.biomes);
+    ok(v.biomes.after !== 'calm_valley' && !/_/.test(v.biomes.classic), 'biome alternates with the neutral pool; Classic uses the default', v.biomes);
+    ok(v.sting.every(s => s[1]), 'all stingers play', v.sting); ok(['showdown', 'bighit', 'draw'].every(n => v.hooked.includes(n)), 'game sounds trigger their musical cues', v.hooked);
+    ok(v.breaths > 0 && v.errors === 0, 'breathing rests happen (' + v.breaths + ')', v);
     const hi = await page.evaluate(() => { const A = RB.Audio, S = RB.UI._S, old = S.view, out = {}, at = (n, goal, p) => { S.view = { me: 0, active: 0, winScore: goal, phase: 'main', players: Array.from({ length: n }, (_, i) => ({ points: i ? 0 : p })) }; A.music.setContext(null); return A.music.stats.ctx.hi; };
       A.music.setMood('calm'); out.duel = [at(2, 8, 5), at(2, 8, 6)]; out.team = [at(4, 11, 8), at(4, 11, 9)]; S.view = old; A.music.setContext(null); return out; });
     ok(!hi.duel[0] && hi.duel[1], 'high stakes from 6 of 8', hi.duel); ok(!hi.team[0] && hi.team[1], '2v2: high stakes from 9 of 11', hi.team);

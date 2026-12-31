@@ -141,6 +141,7 @@
     const I = RB.Images; let u = null; try { u = I && (I.get ? I.get(defId) : I.byDef && I.byDef[defId]); } catch (e) { u = null; }
     if (!u) { const inf = info(defId); u = inf && inf.imageUrl || null; }   // Fallback wie die DOM-Karten (cardInfo.imageUrl)
     if (!u || CT.noArt) { artState.set(defId, { done: true, canvas: null }); cb(null); return; }
+    if (RB.CardImg) u = RB.CardImg.url(u);
     const e = { done: false, canvas: null, q: [cb] }; artState.set(defId, e);
     const fin = c => { e.done = true; e.canvas = c; const q = e.q; e.q = null; q.forEach(f => { try { f(c); } catch (x) { /* ignore */ } }); };
     try {

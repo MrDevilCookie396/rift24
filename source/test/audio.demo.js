@@ -26,3 +26,25 @@ names.forEach((n, k) => { const b = A.decode(path.join(OGG, 'sfx_' + n + '_0.ogg
 A.encode(all, path.join(OUT, 'r3-sfx-demo.ogg'), 128);
 for (const f of ['r3-music-demo.ogg', 'r3-sfx-demo.ogg']) console.log(f, JSON.stringify(A.loudness(path.join(OUT, f), true)));
 console.log('sfx order:', names.map((n, i) => n + '@' + at[i].toFixed(1)).join(' '));
+
+/* demo 2 (90 s): biome flavours -> breath -> calm variant -> tension -> combat -> high stakes -> victory, with stingers in key as at runtime */
+{
+  const m2 = A.stereo(90 * SR), put = (buf, at, from, dur, g, fin, fout, rate) => {
+    const a = Math.round(at * SR), o = from * SR, r = rate || 1, n = Math.min(Math.round(dur * SR), Math.floor((buf.n - o - 2) / r));
+    for (let i = 0; i < n && a + i < m2.n; i++) { let e = g; const t = i / SR, rest = (n - i) / SR; if (t < fin) e *= Math.sin(t / fin * Math.PI / 2); if (rest < fout) e *= Math.sin(rest / fout * Math.PI / 2);
+      const p = o + i * r, k = p | 0, f = p - k; m2.L[a + i] += (buf.L[k] + (buf.L[k + 1] - buf.L[k]) * f) * e; m2.R[a + i] += (buf.R[k] + (buf.R[k + 1] - buf.R[k]) * f) * e; }
+  };
+  // [track, start, end, fade-in, fade-out]
+  const plan = [['calm_highland', 0, 16, 1.5, 2.4], ['calm_cliffs', 13.6, 30, 2.4, 2.4], ['calm_valley', 27.6, 42, 2.4, 2], ['calm3', 46, 55, 1.8, 1.8],
+    ['tension2', 53.6, 63, 1.8, 0.9], ['combat2', 62.2, 72, 0.7, 0.9], ['stakes3', 71.2, 83, 0.7, 0.6]];
+  for (const [n, a, b, fin, fout] of plan) put(mus(n), a, meta[n].pad, b - a, 1, fin, fout);
+  put(mus('victory'), 82.5, 0, 7.5, 1, 0.05, 1.2);
+  const sting = (name, at, g) => { // transpose to the chord root of the loop that is in front at that moment
+    const cur = plan.filter(p => at >= p[1] && at < p[2]).pop(); let shift = 0;
+    if (cur) { const M = meta[cur[0]], bar = Math.floor(((at - cur[1]) % M.len) / (240 / M.bpm)); shift = ((M.roots[bar % M.roots.length] - 2 + 18) % 12) - 6; }
+    put(A.decode(path.join(OGG, 'sting_' + name + '.ogg')), at, 0, 9, g || 1, 0, 0, Math.pow(2, shift / 12));
+  };
+  sting('turn', 6); sting('draw', 9); sting('turnopp', 21); sting('draw', 34); sting('hold', 37); sting('breath', 41.6); sting('turn', 50); sting('showdown', 62); sting('bighit', 67.5); sting('conquer', 76);
+  A.limit(m2, A.db(-2.2)); A.encode(m2, path.join(OUT, 'r3-music-demo2.ogg'), 112);
+  console.log('r3-music-demo2.ogg', JSON.stringify(A.loudness(path.join(OUT, 'r3-music-demo2.ogg'), true)));
+}

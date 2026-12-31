@@ -115,7 +115,9 @@ public class MainActivity extends Activity {
             restored = webView.restoreState(savedInstanceState) != null;
         }
         if (!restored) {
-            webView.loadUrl(START_URL);
+            // CI self test (debug builds only): adb shell am start ... --es selftest cardimg
+            boolean selftest = debuggable && "cardimg".equals(getIntent().getStringExtra("selftest"));
+            webView.loadUrl(selftest ? START_URL + "#selftest-cardimg" : START_URL);
         }
     }
 

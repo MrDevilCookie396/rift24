@@ -8,20 +8,23 @@ import { makeArena, HALF_W, HALF_D } from './arena.js';
 import { makeCards } from './cards.js';
 import { makePost } from './post.js';
 import { collect } from './layout.js';
+import { makeFx } from './fx.js';
+import { makeStory } from './story.js';
 
 const RB = window.RB = window.RB || {};
+let clockOv = null; const now = () => clockOv != null ? clockOv : performance.now();
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), P = { x: 0, y: 0 };
 const hash = k => { const m = new RegExp('[#&]' + k + '=([\\w.-]+)').exec(location.hash); return m ? m[1] : null; };
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
 const supported = (() => { try { const c = document.createElement('canvas'); const gl = c.getContext('webgl2'); if (!gl) return false; const x = gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); return true; } catch (e) { return false; } })();
 
-let ctx = null, raf = 0, dirty = true, failed = false, fpsCap = +hash('r3fps') || 0, biomeForce = hash('r3biome'), lastErr = '', forceTier = null;
+let story = null, ctx = null, raf = 0, dirty = true, failed = false, fpsCap = +hash('r3fps') || 0, biomeForce = hash('r3biome'), lastErr = '', forceTier = null;
 const S = () => RB.UI && RB.UI._S;
 const wanted = () => { if (!supported || failed) return false; const h = hash('r3'); if (h === '1') return ls.get('rb.r3') !== '0'; return ls.get('rb.r3') === '1' && h !== '0'; };
 const tierNow = () => { const q = forceTier ?? hash('r3q'); if (q != null) return +q; const fx = (S() && S().fx) || 'voll'; const t = fx === 'aus' ? 0 : fx === 'reduziert' ? 1 : 2; return Math.min(t, matchMedia('(pointer: coarse)').matches ? 1 : 2); };
 const viewMode = () => { const m = ls.get('rb.r3cam') || (RB.TiltView && RB.TiltView.get()) || 'top'; return CAMS[m] ? m : 'top'; };
 // pitch / fov per view, band = share of the free height kept for landscape beyond the far edge; m* = small landscape screens
-const CAMS = { top: { pitch: 56, fov: 32, band: .12, mp: 64, mb: .09 }, tilted: { pitch: 43, fov: 40, band: .14, mp: 54, mb: .03 }, seated: { pitch: 29, fov: 50, band: .2, mp: 43, mb: .07 } };
+const CAMS = { top: { pitch: 56, fov: 32, band: .12, mp: 64, mb: .09 }, tilted: { pitch: 46, fov: 30, band: .1, mp: 56, mb: .03 }, seated: { pitch: 35, fov: 40, band: .16, mp: 45, mb: .05 } };
 
 function init() {
   const cv = document.createElement('canvas'); cv.className = 'r3-canvas';
@@ -35,13 +38,24 @@ function init() {
   const sun = new THREE.DirectionalLight(0xffffff, 2); sun.shadow.camera.left = -26; sun.shadow.camera.right = 26; sun.shadow.camera.top = 26; sun.shadow.camera.bottom = -26; sun.shadow.camera.far = 140; sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
   const hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 1); world.add(sun, hemi);
   const arena = makeArena(); world.add(arena.group);
-  const cards = makeCards(renderer, { getImageUrl, onTexture: () => { dirty = true; } }); world.add(cards.fx);
+  const parts = makeFx(world);
+  const cards = makeCards(renderer, { getImageUrl, onTexture: () => { dirty = true; }, onImageFail: imageHint, fx: parts, now, origin: it => story.origin(it), motion: () => story.motion() }); world.add(cards.fx);
   const glowZones = new THREE.Group(); world.add(glowZones);
-  ctx = { cv, renderer, hud, camBtn, world, camera, sun, hemi, arena, cards, glowZones, zonePool: [], zoneTex: zoneTexture(), noise: noiseTexture(), env: null, envKey: '', post: null, tier: -1, w: 0, h: 0, safe: '', labels: new Map(), layout: null,
+  ctx = { parts, shake: { t0: 0, amp: 0 }, safeBottom: 1e9, cv, renderer, hud, camBtn, world, camera, sun, hemi, arena, cards, glowZones, zonePool: [], zoneTex: zoneTexture(), noise: noiseTexture(), env: null, envKey: '', post: null, tier: -1, w: 0, h: 0, safe: '', labels: new Map(), layout: null,
     cam: { pitch: 63, fov: 32, dist: 24, ox: 0, oy: 0, tz: 0 }, camT: null, hover: null, hoverT: 0, pointer: null, pickT: 0, t: 0, last: 0, frames: 0, ms: 0, fps: 0, ray: new THREE.Raycaster(), ndc: new THREE.Vector2(), v3: new THREE.Vector3(), patched: new Set() };
+  story = makeStory(ctx, { now, S, calm, THREE });
   wireInput(cv);
 }
-function getImageUrl(defId) { const s = S(); if (s && !s.useImages) return null; let u = RB.Images && RB.Images.get(defId); if (!u) { try { u = RB.Engine.cardInfo(defId).imageUrl; } catch (e) { u = null; } } return u || null; }
+function getImageUrl(defId) { const s = S(); if (s && !s.useImages) return null; let u = RB.Images && RB.Images.get(defId); if (!u) { try { u = RB.Engine.cardInfo(defId).imageUrl; } catch (e) { u = null; } } return u ? (RB.CardImg ? RB.CardImg.url(u) : u) : null; }
+// In a plain browser the card hosts send no CORS headers, so 3D shows the generated faces: say so once.
+let hint = null;
+function imageHint(stats) {
+  if (hint || stats.imgOk || (RB.CardImg && RB.CardImg.inApp) || navigator.onLine === false || ls.get('rb.r3hint') || !ctx || !ctx.on) return;
+  hint = document.createElement('div'); hint.className = 'r3-hint'; hint.textContent = 'Card art in 3D needs the desktop or Android app';
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Dismiss');
+  x.onclick = e => { e.stopPropagation(); ls.set('rb.r3hint', '1'); hint.remove(); };
+  hint.appendChild(x); document.body.appendChild(hint);
+}
 function zoneTexture() { const c = canvas(256, 256), g = c.getContext('2d'); g.shadowColor = '#fff'; g.shadowBlur = 20; g.strokeStyle = '#fff'; g.lineWidth = 8; rrect(g, 24, 24, 208, 208, 18); g.stroke(); g.stroke(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); return canvasTex(c); }
 
 function setTier(t) {
@@ -57,8 +71,10 @@ function chooseBiome(v) {
   const mine = bfs.find(b => b.card && b.card.owner === v.me) || bfs[0], other = bfs.find(b => b !== mine);
   return { biome: BIOMES[biomeForce] ? biomeForce : biomeFor(mine && inf(mine)), accent: other ? biomeFor(inf(other)) : null };
 }
+const musicBiome = b => { try { if (RB.Audio && RB.Audio.setBiome) RB.Audio.setBiome(b); } catch (e) { /* sound is optional */ } };
 function ensureEnv(v) {
   const c = ctx, { biome, accent } = chooseBiome(v), key = biome + '|' + accent + '|' + c.tier;
+  musicBiome(biome);
   if (key === c.envKey) return; c.envKey = key; c.biome = biome; c.accent = accent;
   if (c.env) { c.world.remove(c.env.group); c.env.dispose(); }
   const B = BIOMES[biome];
@@ -92,6 +108,7 @@ function fitCamera(safe) {
     if (x1 - x0 > safe.w || y1 - y0 > avail) lo = d; else { hi = d; box = [x0, x1, y0, y1]; }
   }
   const cx = (box[0] + box[1]) / 2, by = safe.bottom;
+  c.safeBottom = safe.bottom;
   c.camT = { pitch, fov, dist: hi, ox: cx - (safe.x + safe.w / 2), oy: box[3] - by };
   c.camBtn.textContent = '🎥 ' + mode[0].toUpperCase() + mode.slice(1);
 }
@@ -100,7 +117,8 @@ function applyCamera(dt) {
   const diff = Math.abs(a.pitch - b.pitch) + Math.abs(a.fov - b.fov) + Math.abs(a.dist - b.dist) + Math.abs(a.ox - b.ox) * .1 + Math.abs(a.oy - b.oy) * .1;
   for (const n of ['pitch', 'fov', 'dist', 'ox', 'oy']) a[n] += (b[n] - a[n]) * k;
   const p = a.pitch * Math.PI / 180, sway = calm.matches ? 0 : Math.sin(c.t * .11) * .06;
-  c.camera.fov = a.fov; c.camera.aspect = c.w / c.h; c.camera.position.set(sway, Math.sin(p) * a.dist, Math.cos(p) * a.dist); c.camera.lookAt(0, 0, 0);
+  let nx = 0, ny = 0; const sh = c.shake; if (sh.amp) { const q = (now() - sh.t0) / 380; if (q >= 1) sh.amp = 0; else if (q > 0) { const e = sh.amp * (1 - q) * (1 - q); nx = Math.sin(q * 41) * e; ny = Math.sin(q * 29 + 1) * e * .7; } }
+  c.camera.fov = a.fov; c.camera.aspect = c.w / c.h; c.camera.position.set(sway + nx, Math.sin(p) * a.dist + ny, Math.cos(p) * a.dist); c.camera.lookAt(nx, 0, 0);
   c.camera.setViewOffset(c.w, c.h, a.ox, a.oy, c.w, c.h); c.camera.updateMatrixWorld();
   return diff > .05;
 }
@@ -118,6 +136,7 @@ function refresh() {
   const lay = collect(table, s); c.layout = lay;
   ensureEnv(s.view);
   c.arena.build(lay);
+  story.beginApply(lay);
   c.cards.apply(lay.items);
   for (const el of c.patched) if (!el.isConnected) { delete el.getBoundingClientRect; c.patched.delete(el); }
   for (const it of lay.items) {
@@ -189,13 +208,18 @@ function draw(dt) {
   if (c.pointer && !S().drag && c.t - c.pickT > .06) { c.pickT = c.t; setHover(pickAt(c.pointer[0], c.pointer[1])); }
   c.env.update(c.t); c.arena.update(c.t);
   c.env.uni.uPx.value = c.h * c.renderer.getPixelRatio() * .9;
-  c.cards.update(dt, c.t, c.hover);
+  const lean = Math.min(.42, Math.max(0, (60 - c.cam.pitch) * Math.PI / 180 * 1.1)), tms = now();
+  c.cards.settle(story.trashOf);
+  c.cards.update(dt, tms, c.hover, lean);
+  c.parts.setPx(c.h * c.renderer.getPixelRatio() / (2 * Math.tan(c.camera.fov * Math.PI / 360)));
+  story.update(tms);
+  c.parts.update(tms, dt, c.camera);
   for (let i = 0; i < c.zonePool.length; i++) { const m = c.zonePool[i]; if (m.visible && m.userData.pulse) m.material.opacity = m.userData.op * (.75 + .25 * Math.sin(c.t * m.userData.pulse)); }
   placeLabels();
   c.renderer.info.reset();
   c.renderer.autoClear = true;
   if (c.post) c.post.render(); else c.renderer.render(c.world, c.camera);
-  c.renderer.autoClear = false; c.renderer.setRenderTarget(null); c.renderer.clearDepth(); c.renderer.render(c.cards.scene, c.camera); c.renderer.autoClear = true;
+  c.renderer.autoClear = false; c.renderer.setRenderTarget(null); c.renderer.clearDepth(); c.renderer.render(c.cards.scene, c.camera); c.renderer.render(c.parts.scene, c.camera); c.renderer.autoClear = true;
 }
 
 let observer = null, observed = null, inSync = false;
@@ -215,16 +239,20 @@ function sync() {
   } catch (e) { lastErr = String(e && e.stack || e); console.error('[r3] ' + lastErr); failed = true; stop(); return false; }
 }
 function stop() {
+  musicBiome(null);
   if (raf) cancelAnimationFrame(raf), raf = 0;
   if (observer) observer.disconnect(), observer = null, observed = null;
   document.documentElement.classList.remove('r3on');
   if (!ctx) return;
-  ctx.on = false; unpatchAll(); clearTimeout(ctx.hoverT); ctx.hover = null;
+  ctx.on = false; unpatchAll(); ctx.parts.clear(); ctx.cards.dispose(); ctx.layout = null; clearTimeout(ctx.hoverT); ctx.hover = null;
   ctx.cv.remove(); ctx.hud.remove(); ctx.camBtn.remove();
+  if (hint) { hint.remove(); hint = null; }
 }
 
 const api = RB.R3 = {
   supported, sync, stop,
+  // the story layer: ui.js / fxstory.js route every moving effect here while the 3D board is shown
+  get fx() { return ctx && ctx.on && story ? story : null; },
   get on() { return wanted(); },
   get active() { return !!(ctx && ctx.on); },
   setEnabled(v) { ls.set('rb.r3', v ? '1' : '0'); if (!v) stop(); },
@@ -234,9 +262,13 @@ const api = RB.R3 = {
   debug: {
     get ctx() { return ctx; }, get error() { return lastErr; },
     setFpsCap(n) { fpsCap = n; }, setTier(n) { forceTier = n; dirty = true; }, setBiome(b) { biomeForce = b; if (ctx) { ctx.envKey = ''; dirty = true; } },
+    clock(ms) { clockOv = ms; return now(); },
+    now,
     renderOnce(dt = 1) { if (ctx && ctx.on) { dirty = true; ctx.pickT = -1; draw(dt); return true; } return false; },
     pickAt: (x, y) => pickAt(x, y),
     screenOf(key) { const e = ctx.cards.entries.get(key); const o = {}; project(e.it.x, (e.it.y || 0) + .07, e.it.z, o); return o; },
+    actors() { const c = ctx.cards; return { busy: c.busy, fx: ctx.parts.busy, leaving: c.leaving.length }; },
+    pose(id) { const e = ctx.cards.get(id); if (!e) return null; const p = e.root.position, o = {}; project(p.x, p.y, p.z, o); return { x: p.x, y: p.y, z: p.z, s: e.root.scale.x, ry: e.root.rotation.y, visible: e.root.visible, moving: !!(e.anim || e.out || e.lunge), sx: o.x, sy: o.y }; },
     stats() { const c = ctx; if (!c) return null; return { tier: c.tier, fps: +c.fps.toFixed(1), frames: c.frames, biome: c.biome, accent: c.accent, cards: c.cards.entries.size, zones: c.layout ? c.layout.zones.map(z => z.kind) : [], calls: c.renderer.info.render.calls, tris: c.renderer.info.render.triangles, textures: c.renderer.info.memory.textures, geometries: c.renderer.info.memory.geometries, img: c.cards.stats }; },
   },
 };

@@ -67,6 +67,8 @@ net.js
 session.js
 engine.expert.js
 images.js
+cardimg.js
+selftest.js
 audio.data.js
 audio.js
 scenes.js

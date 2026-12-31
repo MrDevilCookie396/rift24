@@ -4,7 +4,11 @@
 const path = require('path'), A = require('./lib');
 const { note, Mix } = A;
 const OUT = path.join(__dirname, '..', 'ogg');
-const CH = { Dm: ['D', 'F', 'A'], Bb: ['Bb', 'D', 'F'], F: ['F', 'A', 'C'], C: ['C', 'E', 'G'], Gm: ['G', 'Bb', 'D'], A: ['A', 'C#', 'E'], Am: ['A', 'C', 'E'], D: ['D', 'F#', 'A'], G: ['G', 'B', 'D'], Bm: ['B', 'D', 'F#'] };
+const CH = { Dm: ['D', 'F', 'A'], Bb: ['Bb', 'D', 'F'], F: ['F', 'A', 'C'], C: ['C', 'E', 'G'], Gm: ['G', 'Bb', 'D'], A: ['A', 'C#', 'E'], Am: ['A', 'C', 'E'], D: ['D', 'F#', 'A'], G: ['G', 'B', 'D'], Bm: ['B', 'D', 'F#'], Em: ['E', 'G', 'B'], E: ['E', 'G#', 'B'], Cm: ['C', 'Eb', 'G'], Eb: ['Eb', 'G', 'Bb'], Fm: ['F', 'Ab', 'C'], Db: ['Db', 'F', 'Ab'], Ab: ['Ab', 'C', 'Eb'], Bbm: ['Bb', 'Db', 'F'], B: ['B', 'D#', 'F#'] };
+// chord name transposed by n semitones (only names known to CH)
+const PCS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+const chordPc = c => note(CH[c][0] + '1') % 12;
+function transpose(c, n) { const t = PCS[(chordPc(c) + n) % 12] + c.replace(/^[A-G](#|b)?/, ''); if (!CH[t]) throw new Error('chord ' + t); return t; }
 // lowest midi >= lo with the pitch class
 const up = (pc, lo) => { let m = note(pc + '1'); while (m < lo) m += 12; return m; };
 const voice = (c, lo) => CH[c].map(p => up(p, lo)).sort((a, b) => a - b);
@@ -38,7 +42,7 @@ const bassline = (S, bar, c, len, vel) => { S.n('basses', root(c, 28), bar, 0, l
 
 const PIECES = {
   // Menu: harp and low strings, then the theme on horn, answered by violins; 16 bars
-  menu: { bpm: 72, bars: 16, lufs: -19.5, kbps: 80, fn(S) {
+  menu: { prog: [0, 1, 2, 3].map(i => ['Dm', 'Bb', 'Gm', 'A'][i]).concat(HARM, ['Dm', 'Bb', 'Gm', 'A']), bpm: 72, bars: 16, lufs: -19.5, kbps: 56, fn(S) {
     for (let bar = 0; bar < 16; bar++) {
       const sec = bar < 4 ? 0 : bar < 12 ? 1 : 2, c = sec === 1 ? HARM[bar - 4] : ['Dm', 'Bb', 'Gm', 'A'][bar % 4];
       bassline(S, bar, c, 4, sec === 0 ? 0.55 : 0.68);
@@ -52,7 +56,7 @@ const PIECES = {
     S.n('cymbal', 'swell1', 7, 0, 4, 0.4); S.n('glock', 'D6', 8, 0, 2, 0.5); S.n('glock', 'A6', 12, 0, 2, 0.4);
   } },
   // Calm exploration: soft strings, harp, woodwind fragments of the theme; 16 bars
-  calm: { bpm: 76, bars: 16, lufs: -22, kbps: 72, fn(S) {
+  calm: { prog: ['Dm', 'F', 'Bb', 'C', 'Dm', 'Gm', 'Bb', 'A', 'F', 'C', 'Gm', 'Dm', 'Bb', 'F', 'Gm', 'A'], bpm: 76, bars: 16, lufs: -20.5, kbps: 52, fn(S) {
     const prog = ['Dm', 'F', 'Bb', 'C', 'Dm', 'Gm', 'Bb', 'A', 'F', 'C', 'Gm', 'Dm', 'Bb', 'F', 'Gm', 'A'];
     prog.forEach((c, bar) => {
       bassline(S, bar, c, 4, 0.45); S.pad('violas', bar, c, 4.1, 0.38, 53, { att: 0.5 }); if (bar >= 8) S.pad('violins', bar, c, 4.1, 0.28, 65, { att: 0.8, gain: 0.55 });
@@ -67,7 +71,7 @@ const PIECES = {
     [[3, 'G6'], [7, 'E6'], [11, 'D6'], [15, 'A6']].forEach(x => S.n('glock', x[1], x[0], 3, 1, 0.35));
   } },
   // Rising tension: spiccato ostinato, pizzicato, horn swells; 16 bars
-  tension: { bpm: 96, bars: 16, lufs: -20.5, kbps: 72, fn(S) {
+  tension: { prog: ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A'], bpm: 96, bars: 16, lufs: -19.5, kbps: 52, fn(S) {
     const prog = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Gm', 'A'];
     for (let bar = 0; bar < 16; bar++) {
       const c = prog[bar % 8], lo = root(c, 38), f = fifth(c, 38);
@@ -85,7 +89,7 @@ const PIECES = {
     S.n('cymbal', 'swell2', 15, 0, 4, 0.5);
   } },
   // Combat: taiko, timpani, 16th ostinato, the theme in horns and trombones; 16 bars
-  combat: { bpm: 128, bars: 16, lufs: -18.5, kbps: 80, fn(S) {
+  combat: { prog: HARM, bpm: 128, bars: 16, lufs: -18.5, kbps: 60, fn(S) {
     for (let bar = 0; bar < 16; bar++) {
       const th = bar % 8, c = HARM[th], lo = root(c, 38), f = fifth(c, 38), hi = bar >= 8;
       for (let i = 0; i < 16; i++) S.n('spic', [lo, lo, lo + 12, lo, f, lo, lo + 12, lo][i % 8], bar, i / 4, 0.22, i % 4 === 0 ? 0.8 : 0.45);
@@ -103,7 +107,7 @@ const PIECES = {
     }
   } },
   // High stakes (two points from winning): choir, full brass, driving drums; 16 bars
-  stakes: { bpm: 140, bars: 16, lufs: -18.5, kbps: 80, fn(S) {
+  stakes: { prog: ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'F', 'Gm', 'A'].concat(HARM), bpm: 140, bars: 16, lufs: -18.5, kbps: 60, fn(S) {
     const prog = ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'F', 'Gm', 'A'];
     for (let bar = 0; bar < 16; bar++) {
       const k = bar % 8, th = bar >= 8, c = th ? HARM[k] : prog[k], v = voice(c, 62);
@@ -119,7 +123,7 @@ const PIECES = {
     }
   } },
   // Victory fanfare in D major (theme head turned to major), one-shot
-  victory: { bpm: 100, bars: 4, lufs: -17, kbps: 96, once: 1, fn(S) {
+  victory: { bpm: 100, bars: 4, lufs: -17, kbps: 64, once: 1, fn(S) {
     const line = [['A3', .33], ['D4', .33], ['F#4', .34], ['A4', 2], ['G4', .5], ['A4', .5]];
     S.n('timproll', 'D3', 0, 0, 1, 0.8, { swell: [0.3, 1] });
     S.mel('trumpet', 0, line, 0.95); S.mel('horn', 0, line, 0.9, -12);
@@ -132,12 +136,14 @@ const PIECES = {
     ['D6', 'F#6', 'A6'].forEach((p, i) => S.n('glock', p, 2, 1 + i * 0.25, 2, 0.6));
   } },
   // Defeat: the theme falling, horn then solo oboe, one-shot
-  defeat: { bpm: 66, bars: 3, lufs: -20, kbps: 80, once: 1, fn(S) {
+  defeat: { bpm: 66, bars: 3, lufs: -20, kbps: 56, once: 1, fn(S) {
     S.mel('horn', 0, [['A4', 1.5], ['F4', .5], ['E4', 2]], 0.7, -12); S.mel('oboe', 1, [['D4', 1], ['F4', 1], ['E4', 2]], 0.6); S.mel('celli', 2, [['D3', 5]], 0.7);
     [['Dm', 0], ['Gm', 1], ['Dm', 2]].forEach(x => { S.pad('violas', x[1], x[0], x[1] === 2 ? 5 : 4, 0.55, 50, { swell: [1, 0.7] }); S.n('basses', root(x[0], 28), x[1], 0, x[1] === 2 ? 5 : 4, 0.65); });
     S.pad('choir', 2, 'Dm', 5, 0.45, 50); S.n('timp', 'D3', 0, 0, 1, 0.55); S.n('timp', 'D3', 2, 0, 1, 0.45); S.n('harp', 'D2', 2, 0, 4, 0.7);
   } }
 };
+
+require('./variants')(PIECES, { THEME, HARM, BRIDGE, root, fifth, bassline, voice, note, transpose });
 
 function renderPiece(name) {
   const P = PIECES[name], S = score(P.bpm, P.bars, 1000 + name.length * 31 + P.bpm); P.fn(S);
@@ -160,7 +166,7 @@ if (require.main === module) {
     const t0 = Date.now(), r = renderPiece(name), f = path.join(OUT, 'mus_' + name + '.ogg');
     A.encode(r.P.once ? r.out : padded(r.out), f, r.P.kbps);
     const l = A.loudness(r.out);
-    meta[name] = { loop: !r.P.once, len: +(r.out.n / A.SR).toFixed(5), pad: r.P.once ? 0 : PAD, bpm: r.P.bpm, lufs: l.I, peak: l.peak, render: (Date.now() - t0) / 1000 };
+    meta[name] = { loop: !r.P.once, len: +(r.out.n / A.SR).toFixed(5), pad: r.P.once ? 0 : PAD, bpm: r.P.bpm, roots: r.P.prog && r.P.prog.map(chordPc), lufs: l.I, peak: l.peak, render: (Date.now() - t0) / 1000 };
     console.log(name, meta[name], (fs.statSync(f).size / 1024).toFixed(0) + ' KB');
   }
   fs.writeFileSync(metaFile, JSON.stringify(meta, null, 1));

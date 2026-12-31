@@ -18,6 +18,10 @@ RB.FxStory = { create(X) {
   const T = (dx, dy, k) => 'translate(-50%,-50%) translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')';
   // element that exists from `at` to `at+dur`
   function show(n, at, dur, kf) {
+    const R = X.r3 && X.r3(); if (R) { const x = parseFloat(n.style.left), y = parseFloat(n.style.top);
+      if (/fxs-(slash|vortex|return|crack)/.test(n.className)) R.mark(n.className, { left: x - parseFloat(n.style.width) / 2, top: y - parseFloat(n.style.height) / 2, width: parseFloat(n.style.width), height: parseFloat(n.style.height) }, at, dur);
+      else if (n.textContent) R.label(n.textContent, n.className, x, y, at, dur);
+      return n; }
     later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n);
       anim(n, plain() || !kf ? [{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(0, 0, 1), offset: .8 }, { opacity: 0, transform: T(0, 0, 1) }] : kf, { duration: dur }).addEventListener('finish', () => n.remove()); }, at);
     return n;
@@ -25,6 +29,7 @@ RB.FxStory = { create(X) {
   // chip pops at `from` and flies into `to`; onArrive runs when it lands
   function chip(cls, text, from, to, at, fly, onArrive) {
     const a = ctr(from), b = ctr(to);
+    { const R = X.r3 && X.r3(); if (R && !plain()) { R.chip('fxs-chip ' + cls, String(text), from, to, at, fly, onArrive); return; } }
     if (plain()) { if (onArrive) later(onArrive, at); show(node('fxs-chip ' + cls, text, b.x, b.y - 18), at, 700); return; }
     const dx = b.x - a.x, dy = b.y - a.y;
     show(node('fxs-chip ' + cls, text, a.x, a.y), at, fly, [{ opacity: 0, transform: T(0, 0, .3) }, { opacity: 1, transform: T(0, -10, 1.35), offset: .22 }, { opacity: 1, transform: T(0, -14, 1.1), offset: .45 }, { opacity: 1, transform: T(dx, dy, .7) }]);
@@ -32,6 +37,8 @@ RB.FxStory = { create(X) {
   }
   function counter(cls, value, x, y, at) {
     const n = node('fxs-counter ' + cls, value, x, y); n.setAttribute('data-n', String(value));
+    const R = X.r3 && X.r3();
+    if (R) { const c3 = R.counter(n.className, value, x, y, at); return { el: n, val: value, add(v) { this.set(this.val + v); }, set(v) { this.val = v; n.setAttribute('data-n', String(v)); c3.set(v); }, close(t) { c3.close(t); } }; }
     later(() => { if (!S.el.fx) return; S.el.fx.appendChild(n); if (!plain()) anim(n, [{ opacity: 0, transform: T(0, 0, .4) }, { opacity: 1, transform: T(0, 0, 1) }], { duration: 160 }); else n.style.transform = T(0, 0, 1); }, at);
     return {
       el: n, val: value,
@@ -96,7 +103,7 @@ RB.FxStory = { create(X) {
           ctn.close(d + it.hit * s);
         }
         if (!plain()) {
-          if (e.sourceId != null) { const orbA = ctr(sr); const o = node('fxs-orb', '', orbA.x, orbA.y); o.style.setProperty('--fxc', 'rgb(' + col + ')');
+          if (e.sourceId != null && !(X.r3 && X.r3())) { const orbA = ctr(sr); const o = node('fxs-orb', '', orbA.x, orbA.y); o.style.setProperty('--fxc', 'rgb(' + col + ')');
             show(o, d + it.shot * s, (it.hit - it.shot) * s, [{ opacity: 0, transform: T(0, 0, .5) }, { opacity: 1, transform: T((to.x - orbA.x) * .3, (to.y - orbA.y) * .3 - 26, 1.2), offset: .35 }, { opacity: 1, transform: T(to.x - orbA.x, to.y - orbA.y, 1) }]); }
           EFX.projectile(ctr(sr), to, col, { delay: d + it.shot * s, dur: (it.hit - it.shot) * s, size: 10 });
           X.burstAt(it.tr, { n: 14, color: col, speed: 3.8, g: .1, life: 26, size: 2.4 }, hitAt);

@@ -35,6 +35,9 @@ final class CardImageProxy {
     private static final String TAG = "RiftboundArena";
     /** Keep in sync with desktop/main.js. */
     private static final String[] HOSTS = {"cmsassets.rgpub.io", "wiki.leagueoflegends.com"};
+    /** The app's own origin (WebViewAssetLoader domain) and the path that mirrors the card hosts. */
+    private static final String APP_HOST = "appassets.androidplatform.net";
+    private static final String APP_PATH = "/cardimg/";
     private static final long MAX_CACHE_BYTES = 400L * 1024 * 1024;
     private static final long MAX_FILE_BYTES = 12L * 1024 * 1024;
     private static final int TIMEOUT_MS = 12000;
@@ -50,7 +53,24 @@ final class CardImageProxy {
     /** Returns null if the request is not for a card host; the caller then handles it as before. */
     WebResourceResponse intercept(WebResourceRequest request) {
         Uri uri = request.getUrl();
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || !isCardHost(uri.getHost())) {
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            return null;
+        }
+        if (APP_HOST.equalsIgnoreCase(uri.getHost())) {
+            // Same-origin form /cardimg/<card host>/<path> (see src/cardimg.js): no CORS involved.
+            String path = uri.getEncodedPath();
+            if (path == null || !path.startsWith(APP_PATH)) {
+                return null;
+            }
+            String remote = "https://" + path.substring(APP_PATH.length());
+            if (uri.getEncodedQuery() != null) {
+                remote += "?" + uri.getEncodedQuery();
+            }
+            uri = Uri.parse(remote);
+            if (!isCardHost(uri.getHost())) {
+                return empty("text/plain", 404, "Not Found");
+            }
+        } else if (!isCardHost(uri.getHost())) {
             return null;
         }
         String method = request.getMethod();
@@ -68,8 +88,44 @@ final class CardImageProxy {
         if (requestHeaders != null) {
             userAgent = requestHeaders.get("User-Agent");
         }
+        WebResourceResponse cached = fromCache(uri);
+        if (cached != null) {
+            return cached;
+        }
         InputStream body = new LazyStream(uri.toString(), userAgent);
         return new WebResourceResponse(mimeFor(uri), null, 200, "OK", corsHeaders(), body);
+    }
+
+    /** A cached picture with its real type and length, or null if it has to be downloaded. */
+    private WebResourceResponse fromCache(Uri uri) {
+        try {
+            File file = new File(dir, key(uri.toString()));
+            long length = file.length();
+            if (!file.isFile() || length == 0) {
+                return null;
+            }
+            String mime = sniff(file, mimeFor(uri));
+            file.setLastModified(System.currentTimeMillis());
+            Map<String, String> headers = corsHeaders();
+            headers.put("Content-Length", Long.toString(length));
+            return new WebResourceResponse(mime, null, 200, "OK", headers, new FileInputStream(file));
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** MIME type from the first bytes; the host may send another format than the name says. */
+    private static String sniff(File file, String fallback) throws IOException {
+        byte[] b = new byte[12];
+        try (InputStream in = new FileInputStream(file)) {
+            if (in.read(b) < 12) {
+                return fallback;
+            }
+        }
+        if ((b[0] & 0xff) == 0x89 && b[1] == 'P') return "image/png";
+        if ((b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8) return "image/jpeg";
+        if (b[0] == 'R' && b[1] == 'I' && b[8] == 'W' && b[9] == 'E') return "image/webp";
+        return fallback;
     }
 
     private static boolean isCardHost(String host) {

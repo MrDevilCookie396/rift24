@@ -92,7 +92,7 @@ export function collect(table, S) {
     for (const [name, label] of [['deck', 'Deck'], ['trash', 'Trash']]) {
       const zn = Z(name, label); const el = row.querySelector('.pile[data-pk="' + name + '"]'); if (!el) continue; zoneEls.push({ el, zn });
       const n = +txt(el.querySelector('.pile-n')) || 0; labels.push({ key: name + seat, cls: 'r3-count', x: zn.x, y: .1, z: z + .8, html: String(n) });
-      const s = Math.min(1.12, zn.w - .1), pz = z - .16;
+      const s = Math.min(1.12, zn.w - .1), pz = z - .16; zn.pz = pz;
       if (name === 'deck') { for (let i = 0; i < Math.min(5, Math.ceil(n / 6)); i++) push({ key: 'deck' + seat + ':' + i, x: zn.x + i * .008, z: pz - i * .008, y: i * .03, s, back: true, badges: [], el, noShadow: i > 0 }); continue; }
       const split = ban ? s * .48 : 0, ts = ban ? s * .48 : s;
       const top = el.querySelector('.pstack .card'); if (top && top.getAttribute('data-def-id')) push({ key: 'trash' + seat, el, x: zn.x - split / 1.8, z: pz, s: ts, defId: top.getAttribute('data-def-id'), badges: [], dim: true, glow: el.classList.contains('cand') || el.classList.contains('playable-pile') ? 'cand' : null });
@@ -100,8 +100,10 @@ export function collect(table, S) {
     }
     // runes: own grid, every rune in its own cell
     const rz = Z('runes', 'Runes');
-    const rcw = $$(row, '.rlane .cw'), rp = pack(rcw.map(c => isExh(c) ? 1.4 : 1), rz.w - .12, 1.62, team ? .7 : .9);
-    rcw.forEach((cw, i) => cardItem(cw, { x: rz.x + rp.at[i][0], z: z - .17 + rp.at[i][1], s: rp.s, mine, fallback: 'r' + seat + i }));
+    const rdEl = row.querySelector('.pile[data-pk="runeDeck"]'), dw = rdEl ? (team ? .44 : .62) : 0, dside = mine ? -1 : 1;   // the rune deck: a small stack at the inner end of the rune row
+    if (rdEl) { const n = +txt(rdEl.querySelector('.pile-n')) || 0, dx = rz.x + dside * (rz.w / 2 - dw / 2 - .05); zoneEls.push({ el: rdEl, zn: { x: dx, z: z - .17, w: dw, d: 1.1 } }); for (let i = 0; i < Math.min(3, Math.ceil(n / 4)); i++) push({ key: 'rdeck' + seat + ':' + i, x: dx + i * .006, z: z - .17 - i * .006, y: i * .025, s: dw - .1, back: true, badges: [], el: rdEl, noShadow: i > 0, seat }); }
+    const rcw = $$(row, '.rlane .cw'), rp = pack(rcw.map(c => isExh(c) ? 1.4 : 1), rz.w - .12 - dw, 1.62, team ? .7 : .9);
+    rcw.forEach((cw, i) => cardItem(cw, { x: rz.x - dside * dw / 2 + rp.at[i][0], z: z - .17 + rp.at[i][1], s: rp.s, mine, fallback: 'r' + seat + i, seat, zone: 'runes' }));
     const rl = row.querySelector('.rlane'); if (rl) zoneEls.push({ el: rl, zn: rz });
     { const rc = row.querySelector('.rcnt'), pool = row.querySelector('.pool'), pw = pool ? $$(pool, '.pl-p').reduce((a, e) => a + (+txt(e.querySelector('b')) || 0), 0) : 0, en = pool ? +txt(pool.querySelector('.pl-e b')) || 0 : 0;
       if (rc) labels.push({ key: 'runes' + seat, cls: 'r3-runes' + (mine ? ' me' : ' opp'), x: rz.x, y: .1, z: z + .86, html: `<b>${rc.getAttribute('data-ready')}</b>/${rc.getAttribute('data-total')} <i>\u26a1${en}</i><i>\u25c6${pw}</i>` }); }
@@ -109,7 +111,7 @@ export function collect(table, S) {
     const be = row.querySelector('.base'); const bz = Z('base', mine && seat === me ? 'Your base' : 'Base');
     if (be) {
       zoneEls.push({ el: be, zn: bz }); bz.state = be.classList.contains('dest-hover') ? 'hover' : be.classList.contains('dest-ok') || be.classList.contains('cand') ? 'ok' : null;
-      area($$(be, '.units > .cw, .units > .uw, .units > .gearrow > .gslot').map(n => ({ n })), bz.x, z, bz.w - .16, ROW_D - .06, team ? 1.15 : UNIT_S, mine, 'b' + seat);
+      area($$(be, '.units > .cw, .units > .uw, .units > .gearrow > .gslot').map(n => ({ n, extra: { seat, zone: 'base' } })), bz.x, z, bz.w - .16, ROW_D - .06, team ? 1.15 : UNIT_S, mine, 'b' + seat);
     }
     if (team) labels.push({ key: 'name' + seat, cls: 'r3-name' + (mine ? ' me' : ' opp') + (v.active === seat ? ' act' : ''), x: (lz.x + cz.x) / 2, y: .1, z: z + .96, html: `${esc(seat === me ? 'You' : p.name)} <b>${p.points || 0}</b>` });
   };
@@ -132,8 +134,8 @@ export function collect(table, S) {
     const mightW = .62, ux0 = cardX + colW / 2 + .06, ux1 = cx + lw / 2 - mightW;
     for (const [sel, mine] of [['.bf-side.opp', false], ['.bf-side.me', true]]) {
       const side = be.querySelector(sel); if (!side) continue;
-      const units = $$(side, '.units > .cw, .units > .uw'), list = units.map(n => ({ n }));
-      $$(be, '.bf-hid .cw.hid-slot').forEach(c => { const own = c.classList.contains('own-me'); if (own === mine) list.push({ n: c, hidden: true, own, extra: { plain: true, upright: true } }); });
+      const units = $$(side, '.units > .cw, .units > .uw'), list = units.map(n => ({ n, extra: { zone: 'bf', bf: id } }));
+      $$(be, '.bf-hid .cw.hid-slot').forEach(c => { const own = c.classList.contains('own-me'); if (own === mine) list.push({ n: c, hidden: true, own, extra: { plain: true, upright: true, zone: 'bf', bf: id } }); });
       $$(be, '.bf-gear .cw').forEach(c => { if (c.classList.contains('mine') === mine) list.push({ n: c }); });
       area(list, (ux0 + ux1) / 2, (mine ? 1 : -1) * BF_ROW_Z, ux1 - ux0, 2.08, UNIT_S, mine, 'u' + id + sel);
       let might = 0; for (const s of units) { const cwm = s.classList.contains('cw') ? s : s.querySelector(':scope > .cw'); const c = cwm && cwm.querySelector(':scope > .card'); const e = c && idx[c.getAttribute('data-card-id')]; if (e && !e.card.stunned) might += (e.comp && e.comp.might != null ? e.comp.might : e.card.might || 0); }
@@ -148,7 +150,7 @@ export function collect(table, S) {
   const hands = $$(table, '.ohand');
   hands.forEach((h, k) => {
     const cnt = +txt(h.querySelector('.cnt')) || 0, m = Math.min(cnt, 10), cx = hands.length > 1 ? (k ? 4.3 : -4.3) : 0;
-    for (let i = 0; i < m; i++) { const off = i - (m - 1) / 2; push({ key: 'oh' + k + ':' + i, x: cx + off * .5, z: -5.75 + off * off * .012, y: .55 + i * .012, rot: -off * .06, tilt: .62, s: .82, back: true, badges: [], el: h, noShadow: true, sz: -8 }); }
+    for (let i = 0; i < m; i++) { const off = i - (m - 1) / 2; push({ key: 'oh' + k + ':' + i, zone: 'ohand', hand: k, x: cx + off * .5, z: -5.75 + off * off * .012, y: .55 + i * .012, rot: -off * .06, tilt: .62, s: .82, back: true, badges: [], el: h, noShadow: true, sz: -8 }); }
   });
 
   const sig = v.players.length + '|' + zones.map(z => z.kind + (z.id || '') + z.color + ':' + z.x.toFixed(1)).join();

@@ -23,3 +23,43 @@ html.r3on canvas.w3d, html.r3on .critters-layer, html.r3on #w3d, html.r3on .toys
 html.r3on .rb-root .game > .rbar.rbar { top: calc(var(--hh, 40px) + 6px); bottom: auto; }
 html.r3on.is-mobile .rb-root .game > .hintbar.hintbar { top: calc(var(--hh, 30px) + 2px); bottom: auto; }
 html.r3on.is-mobile .rb-root .game > .rbar.rbar { left: 37%; max-width: 44%; }   /* clear of the chain panel on the right */
+
+.r3-hint { position: fixed; z-index: 3; left: 50%; top: calc(var(--hh, 40px) + 8px); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; white-space: nowrap; padding: 3px 6px 3px 12px; border-radius: 999px; background: rgba(8,12,24,.72); color: #cdd6ea; font-size: 11px; }
+.r3-hint button { background: none; border: 0; color: inherit; cursor: pointer; font: inherit; padding: 2px 6px; }
+/* all motion happens in the 3D scene: the classic ghost copies only keep their timing, they are never seen */
+html.r3on .fx .r3gone, html.r3on .fx .r3hold { visibility: hidden !important; }
+
+/* ---- the main action button (End turn / Pass / Continue / Confirm): a carved medallion banner; state colour: gold = your turn, ember = respond, azure = continue, jade = confirm, stone = waiting ---- */
+html.r3on .rb-root .mainrow .btn.primary, html.r3on .rb-root .mainrow .ptext.waitpill {
+  --m1: #8a671f; --m2: #35230a; --mg: #ffd36a; --mt: #fff3d0;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: auto; min-height: max(var(--cth, 64px), 70px); padding: 8px 30px; border: 0; border-radius: 0;
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%);
+  background: radial-gradient(120% 90% at 50% -12%, rgba(255,255,255,.24), rgba(255,255,255,0) 55%), repeating-linear-gradient(96deg, rgba(255,255,255,.03) 0 2px, rgba(0,0,0,.06) 2px 5px), linear-gradient(180deg, var(--m1), var(--m2));
+  box-shadow: inset 0 2px 0 var(--mg), inset 0 -2px 0 var(--mg), inset 0 0 0 4px rgba(0,0,0,.45), inset 0 0 0 5px color-mix(in srgb, var(--mg) 40%, transparent), inset 0 0 24px color-mix(in srgb, var(--mg) 32%, transparent);
+  color: var(--mt); font-family: "Cinzel", "Palatino Linotype", Georgia, serif; text-align: center; letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 2px 3px #000, 0 0 12px color-mix(in srgb, var(--mg) 45%, transparent);
+  animation: none; transition: transform .14s cubic-bezier(.2,.8,.3,1), filter .14s; }
+html.r3on .rb-root .mainrow { filter: drop-shadow(0 7px 10px rgba(0,0,0,.55)); }
+html.r3on .rb-root .mainrow .btn.primary { font-size: clamp(15px, 2.2vh, 21px); font-weight: 800; }
+html.r3on .rb-root .mainrow .btn.primary b { font: inherit; font-size: clamp(15px, 2.2vh, 21px); }
+html.r3on .rb-root .mainrow .btn.primary small, html.r3on .rb-root .mainrow .btn.primary[data-act="endturn"]::after { display: block; margin: 0; font: 600 11px/1.25 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; opacity: .85; color: var(--mt); text-shadow: 0 1px 2px #000; }
+html.r3on .rb-root .mainrow .btn.primary[data-act="endturn"]::after { content: "Your turn"; }
+/* rune lights at both points of the banner while it waits for you */
+html.r3on .rb-root .mainrow .btn.primary:not(:disabled)::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle 9px at 12px 50%, var(--mg), transparent 100%), radial-gradient(circle 9px at calc(100% - 12px) 50%, var(--mg), transparent 100%); animation: r3rune 2.2s ease-in-out infinite alternate; }
+@keyframes r3rune { from { opacity: .3; } to { opacity: 1; } }
+html.r3on .rb-root .mainrow .btn.primary[data-act="pass"] { --m1: #99391a; --m2: #3a0e07; --mg: #ff9a5a; --mt: #ffe9da; }
+html.r3on .rb-root .mainrow .btn.primary.r3-cont { --m1: #285894; --m2: #0b1b36; --mg: #7cc4ff; --mt: #e6f4ff; }
+html.r3on .rb-root .mainrow .btn.primary[data-act="confirm"] { --m1: #23764d; --m2: #072719; --mg: #7df0b0; --mt: #e6fff0; }
+html.r3on .rb-root .mainrow .btn.primary:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.15); }
+html.r3on .rb-root .mainrow .btn.primary:active:not(:disabled) { transform: translateY(2px) scale(.975); filter: brightness(.88); }
+html.r3on .rb-root .mainrow .btn.primary:focus-visible { outline: none; filter: brightness(1.22); }
+html.r3on .rb-root .mainrow .btn.primary:disabled, html.r3on .rb-root .mainrow .ptext.waitpill { --m1: #474d59; --m2: #191c24; --mg: #929bae; --mt: #c9cfdc; filter: none; }
+html.r3on .rb-root .mainrow .ptext.waitpill { flex: 1 1 auto; font-size: 13px; line-height: 1.3; }
+/* phone: a round rune medallion */
+html.r3on.is-mobile .rb-root .mainrow .btn.primary { width: var(--m-fab); height: var(--m-fab); min-height: 0; padding: 4px; border-radius: 50%; clip-path: none; box-shadow: inset 0 0 0 2px var(--mg), inset 0 0 0 5px rgba(0,0,0,.5), inset 0 0 0 6px color-mix(in srgb, var(--mg) 45%, transparent), inset 0 0 16px color-mix(in srgb, var(--mg) 35%, transparent); letter-spacing: .02em; }
+html.r3on.is-mobile .rb-root .mainrow .btn.primary b { font-size: 12px; }
+html.r3on.is-mobile .rb-root .mainrow .btn.primary small, html.r3on.is-mobile .rb-root .mainrow .btn.primary[data-act="endturn"]::after { font-size: 8px; letter-spacing: 0; line-height: 1.1; }
+html.r3on.is-mobile .rb-root .mainrow .btn.primary:not(:disabled)::before { display: none; }
+html.r3on.is-mobile .rb-root .mainrow .ptext.waitpill { min-height: 40px; font-size: 10px; padding: 4px 16px; }
+@media (prefers-reduced-motion: reduce) { html.r3on .rb-root .mainrow .btn.primary::before { animation: none !important; } }
+html.r3on.is-mobile .rb-root .mainrow .btn.primary b { font-size: 11px; letter-spacing: 0; hyphens: manual; overflow-wrap: normal; }
+html.r3on.is-mobile .rb-root .mainrow .ptext.waitpill { width: var(--m-fab); clip-path: none; border-radius: 12px; letter-spacing: 0; overflow-wrap: normal; }

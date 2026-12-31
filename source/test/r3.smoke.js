@@ -1,4 +1,4 @@
-// R3 (new 3D engine) smoke test. node build.js && node test/r3.smoke.js   (env: R3_STEPS, R3_SHOTS=0, R3_PART=main|mobile|2v2)
+// R3 (new 3D engine) smoke test. node build.js && node test/r3.smoke.js   (env: R3_STEPS, R3_SHOTS=0, R3_PART=anim|main|mobile|2v2)
 // Headless WebGL = SwiftShader (slow): plays on the Low tier with a capped frame rate, switches to High only for screenshots.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const path = require('path'), fs = require('fs');
@@ -31,7 +31,7 @@ const nonBlank = page => r3(page, () => { const c = RB.R3.debug.ctx; RB.R3.debug
 // DOM card elements of the board must each have a 3D card at the same place
 const coverage = page => r3(page, () => { RB.R3.debug.renderOnce(.016); const S = RB.UI._S, els = new Set([...RB.R3.debug.ctx.cards.entries.values()].map(e => e.it.el)); const dom = [...S.el.table.querySelectorAll('.bd3d .card[data-card-id]')]; const miss = dom.filter(e => !els.has(e)); return { dom: dom.length, missing: miss.length, what: miss.slice(0, 4).map(e => e.getAttribute('data-zone') + ':' + e.parentNode.parentNode.className), n: els.size }; });
 // layout rule: every card sits upright or at exactly 90 degrees, and no two cards on the board overlap (deck stacks and opponents' fans excluded)
-const tidy = page => r3(page, () => { RB.R3.debug.renderOnce(.016); const list = [...RB.R3.debug.ctx.cards.entries.values()].filter(e => !/^(deck|oh)/.test(e.key)).map(e => { const it = e.it, turned = Math.abs(it.rot || 0) > .01; let w = (e.land ? 1.4 : 1) * it.s, h = (e.land ? 1 : 1.4) * it.s; if (turned) [w, h] = [h, w]; return { k: e.key, x: it.x, z: it.z, w, h, rot: it.rot || 0 }; });
+const tidy = page => r3(page, () => { RB.R3.debug.renderOnce(.016); const list = [...RB.R3.debug.ctx.cards.entries.values()].filter(e => !/^(deck|rdeck|oh)/.test(e.key)).map(e => { const it = e.it, turned = Math.abs(it.rot || 0) > .01; let w = (e.land ? 1.4 : 1) * it.s, h = (e.land ? 1 : 1.4) * it.s; if (turned) [w, h] = [h, w]; return { k: e.key, x: it.x, z: it.z, w, h, rot: it.rot || 0 }; });
   const tilted = list.filter(a => a.rot !== 0 && Math.abs(Math.abs(a.rot) - Math.PI / 2) > 1e-6).map(a => a.k), over = [];
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; if ((a.w + b.w) / 2 - Math.abs(a.x - b.x) > .02 && (a.h + b.h) / 2 - Math.abs(a.z - b.z) > .02) over.push(a.k + '/' + b.k); }
   return { n: list.length, tilted, over: over.slice(0, 6) }; });
@@ -122,8 +122,76 @@ async function team() {
   ok(!errors.length, '2v2: no console errors ' + errors.slice(0, 4).join(' / '));
   await browser.close();
 }
+// Animations: play a card, gain a rune, fight - sampled under a frozen renderer clock. No pop-in: the object exists and travels
+// through intermediate positions; no classic DOM flight copy is ever visible while R3 is on.
+async function anim() {
+  const { page, browser, errors } = await open(1440, 900);
+  await page.route(/^https?:/, r => r.abort());
+  await L.startAIGame(page);
+  const clock = (ms, dt) => r3(page, ([ms, dt]) => { RB.R3.debug.clock(ms); if (dt) RB.R3.debug.renderOnce(dt); }, [ms, dt]);
+  const domFlights = () => r3(page, () => [...document.querySelectorAll('.fx .ghost.cw, .fx .ghost.card, .fx .flyghost')].filter(e => getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('drag-ghost')).length);
+  const pose = id => r3(page, id => RB.R3.debug.pose(id), id);
+  const idle = () => r3(page, () => { const S = RB.UI._S, d = S.view && S.view.decision; return !!d && d.kind === 'main' && d.player === S.view.me && !(S.view.chain || []).length && !S.vq.length; });
+  const toMain = async max => { for (let i = 0; i < max; i++) { if (await idle()) return true; await L.botStep(page); } return false; };
+  let T = 1e6;
+  // 1) play a unit from the hand
+  let play = null;
+  for (let i = 0; i < 8 && !play; i++) {
+    await toMain(60); T += 60000; await clock(T, 2); await clock(T, 2);
+    play = await r3(page, () => { const S = RB.UI._S; for (const id of Object.keys(S.plays)) { const a = S.plays[id].find(a => a.type === 'play' && a.to); if (a && S.loc[id] && S.loc[id].zone === 'hand' && /unit/i.test(RB.Engine.cardInfo(S.loc[id].card.defId).type)) { RB.UI._X.send(a); return { id }; } } return null; });
+    if (!play) { await r3(page, () => { const a = RB.UI._S.view.legal.find(a => a.type === 'endTurn'); a && RB.UI._X.send(a); }); await sleep(500); }
+  }
+  if (ok(play, 'played a unit')) {
+    const path = []; let flights = 0;
+    for (const t of [16, 150, 260, 340, 900, 3500]) { await clock(T + t, .1); path.push(await pose(play.id)); flights += await domFlights(); }
+    const end = path[path.length - 1], far = p => p && Math.hypot(p.x - end.x, p.y - end.y, p.z - end.z);
+    ok(path.every(p => p) && far(path[0]) > 1.5, 'the card exists from the first frame and starts away from its slot (' + (path[0] && far(path[0]).toFixed(1)) + ')');
+    ok(path.slice(1, 4).some(p => p && p.moving && far(p) > .3 && far(p) < far(path[0]) - .3), 'it is seen at intermediate positions (' + path.map(p => p && far(p).toFixed(1)).join(' > ') + ')');
+    ok(!end.moving && flights === 0, 'it settles; no classic DOM flight copy');
+  }
+  // 2) gain runes: end the turn, the next channel flies from the rune deck
+  let rune = null;
+  for (let turn = 0; turn < 3 && !rune; turn++) {
+    await toMain(60); T += 60000; await clock(T, 2); await clock(T, 2);
+    const before = await r3(page, () => { const v = RB.UI._S.view; return v.players[v.me].runes.map(r => r.id); });
+    await r3(page, () => { const a = RB.UI._S.view.legal.find(a => a.type === 'endTurn'); a && RB.UI._X.send(a); });
+    for (let i = 0; i < 90 && !rune; i++) {
+      rune = await r3(page, before => { const v = RB.UI._S.view; const n = v.players[v.me].runes.find(r => before.indexOf(r.id) < 0); return n ? { id: n.id } : null; }, before);
+      if (!rune) await L.botStep(page);
+    }
+  }
+  if (ok(rune, 'channelled a new rune')) {
+    const path = []; let flights = 0;
+    for (const t of [0, 200, 320, 460, 2500]) { if (t) await clock(T + t, .1); path.push(await pose(rune.id)); flights += await domFlights(); }
+    const end = path[path.length - 1], far = p => p && Math.hypot(p.x - end.x, p.z - end.z);
+    ok(path.every(p => p) && path.slice(0, 4).some(p => p.moving && far(p) > .4), 'the rune travels from the rune deck into its row (' + path.map(p => p && far(p).toFixed(1)).join(' > ') + ')');
+    ok(!end.moving && flights === 0, 'rune settles; no classic DOM flight copy');
+  }
+  // 3) combat: move into an enemy-held battlefield and pass until it resolves
+  let fought = false;
+  for (let i = 0; i < 40 && !fought; i++) {
+    await clock(null); await toMain(60); T += 60000; await clock(T, 2); await clock(T, 2);
+    const moved = await r3(page, () => { const S = RB.UI._S, v = S.view; const foe = v.battlefields.find(b => (b.units || []).some(u => u.controller !== v.me)); const m = foe && v.legal.find(a => a.type === 'move' && a.to === foe.id); if (!m) return false; window.__n = S.evLast || 0; RB.UI._X.send(m); return true; });
+    if (!moved) { await r3(page, () => { const S = RB.UI._S; for (const id of Object.keys(S.plays)) { const a = S.plays[id].find(a => a.type === 'play' && a.to); if (a) { RB.UI._X.send(a); return; } } const e = S.view.legal.find(a => a.type === 'endTurn'); e && RB.UI._X.send(e); }); await sleep(500); continue; }
+    await clock(T + 3000, .1); T += 4000; await clock(T, 2);
+    for (let k = 0; k < 30 && !fought; k++) {
+      const st = await r3(page, () => { const S = RB.UI._S, v = S.view; if ((v.events || []).some(e => e.n > window.__n && e.type === 'combatTotals')) return 'done'; const d = v.decision; if (d && !d.waiting && d.player === v.me) { const a = v.legal.find(a => a.type === 'pass'); if (a) { RB.UI._X.send(a); return 'pass'; } } return 'wait'; });
+      if (st === 'done') fought = true; else if (st === 'wait') { await sleep(400); if (k % 4 === 3) await L.botStep(page); }
+    }
+  }
+  if (ok(fought, 'fought a combat')) {
+    const seen = []; let flights = 0;
+    for (const t of [100, 700, 1300, 2000, 9000]) { await clock(T + t, .1); seen.push(await r3(page, () => RB.R3.debug.actors())); flights += await domFlights(); }
+    ok(seen.slice(0, 4).some(a => a.fx > 20), 'combat is told in 3D (effects alive: ' + seen.map(a => a.fx).join(' ') + ')');
+    ok(seen[4].busy === 0 && seen[4].leaving === 0 && flights === 0, 'everything settles; no classic DOM flight copy');
+  }
+  await clock(null);
+  ok(await r3(page, () => !RB.R3.debug.error && !RB.UI._S.fxErr), 'no render / story errors ' + await r3(page, () => String(RB.R3.debug.error || RB.UI._S.fxErr && RB.UI._S.fxErr.stack || '')));
+  ok(!errors.length, 'anim: no console errors ' + errors.slice(0, 4).join(' / '));
+  await browser.close();
+}
 (async () => {
-  const parts = { main, mobile, '2v2': team }, only = process.env.R3_PART;
+  const parts = { anim, main, mobile, '2v2': team }, only = process.env.R3_PART;
   for (const k of Object.keys(parts)) if (!only || only === k) { try { await parts[k](); } catch (e) { ok(false, k + ': ' + e.message); } }
   console.log(bad ? bad + ' FAILED' : 'R3 smoke: all passed'); process.exit(bad ? 1 : 0);
 })();

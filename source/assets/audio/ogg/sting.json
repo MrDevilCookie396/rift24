@@ -1,0 +1,34 @@
+{
+ "turn": {
+  "len": 1.817,
+  "peak": -7
+ },
+ "turnopp": {
+  "len": 1.713,
+  "peak": -10
+ },
+ "showdown": {
+  "len": 2.185,
+  "peak": -4
+ },
+ "conquer": {
+  "len": 2.186,
+  "peak": -5
+ },
+ "hold": {
+  "len": 2.432,
+  "peak": -8
+ },
+ "bighit": {
+  "len": 1.267,
+  "peak": -6
+ },
+ "draw": {
+  "len": 1.346,
+  "peak": -14
+ },
+ "breath": {
+  "len": 3.789,
+  "peak": -12
+ }
+}

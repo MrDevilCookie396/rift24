@@ -14,8 +14,8 @@ android {
         applicationId "app.riftboundarena.fan"
         minSdk 24
         targetSdk 34
-        versionCode 49
-        versionName "35"
+        versionCode 50
+        versionName "36"
     }
 
     signingConfigs {

@@ -1,6 +1,6 @@
 (function (root) { const RB = root.RB = root.RB || {};
   // RB.Audio - orchestral score and layered effects (pre-rendered, src/audio.data.js; kein Netz), synthesized critter/toy voices and ambience.
-  // API: init(), play(name, {pan,intensity,domain}), music.start(mood)/setMood/stop, ambience(theme), setVolume({master,sfx,music,ambience}), mute(bool), names, moods, themes.
+  // API: init(), play(name, {pan,intensity,domain}), music.start(mood)/setMood/stop/stinger(name), setBiome('highland'|'cliffs'|'valley'|null), ambience(theme), setVolume({master,sfx,music,ambience}), mute(bool), names, moods, themes.
   const LSK = 'rb.audio.vol';
   const DEF = { master: 0.7, sfx: 1, music: 0.3, ambience: 0.35 };
   const lvl = {}; Object.assign(lvl, DEF);
@@ -62,7 +62,7 @@
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 160;
     const rv = ctx.createGain(); rv.gain.value = 0.75;
     G.revIn.connect(hp); hp.connect(cv); cv.connect(rv); rv.connect(G.master);
-    G.cat = {}; G.duck = ctx.createGain(); G.duck.connect(G.master);   // Sidechain-artiges Ducken: Musik/Ambiente weichen kurz lauten Effekten
+    G.cat = {}; G.duck = ctx.createGain(); G.duck.connect(G.master); G.sting = ctx.createGain(); G.sting.connect(G.master);   // musical stingers follow the music slider but are not ducked   // Sidechain-artiges Ducken: Musik/Ambiente weichen kurz lauten Effekten
     const soft = ctx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 14000; soft.Q.value = 0.5; soft.connect(G.master);   // nimmt Effekten die Schaerfe
     ['sfx', 'music', 'ambience'].forEach(k => { const bus = ctx.createGain(), send = ctx.createGain(); bus.connect(k === 'sfx' ? soft : G.duck); send.connect(G.revIn); G.cat[k] = { bus, send }; });
     if (o.offline) { G.master.gain.value = 0.9 * Math.pow(DEF.master, 1.6); G.cat.sfx.bus.gain.value = G.cat.sfx.send.gain.value = 1; G.cat.music.bus.gain.value = G.cat.music.send.gain.value = Math.pow(DEF.music, 1.4); G.cat.ambience.bus.gain.value = G.cat.ambience.send.gain.value = Math.pow(DEF.ambience, 1.4); } else applyLevels(G);
@@ -73,6 +73,7 @@
     const set = (p, v) => { try { p.setTargetAtTime(v, t, 0.03); } catch (e) { p.value = v; } };
     set(G.master.gain, muted ? 0 : Math.pow(lvl.master, 1.6) * 0.9);
     ['sfx', 'music', 'ambience'].forEach(k => { const v = Math.pow(lvl[k], 1.4); set(G.cat[k].bus.gain, v); set(G.cat[k].send.gain, v); });
+    set(G.sting.gain, Math.pow(lvl.music, 1.4));
   }
 
   /* ------------------------------------------------------------ Werkzeugkasten (Stimmen) */
@@ -365,8 +366,8 @@
 
   /* ------------------------------------------------------------ Assets: pre-rendered orchestra (music loops) and layered SFX from src/audio.data.js (assets/audio/tools)
      Entries are base64 strings or {url}. Decoded lazily after the first gesture, at 32 kHz to save memory on phones. */
-  const DSR = 32000, BANK = { sfx: {}, music: new Map(), pending: {}, errors: 0, lastError: null, sfxAll: null };
-  const assets = () => RB.AudioAssets || { music: {}, sfx: {} };
+  const DSR = 32000, BANK = { sfx: {}, sting: {}, music: new Map(), pending: {}, errors: 0, lastError: null, sfxAll: null };
+  const assets = () => RB.AudioAssets || { music: {}, sfx: {}, sting: {} };
   function bytes(src) {
     if (typeof src !== 'string') return root.fetch(src.url).then(r => { if (!r.ok) throw new Error('audio ' + r.status); return r.arrayBuffer(); });
     const bin = root.atob(src), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return Promise.resolve(u.buffer);
@@ -379,9 +380,10 @@
   const fail = e => { BANK.errors++; BANK.lastError = String(e); return null; };
   function loadSfx() {
     if (BANK.sfxAll) return BANK.sfxAll;
-    const list = assets().sfx;
+    const list = assets().sfx, sting = assets().sting || {};
     // one after another: keeps the main thread free while the game starts
-    return BANK.sfxAll = Object.keys(list).reduce((p, k) => p.then(() => Promise.all(list[k].map(decode)).then(b => { BANK.sfx[k] = b; }, fail)), Promise.resolve());
+    const cues = Object.keys(sting).reduce((p, k) => p.then(() => decode(sting[k]).then(b => { BANK.sting[k] = b; }, fail)), Promise.resolve());
+    return BANK.sfxAll = Object.keys(list).reduce((p, k) => p.then(() => Promise.all(list[k].map(decode)).then(b => { BANK.sfx[k] = b; }, fail)), cues);
   }
   function loadMusic(name) {
     const m = assets().music[name]; if (!m) return Promise.resolve(null);
@@ -392,12 +394,23 @@
       return buf;
     }, e => { delete BANK.pending[name]; return fail(e); }));
   }
+  // mood -> layer; every layer has a pool of variants around the same theme (assets/audio/tools/variants.js)
   const TRACK = { lobby: 'menu', calm: 'calm', opp: 'calm', tension: 'tension', combat: 'combat', climax: 'stakes', victory: 'victory', defeat: 'defeat' };
   const TRACKS = ['menu', 'calm', 'tension', 'combat', 'stakes', 'victory', 'defeat'];
-  const MOODS = TRACK, MTRIM = 3.0;   // files are mastered around -20 LUFS; MTRIM makes the default music slider sit just under the effects
+  const POOL = { menu: ['menu', 'calm2'], calm: ['calm', 'calm2', 'calm3'], tension: ['tension', 'tension2', 'tension3'], combat: ['combat', 'combat2', 'combat3'], stakes: ['stakes', 'stakes2', 'stakes3'], victory: ['victory'], defeat: ['defeat'] };
+  const BIOME = { highland: 'calm_highland', cliffs: 'calm_cliffs', valley: 'calm_valley' };
+  const MOODS = TRACK, MTRIM = 3.0;   // files are mastered around -19 LUFS; MTRIM makes the default music slider sit just under the effects
   const trackFor = (mood, ctx) => mood !== 'victory' && mood !== 'defeat' && mood !== 'lobby' && ctx && ctx.hi ? 'stakes' : TRACK[mood] || 'calm';
   // opponent's turn in a quiet mood: same loop, slightly darker and softer
   const shade = (mood, ctx) => ctx && ctx.opp && mood === 'calm' && !ctx.hi ? { f: 2400, g: 0.75 } : { f: 16000, g: 1 };
+  // never the same loop twice in a row; calm alternates between the biome flavour and the neutral pool
+  function pickVariant(st, layer) {
+    const have = n => !!assets().music[n], last = st.last[layer], flav = layer === 'calm' && BIOME[R.biome];
+    if (flav && have(flav) && last !== flav) return flav;
+    const pool = POOL[layer].filter(have), open = pool.filter(n => n !== last && !(st.cur && st.cur.name === n));
+    const fresh = open.filter(n => !st.history.slice(-3).includes(n)), from = fresh.length ? fresh : open.length ? open : pool;
+    return last == null && !flav ? pool[0] : from[Math.floor(Math.random() * from.length)];
+  }
 
   /* ------------------------------------------------------------ Ambiente */
   const PE = [74, 76, 79, 81, 83, 86, 88];
@@ -432,7 +445,7 @@
   };
 
   /* ------------------------------------------------------------ Laufzeit (Browser) */
-  const R = { G: null, failed: false, wantMood: null, wantAmb: null, music: null, amb: null, timer: 0, last: {}, recent: [], vis: true };
+  const R = { G: null, failed: false, wantMood: null, wantAmb: null, music: null, amb: null, biome: null, turnAt: 0, stings: [], timer: 0, last: {}, recent: [], vis: true };
   function ctxOf() {
     if (R.G || R.failed) return R.G;
     try { const AC = root.AudioContext || root.webkitAudioContext; if (!AC) { R.failed = true; return null; } R.G = buildGraph(new AC({ latencyHint: 'interactive' })); }
@@ -462,6 +475,7 @@
       // the end-of-game cue belongs to the music; as an effect it only sounds when the music is off
       if (name === 'victory' || name === 'defeat') { if (R.music && lvl.music > 0.01) { music.setMood(name); return true; } loadMusic(name).then(b => { if (b) cue(G, name, fn, o, G.ctx.currentTime + 0.004); }); return true; }
       cue(G, name, fn, o, G.ctx.currentTime + 0.004);
+      momentCue(name, o.intensity == null ? 0.5 : +o.intensity);
       if (pr >= 2) duck(G, pr >= 3 ? 0.55 : 0.75, pr >= 3 ? 0.9 : 0.45);
       return true;
     } catch (e) { return false; }
@@ -511,7 +525,7 @@
     const K = kit(G, out); K.pv = 1 + (G.rng() - 0.5) * 0.008; K.nv = 1 + (G.rng() - 0.5) * 0.12; if (P && o.pan1 != null) { P.pan.setValueAtTime(clamp(+o.pan || 0, -1, 1), t); P.pan.linearRampToValueAtTime(clamp(+o.pan1, -1, 1), t + (o.panDur || 0.25)); } fn(K, t, clamp(o.intensity == null ? 0.5 : +o.intensity, 0, 1), o.domain, o, P);
     if (K.live === 0) out.onIdle();
   }
-  /* Music (runtime): one seamless loop per game state, crossfaded on the beat; context (opponent turn / match point) from the UI state */
+  /* Music (runtime): a pool of seamless loops per game state (rotating at phrase ends), crossfaded on the beat; context (opponent turn / match point) from the UI state */
   function adaptCtx() {
     const o = R.ctxOverride; if (o) return { opp: !!o.opp, hi: !!o.hi };
     let opp = false, hi = false;
@@ -538,33 +552,102 @@
     if (m && m.loop) st.pos[seg.name] = (seg.offset + Math.max(0, t - seg.t0)) % m.len;
     ramp(seg.g.gain, 0, t, fade); try { seg.src.stop(t + fade + 0.05); } catch (e) { /* ignore */ }
   }
-  function startSeg(G, st, name, buf, fade, now) {
+  function startSeg(G, st, name, buf, fade, at) {
     const c = G.ctx, m = assets().music[name], old = st.cur, om = old && assets().music[old.name];
-    let t = now != null ? now : c.currentTime + 0.05;
-    if (now == null && om && om.loop && !old.ended) { const beat = 60 / om.bpm; t = old.t0 + Math.ceil(Math.max(0, c.currentTime + 0.08 - old.t0) / beat) * beat; }   // next beat
+    let t = at != null ? Math.max(at, c.currentTime + 0.05) : c.currentTime + 0.05;
+    if (at == null && om && om.loop && !old.ended && old.t0 <= c.currentTime) { const beat = 60 / om.bpm; t = old.t0 + Math.ceil(Math.max(0, c.currentTime + 0.08 - old.t0) / beat) * beat; }   // next beat
     const src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.connect(g); g.connect(st.tone);
     let offset = 0;
     if (m.loop) { src.loop = true; src.loopStart = m.pad; src.loopEnd = m.pad + m.len; const bar = 240 / m.bpm; offset = Math.floor((st.pos[name] || 0) / bar) * bar % m.len; }
     g.gain.value = old ? 0 : 0.001; endSeg(st, old, t, fade); ramp(g.gain, 1, t, old ? fade * 0.8 : 1.5);
     src.start(t, m.loop ? m.pad + offset : 0);
-    const seg = st.cur = { name, src, g, t0: t, offset, ended: false }; st.events++;
+    const seg = st.cur = { name, src, g, t0: t, offset, ended: false }; st.events++; st.last[st.layer] = name; st.history.push(name); if (st.history.length > 24) st.history.shift();
     src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } if (st.cur === seg && R.music === st && !m.loop) { seg.ended = true; st.after = name === 'victory' ? 'menu' : 'calm'; refresh(G, st, 3); } };
   }
-  // make the playing loop match mood + context
+  // load a variant and bring it in (at = audio time, else next beat); stale requests are dropped
+  function cueTrack(G, st, name, fade, at, up) {
+    const token = ++st.token;
+    loadMusic(name).then(buf => {
+      if (R.music !== st || st.token !== token) return;
+      st.busy = false;
+      if (!buf) { st.layer = null; return; }
+      startSeg(G, st, name, buf, fade, at);
+      if (up && BANK.sfx.impact) { const s = G.ctx.createBufferSource(), g = G.ctx.createGain(); s.buffer = BANK.sfx.impact[0]; g.gain.value = 0.25; s.connect(g); g.connect(st.level); s.start(st.cur.t0); }
+      if (st.layer === 'calm') loadMusic(POOL.tension[0]).then(() => loadMusic(POOL.combat[0]));   // ready before the first fight
+    });
+    st.busy = true;
+  }
+  // make the playing layer match mood + context
   function refresh(G, st, fade) {
     const cx = adaptCtx(), sh = shade(st.base, cx); st.ctx = cx; st.key = musicCtxKey(cx);
     const t = G.ctx.currentTime;
     st.tone.frequency.setTargetAtTime(sh.f, t, 0.6); st.level.gain.setTargetAtTime(sh.g * MTRIM, t, 0.6);
-    let name = trackFor(st.base, cx); const m = assets().music[name];
-    if (m && !m.loop && st.after) name = st.after;
-    if (st.want === name) return; st.want = name;
-    const up = st.cur && (name === 'combat' || name === 'stakes'), once = assets().music[name] && !assets().music[name].loop;
-    loadMusic(name).then(buf => {
-      if (!buf || R.music !== st || st.want !== name) { if (!buf && R.music === st) st.want = null; return; }
-      startSeg(G, st, name, buf, fade != null ? fade : once ? 0.4 : up ? 0.9 : 2.8);
-      if (up && BANK.sfx.impact) { const s = G.ctx.createBufferSource(), g = G.ctx.createGain(); s.buffer = BANK.sfx.impact[0]; g.gain.value = 0.25; s.connect(g); g.connect(st.level); s.start(st.cur.t0); }
-      if (name === 'calm') loadMusic('tension').then(() => loadMusic('combat'));   // ready before the first fight
-    });
+    let layer = trackFor(st.base, cx); const once = l => l === 'victory' || l === 'defeat';
+    if (once(layer) && st.after) layer = st.after;
+    if (st.layer === layer) return;
+    if (st.layer) st.left[st.layer] = { t, name: st.last[st.layer] };
+    st.layer = layer;
+    const back = st.left[layer], resume = back && t - back.t < 20 && back.name;   // short excursion: carry on where the layer was left
+    const name = resume || pickVariant(st, layer); if (!resume) st.pos[name] = 0;
+    const up = st.cur && (layer === 'combat' || layer === 'stakes');
+    cueTrack(G, st, name, fade != null ? fade : once(layer) ? 0.4 : up ? 0.9 : 2.8, null, up);
+  }
+  // after one full pass (a phrase boundary) move on to another variant; calm and menu sometimes rest for a breath first
+  function rotate(G, st, force) {
+    const seg = st.cur, m = seg && assets().music[seg.name]; if (!m || !m.loop || st.busy || seg.ended || !st.layer || POOL[st.layer].length < 2) return false;
+    const now = G.ctx.currentTime; if (seg.t0 > now) return false;
+    let at = seg.t0 - seg.offset + Math.ceil((seg.offset + 12) / m.len) * m.len;
+    while (at < now + 0.2) at += m.len;
+    if (force) { const bar = 240 / m.bpm; at = seg.t0 + Math.ceil((now + 0.15 - seg.t0) / bar) * bar; }
+    else if (at - now > 4) return false;
+    const quiet = st.layer === 'calm' || st.layer === 'menu', breath = quiet && ++st.quietTurns % 3 === 0;
+    const name = pickVariant(st, st.layer); st.pos[name] = 0;
+    if (breath && BANK.sting.breath) {
+      ramp(seg.g.gain, 0, Math.max(now + 0.05, at - 1.6), 2.4); seg.ended = true; try { seg.src.stop(at + 1); } catch (e) { /* ignore */ }
+      stinger('breath', { at: at - 0.2 }); st.breaths++; cueTrack(G, st, name, 1.8, at + 2.6);
+    } else cueTrack(G, st, name, quiet ? 2.4 : 1.2, at);
+    return true;
+  }
+  /* Stingers: short cues written on D with open fifths, transposed to the chord root of the bar that is playing */
+  const SGAP = { turn: 1500, turnopp: 1500, showdown: 3000, conquer: 2000, hold: 2000, bighit: 2500, draw: 5000, breath: 0 };
+  function harmony(G, st) {
+    const seg = st && st.cur, m = seg && assets().music[seg.name]; if (!m || !m.roots || !m.loop) return { shift: 0, at: G.ctx.currentTime + 0.01 };
+    const now = G.ctx.currentTime, pos = (((seg.offset + now - seg.t0) % m.len) + m.len) % m.len, six = 15 / m.bpm, wait = (six - pos % six) % six;
+    const rootPc = m.roots[Math.floor((pos + wait) / (240 / m.bpm)) % m.roots.length];
+    return { shift: ((rootPc - 2 + 18) % 12) - 6, at: now + 0.01 + wait };
+  }
+  function stinger(name, o) {
+    const G = R.G, buf = BANK.sting[name]; if (!G || !buf || muted || G.ctx.state !== 'running') return false;
+    const now = Date.now(), k = 'sting:' + name; if (now - (R.last[k] || 0) < (SGAP[name] || 0)) return false; R.last[k] = now;
+    const h = harmony(G, R.music), src = G.ctx.createBufferSource(), g = G.ctx.createGain();
+    src.buffer = buf; src.playbackRate.value = Math.pow(2, h.shift / 12); g.gain.value = MTRIM * (o && o.gain != null ? o.gain : 1); src.connect(g); g.connect(G.sting);
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch (e) { /* ignore */ } };
+    src.start(o && o.at != null ? Math.max(o.at, G.ctx.currentTime) : h.at);
+    R.stings.push(name); if (R.stings.length > 24) R.stings.shift();
+    return true;
+  }
+  // game moments announced through play(): add the matching musical cue
+  function momentCue(name, I) {
+    if (name === 'turn') { R.turnAt = Date.now(); stinger('turn'); }
+    else if (name === 'showdown' || name === 'conquer' || name === 'hold') stinger(name);
+    else if (name === 'score') stinger(Date.now() - R.turnAt < 4000 ? 'hold' : 'conquer');   // points right after a turn change come from holding
+    else if (name === 'damage' && I >= 0.6) stinger('bighit');
+    else if (name === 'draw') stinger('draw');
+  }
+  function tickMusic(G, st) {
+    if (muted || G.ctx.state !== 'running') return;
+    const cx = adaptCtx();
+    if (cx.opp && !st.opp) { R.turnAt = Date.now(); stinger('turnopp'); }
+    st.opp = cx.opp;
+    if (musicCtxKey(cx) !== st.key) refresh(G, st);
+    rotate(G, st);
+  }
+  function setBiome(name) {
+    const b = BIOME[name] ? name : null; if (b === R.biome) return b;
+    R.biome = b; const st = R.music; if (!st) return b;
+    delete st.left.calm;
+    if (st.layer === 'calm') { const next = b ? BIOME[b] : pickVariant(st, 'calm'); if (!st.cur || st.cur.name !== next) { st.pos[next] = 0; cueTrack(R.G, st, next, 2.8); } }
+    return b;
   }
   const music = {
     start(mood, seed) {
@@ -572,9 +655,9 @@
       const G = R.G; if (!G) return; if (R.music) { music.setMood(mood); return; }
       const c = G.ctx, tone = c.createBiquadFilter(), level = c.createGain(); tone.type = 'lowpass'; tone.frequency.value = 16000; tone.Q.value = 0.5; level.gain.value = MTRIM;
       tone.connect(level); level.connect(G.cat.music.bus);
-      const st = R.music = { base: mood, key: '', ctx: {}, want: null, cur: null, pos: {}, after: null, events: 0, tone, level, timer: 0 };
+      const st = R.music = { base: mood, key: '', ctx: {}, layer: null, cur: null, pos: {}, last: {}, left: {}, history: [], after: null, events: 0, token: 0, busy: false, opp: adaptCtx().opp, quietTurns: 0, breaths: 0, tone, level, timer: 0 };
       refresh(G, st);
-      st.timer = setInterval(() => { try { if (!muted && G.ctx.state === 'running' && musicCtxKey(adaptCtx()) !== st.key) refresh(G, st); } catch (e) { /* ignore */ } }, 600);
+      st.timer = setInterval(() => { try { tickMusic(G, st); } catch (e) { /* ignore */ } }, 400);
     },
     setMood(mood) { if (!MOODS[mood]) return; R.wantMood = mood; const st = R.music; if (!st || st.base === mood) return; st.base = mood; st.after = null; refresh(R.G, st); },
     setContext(c) { R.ctxOverride = c ? { opp: !!c.opp, hi: !!c.hi } : null; if (R.music) refresh(R.G, R.music); },
@@ -583,9 +666,11 @@
       endSeg(st, st.cur, R.G.ctx.currentTime, 1.2); setTimeout(() => { try { st.tone.disconnect(); st.level.disconnect(); } catch (e) { /* ignore */ } }, 1500);
     },
     get mood() { return R.music ? R.music.base : null; },
-    get layers() { const st = R.music; if (!st) return null; const o = {}; TRACKS.forEach(k => { o[k] = st.cur && st.cur.name === k && !st.cur.ended ? 1 : 0; }); return o; },
-    get section() { return R.music && R.music.cur ? R.music.cur.name : null; }, get sections() { return TRACKS.slice(); },
-    get stats() { const st = R.music; return st ? { events: st.events, errors: BANK.errors, lastError: BANK.lastError, track: st.cur && st.cur.name, ctx: Object.assign({}, st.ctx), decoded: Array.from(BANK.music.keys()) } : null; },
+    get layers() { const st = R.music; if (!st) return null; const o = {}; TRACKS.forEach(k => { o[k] = st.cur && st.layer === k && !st.cur.ended ? 1 : 0; }); return o; },
+    get section() { return R.music && R.music.cur ? R.music.layer : null; }, get variant() { return R.music && R.music.cur ? R.music.cur.name : null; }, get sections() { return TRACKS.slice(); },
+    get stats() { const st = R.music; return st ? { events: st.events, errors: BANK.errors, lastError: BANK.lastError, track: st.cur && st.cur.name, layer: st.layer, biome: R.biome, history: st.history.slice(), breaths: st.breaths, stingers: R.stings.slice(), ctx: Object.assign({}, st.ctx), decoded: Array.from(BANK.music.keys()) } : null; },
+    stinger, rotate(force) { return R.music ? rotate(R.G, R.music, force !== false) : false; },
+    get pools() { return JSON.parse(JSON.stringify(POOL)); },
     get source() { return 'orchestra'; }, get log() { return []; },
     get credits() { return ['VSCO 2 Community Edition (Versilian Studios, CC0)', 'FluidR3 GM choir & taiko (Frank Wen, CC BY 3.0; rendered by midi-js-soundfonts)']; },
     get creditLine() { return 'Music samples: VSCO 2 CE (CC0); choir and taiko from FluidR3 GM by Frank Wen (CC BY 3.0).'; }
@@ -659,7 +744,7 @@
   demo.stop = () => { demoTok++; music.setContext(null); };
 
   RB.Audio = {
-    init, ready, play, music, ambience, setVolume, mute, demo,
+    init, ready, play, music, ambience, setBiome, setVolume, mute, demo,
     get muted() { return muted; }, get volume() { return Object.assign({}, lvl); },
     names: Object.keys(SFX), aliases: ALIAS, moods: Object.keys(MOODS), themes: Object.keys(AMB), domains: DOM.slice(),
     _active: () => R.G ? { sfx: R.G.active, bg: R.G.bact } : null, _graph: () => R.G,
