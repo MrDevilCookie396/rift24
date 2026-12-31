@@ -172,7 +172,7 @@ final class CardImageProxy {
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
             throw new IOException("cannot create cache dir");
         }
-        File tmp = File.createTempFile("dl", ".tmp", dir);
+        File tmp = File.createTempFile("rbimg_", ".tmp", dir);
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
