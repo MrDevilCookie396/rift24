@@ -3054,7 +3054,7 @@
       if (card.pendingBuff) { delete card.pendingBuff; buffCard(state, card, p); }
       fire(state, { type: 'play', player: p, cardId: card.id, to: sel.to, legion, extra: !!sel.extra, fromHidden, hiddenAt, accelerate: !!sel.accelerate, n: pl.playedThisTurn, costs, show });
       fire(state, pev);
-      if (sdSide) fire(state, { type: sdSide, player: p, cardId: card.id, bf: sel.to });   // Ambush/Reaction in laufenden Kampf: wird Angreifer/Verteidiger, "When I attack/defend" loest aus
+      if (sdSide) designate(state, card);   // Ambush/Reaction in laufenden Kampf: wird Angreifer/Verteidiger, "When I attack/defend" loest aus
       for (const m of plMods(state, p, 'nextUnitAnyBf').slice()) { consumePlMod(state, p, m); if (m.buff) buffCard(state, card, p); }   // Last Caress: "when you play it, Buff it"
       for (const m of plMods(state, p, 'grantAccelerate').slice()) if (m.next) consumePlMod(state, p, m);
       for (const m of plMods(state, p, 'unitPlayDraw').slice()) { draw(state, p, 1); m.n--; if (m.n <= 0) consumePlMod(state, p, m); }   // Fanfare: die naechsten n Male, wenn du eine Einheit spielst, ziehe 1

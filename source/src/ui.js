@@ -2104,7 +2104,7 @@ function enterGame() {
   if (S.inGame) return;
   S.evH = []; S.evSeq = 0; S.evPos = -1; S.revHist = []; S.revSeen = {}; S.revHistOpen = false; closeRevStay(); if (S.revHistEl) { S.revHistEl.remove(); S.revHistEl = null; } if (S.el.evbar) { S.el.evbar.remove(); S.el.evbar = null; }
   S.inGame = true; S.scnCap = null; S.mood = null; S.musicOn = false; S.ambTheme = undefined; S.tensionUntil = 0; S.view = null; S.loc = {}; dropScenes(); S.st = null; S.sceneHold = false; S.landBf = null; S.evLast = 0; S.sel = []; S.tsel = []; S.chat = []; S.chatUnread = 0; S.logLast = 0; S.logTurn = -1; S.tab = 'log'; S.drawer = false; clearTimeout(S.lastT);
-  S.assign = null; S.assignKey = null; S.rematchSent = false; S.hideOver = false; S.autoKey = null; S.pendingView = null; S.handOrder = []; S.rd = null; S.drag = null; S.pd = null; S.autoT = null; S.prevPts = null; S.vq = []; S.holdUntil = 0; S.paused = false; S.lastActs = []; S.rc = null; closeRecap(); S.recapTurn = 0; clearTimeout(S.pumpT); S.pumpT = null;
+  S.assign = null; S.assignKey = null; S.rematchSent = false; S.hideOver = false; S.autoKey = null; S.pendingView = null; S.handOrder = []; S.rd = null; S.drag = null; S.pd = null; S.autoT = null; S.prevPts = null; S.vq = []; S.holdUntil = 0; S.fightEnd = 0; S.paused = false; S.lastActs = []; S.rc = null; closeRecap(); S.recapTurn = 0; clearTimeout(S.pumpT); S.pumpT = null;
   S.el.lobby.style.display = 'none'; S.el.game.style.display = ''; S.root.classList.add('in-game');
   buildGame(); applyScale();
 }
@@ -4460,12 +4460,14 @@ function drawTgAim() {
 function updateHover(x, y) {
   const D = S.drag; if (!D || !S.el.table) return;
   const r = dropTargetAt(x, y);
-  const hsig = (r.zone && r.zoneEl ? r.zone : '') + '|' + (r.bfT && r.bfEl ? r.bfT : '') + '|' + (r.unit || '') + '|' + (r.any && !r.zone ? 1 : 0);   // Perf: DOM nur anfassen, wenn sich das Ziel unter dem Zeiger aendert
+  const hsig = (r.zoneEl ? r.zoneEl.getAttribute('data-dest') : '') + '|' + (r.zone && r.zoneEl ? r.zone : '') + '|' + (r.bfT && r.bfEl ? r.bfT : '') + '|' + (r.unit || '') + '|' + (r.any && !r.zone ? 1 : 0);   // Perf: DOM nur anfassen, wenn sich das Ziel unter dem Zeiger aendert
   if (D.hsig !== hsig) {
     D.hsig = hsig;
     S.el.table.querySelectorAll('.dest-hover').forEach(n => n.classList.remove('dest-hover'));
     if (r.zone && r.zoneEl) r.zoneEl.classList.add('dest-hover');
     if (r.bfT && r.bfEl) r.bfEl.classList.add('dest-hover');
+    S.el.table.querySelectorAll('.dest-bad').forEach(n => n.classList.remove('dest-bad'));
+    if (!r.zone && !r.unit && !r.bfT && r.zoneEl && D.dests && D.kind !== 'equip' && !D.spell && r.zoneEl.getAttribute('data-dest') !== D.zone0) r.zoneEl.classList.add('dest-bad');
     S.el.table.querySelectorAll('.eq-hover').forEach(n => n.classList.remove('eq-hover'));
     if (r.unit) { const n = S.el.table.querySelector('.card[data-card-id="' + r.unit + '"]'); if (n) n.classList.add('eq-hover'); }
     S.el.table.classList.toggle('drop-hover', !!(r.any && !r.zone));
@@ -4602,7 +4604,7 @@ function updateDestClasses() {
     const ov = e.querySelector(':scope > .hs-ov'); if (!hk && ov) ov.remove(); else if (hk && !ov) { const o2 = splitOverlay(D, id); if (o2) e.appendChild(o2); }
     e.classList.toggle('aim-tgt-ok', !!(D && D.targets && D.targets.has(id)));
   });
-  if (!D) { tbl.querySelectorAll('.dest-hover, .eq-hover').forEach(n => n.classList.remove('dest-hover', 'eq-hover')); tbl.querySelectorAll('.aim-dim, .aim-tgt-ok').forEach(n => n.classList.remove('aim-dim', 'aim-tgt-ok')); tbl.classList.remove('drop-hover'); }
+  if (!D) { tbl.querySelectorAll('.dest-hover, .eq-hover, .dest-bad').forEach(n => n.classList.remove('dest-hover', 'eq-hover', 'dest-bad')); tbl.querySelectorAll('.aim-dim, .aim-tgt-ok').forEach(n => n.classList.remove('aim-dim', 'aim-tgt-ok')); tbl.classList.remove('drop-hover'); }
 }
 function endDrag() {
   const D = S.drag; S.drag = null; S.pd = null; dragCleanupListeners(); document.removeEventListener('pointermove', aimMove, true); liveArrow(null);
@@ -4697,6 +4699,7 @@ function skipFx(soft) {
   // soft (Klick/Tipp waehrend Fluegen): Kartenfluege laufen in ~0,1 s zu Ende statt hart an ihr Ziel zu springen (sonst "springen die Karten" bei jedem schnellen Folgeklick); der Rest wird sofort beendet
   if (!S.el.fx) return;
   { const F = r3fx(); if (F) F.skip(!!soft); }
+  if (S.fightEnd > performance.now()) S.fightEnd = performance.now();
   EFX.clear(); capReset(); S.capQ = {}; (S.rcT || []).forEach(clearTimeout); S.rcT = [];
   const as = S.anims.splice(0), keep = [];
   as.forEach(a => { try {
@@ -5057,7 +5060,7 @@ function dissolveFx(rect, defId, delay, dur, id) { // Verbannen: Karte loest sic
   void rc; floatText('Banished', 'stun', rect, delay + 250);
 }
 function flyCard(defId, from, to, delay, o) { // Karte (oder Rueckseite) fliegt von from nach to, legt sich ab / schiebt sich unter das Deck
-  o = o || {}; { const F = r3fx(); if (F) { F.fly({ defId, from, to, delay, dur: o.dur || 640 }); return o.dur || 640; } }
+  o = o || {}; { const F = r3fx(); if (F) { F.fly({ defId, from, to, delay, dur: o.dur || 640, flip: o.flip, under: o.under }); return o.dur || 640; } }
   const nd = cardGhost(defId, from, o.size || 'hand'); const dur = o.dur || 640;
   const end = shrinkRect(to, o.fit || 1), mid = { left: (from.left + end.left) / 2, top: Math.min(from.top, end.top) - 30, width: (from.width + end.width) / 2, height: (from.height + end.height) / 2 };
   const rot = o.rot == null ? (Math.random() * 10 - 5) : o.rot;
@@ -5263,6 +5266,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const combatRes = psd0 && psd0.combat && (!sd0 || !sd0.combat || sd0.bf !== psd0.bf) ? psd0.bf : null;   // Kampf wird in diesem View aufgeloest
   const combatEv = {}; if (combatRes) evNew.filter(e => e.type === 'damage' && e.from === 'combat').forEach(e => (e.targetIds || []).forEach(t => { const c = combatEv[t] = combatEv[t] || { amount: 0, src: [] }; c.amount += e.amount || 0; (e.sourceIds && e.sourceIds.length ? e.sourceIds : [e.sourceId]).filter(Boolean).forEach(x => { if (c.src.indexOf(x) < 0) c.src.push(x); }); }));
   const combatDead = [];
+  let fight = null; const SETTLE = 760;   // ms from the death step until the shards are gone
   const sctx = storyCtx(pv, v, snap, cur, evNew, opp);
   const rcSrc = {}; evNew.filter(e => e.type === 'reveal' && e.count).forEach(e => { rcSrc[e.sourceId] = 1; });   // reveal -> count tells that damage itself
   const storyDmg = evNew.filter(e => e.type === 'damage' && e.from !== 'combat' && !rcSrc[e.sourceId]);
@@ -5369,7 +5373,8 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     const bfn = S.root.querySelector('.bf[data-bf="' + combatRes + '"]'); const br = bfn && bfn.getBoundingClientRect();
     const ct = evNew.find(e => e.type === 'combatTotals' && e.to === combatRes), tp = ct && fxs().planTally(ct, sctx);
     const tally = tp ? step(OW(tp.dur), null, 1) : null; if (tally) tally.story = tp.dur;
-    const clash = step(OW(400), null, 1), pause = step(OW(40), null, 1.8), die = step(OW(300), null, 2);
+    const clash = step(OW(400), null, 1), pause = step(OW(r3fx() && combatDead.length ? 380 : 40), null, 1.8), die = step(OW(300), null, 2);
+    fight = { die };
     const dirOf = pi => pi === v.me ? -1 : 1;
     if (tally) tally.fn = d => {
       tp.play(d, Math.max(300, clash.delay - d), clash.delay + 200);
@@ -5387,15 +5392,18 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
       combatDead.forEach(cd => { const g = ghostOf(cd.node, cd.from); const Y = up(36, dirOf(cd.pi)), Y2 = up(26, dirOf(cd.pi)), TT = Math.max(620, die.delay - d) + 420;
         animGhost(g, [{ transform: 'none', opacity: 1, offset: 0 }, { transform: 'translate(0,' + Y + 'px)', opacity: 1, offset: 240 / TT }, { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: 330 / TT },
           { transform: 'translate(0,' + Y2 + 'px)', opacity: 1, offset: Math.max(340, die.delay - d + 60) / TT }, { transform: 'translate(0,' + (Y2 + 10) + 'px) scale(.94) rotate(-4deg)', opacity: 0, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 0, offset: 1 }], { duration: TT, delay: d }); shadeOn(g, 'dead', [{ opacity: 0, offset: 0 }, { opacity: 0, offset: Math.max(340, die.delay - d + 60) / TT }, { opacity: 1, offset: Math.min(.98, Math.max(600, die.delay - d + 380) / TT) }, { opacity: 1, offset: 1 }], { duration: TT, delay: d }); });
-      { const F = r3fx(); if (F) { Object.keys(PL).forEach(id => { const pp = PL[id]; if (pp.zone === combatRes && pp.card && pp.card.defId) F.lunge(id, dirOf(pp.pi), d, T); }); F.clash(br, d + 230); } }
-      EFX.impact(cx, cy, [255, 226, 160], { delay: d + 200, n: 34, big: true }); sfx('clash', d + 230, { pan: panX({ x: cx }), intensity: 0.8 });
+      { const F = r3fx(); if (F) { Object.keys(PL).forEach(id => { const pp = PL[id]; if (pp.zone === combatRes && pp.card && pp.card.defId) F.lunge(id, dirOf(pp.pi) * .6, d, T); }); F.clash(br, d + 230); } }
+      if (!r3fx()) EFX.impact(cx, cy, [255, 226, 160], { delay: d + 200, n: 34, big: true }); sfx('clash', d + 230, { pan: panX({ x: cx }), intensity: 0.8 });
       if (S.el.table && S.el.table.animate) track(S.el.table.animate([{ translate: '0 0' }, { translate: '0 5px', offset: .25 }, { translate: '0 -4px', offset: .5 }, { translate: '0 2px', offset: .75 }, { translate: '0 0' }], { duration: 320, delay: d + 240 }));
       scenePulse(combatRes, 'combat', d + 240);
       let k = 0; Object.keys(combatEv).forEach(tid => { const ce = combatEv[tid]; const rect = (cur[tid] && cur[tid].getBoundingClientRect()) || snap.rect[tid]; if (!rect || !ce.amount) return;
         const dl = d + 240 + (k++) * 40; ce.src.slice(0, 3).forEach(sid => { const sr = (cur[sid] && cur[sid].getBoundingClientRect()) || snap.rect[sid]; if (sr && sid !== tid) dmgArrow(sr, rect, '', dl - 120, MT.slow); });
-        fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
+        fxs().number(ce.amount, rect, dl, sctx.lethal(tid)); if (cur[tid]) hitFx(cur[tid], dl, false); if (!r3fx()) EFX.impact(ctrOf(rect).x, ctrOf(rect).y, [255, 170, 110], { delay: dl, n: 12 }); });
     };
-    die.fn = d => { { const F = r3fx(); if (F) combatDead.forEach(cd => F.die(cd.id, d + 40, cd.defId)); } combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
+    die.fn = d => {
+      const F = r3fx();   // 3D: one shatter per fallen card (no second ✖ / burst on top); the survivors stand still until it is over
+      if (F) { combatDead.forEach(cd => { F.die(cd.id, d + 40, cd.defId); sfx('death', d + 420, { pan: panX(cd.from) }); }); if (combatDead.length) F.hold(Object.keys(PL).filter(id => PL[id].zone === combatRes && NL[id] && NL[id].zone === combatRes), d + SETTLE); return; }
+      combatDead.forEach(cd => { const r = { left: cd.from.left, top: cd.from.top + dirOf(cd.pi) * 26 + 6, width: cd.from.width, height: cd.from.height }; EFX.shatter(r, defRgb(cd.defId), { delay: d + 40 }); floatText('✖', 'death', r, d + 40); sfx('death', d + 80, { pan: panX(r) }); burstAt(r, { n: 14, color: [190, 190, 200], speed: 2.6, g: .08, life: 36, size: 2.6 }, d + 60); }); };
     if (!combatDead.length) { die.w = 0; pause.w = Math.min(pause.w, OW(300)); }
   }
   // Kette: neue Elemente gross zeigen, dann ins Panel; aufgeloeste Elemente gross aufleuchten
@@ -5600,6 +5608,9 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   });
   evNew.filter(e => e.type === 'look').slice(0, 2).forEach(ev => { const hold = holdFor(2400, kt); const w = 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { lookFx(ev, d, hold); }, 1.2, { stage: w }); });
   evNew.filter(e => e.type === 'reveal' && !e.count).slice(0, 2).forEach(ev => { const hold = holdFor(3000, kt); const w = S.revStay !== false ? 700 : 520 + hold + 200; step(OW(w) > w ? OW(w) : w, d => { revealFx(ev, d, hold); }, 1.2, { stage: w }); });
+  // a new showdown / combat never starts on top of the last one: wait for its end plus a beat (follows the opponent speed)
+  const nextFight = (v.showdown && (!pv.showdown || pv.showdown.bf !== v.showdown.bf)) || (combatRes && S.fightEnd > performance.now());
+  const beat = S.fightEnd && nextFight ? Math.max(0, S.fightEnd + Math.round(750 * clamp(kk(), .5, 1.6) * backlog) - performance.now()) : 0;
   let t0 = 0;
   const turnChanged = (pv.turn !== v.turn || pv.active !== v.active) && v.phase !== 'gameover' && v.phase !== 'mulligan';
   { const ix = PH_ORDER.indexOf(v.phase); let pl = null;
@@ -5608,12 +5619,13 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     if (pl) phaseSeq(pl, v.active === v.me ? 'Your turn' : pn(v.active) + '\'s turn', v.active === v.me, opp ? Math.round(330 * Math.max(.5, kt)) : 240);
     if (turnChanged) { if (v.active === v.me) sfx('turn'); t0 = 300; } }
   const sd = v.showdown, psd = pv.showdown;
+  t0 += beat;
   if (sd && (!psd || psd.bf !== sd.bf)) sfx('showdown', t0);
   if (sd && sd.combat && !(psd && psd.combat)) scenePulse(sd.bf, 'combat', t0 + 300);
   if (sd && sd.combat && !(psd && psd.combat)) { const bfo = v.battlefields.find(b => b.id === sd.bf); if (bfo) (bfo.units || []).forEach(u => { if (u.attacking) lungeFx(u.id, u.controller === v.me ? -1 : 1, t0 + 350); }); }
   if (sd && (!psd || psd.bf !== sd.bf)) step(0, d => banner((sd.combat ? 'Combat – ' : 'Showdown – ') + bfName(sd.bf), 'sd', d, sd.combat ? swordsIcon() : null), 0, { float: 900, min: t0 });
   else if (sd && psd && sd.combat && !psd.combat) step(0, d => banner('Combat – ' + bfName(sd.bf), 'sd', d, swordsIcon()), 0, { float: 900, min: t0 });
-  evNew.filter(e => (e.type === 'conquer' || e.type === 'hold') && e.to).slice(0, 1).forEach(e => step(0, d => banner((e.player === v.me ? 'You' : pn(e.player)) + (e.type === 'conquer' ? (e.player === v.me ? ' conquer ' : ' conquers ') : (e.player === v.me ? ' hold ' : ' holds ')) + bfName(e.to), 'sd ' + e.type, d), 0, { float: 900, min: combatRes ? 1200 : t0 }));
+  evNew.filter(e => (e.type === 'conquer' || e.type === 'hold') && e.to).slice(0, 1).forEach(e => step(0, d => banner((e.player === v.me ? 'You' : pn(e.player)) + (e.type === 'conquer' ? (e.player === v.me ? ' conquer ' : ' conquers ') : (e.player === v.me ? ' hold ' : ' holds ')) + bfName(e.to), 'sd ' + e.type, d), 0, { float: 900, min: combatRes ? Math.max(1200, fight ? fight.die.delay + 300 : 0) : t0 }));
   const CAP = { damage: 1, death: 1, score: 1, combat: 1, showdown: 1, control: 1 };
   const shown = combatRes || storyDmg.length || rcStep;
   (v.log || []).filter(e => e.n > prevLogN && CAP[e.kind] && !(shown && (e.kind === 'damage' || e.kind === 'death' || e.kind === 'combat')) && e.kind !== 'score').slice(-1).forEach(e => caption(e.text, combatRes ? 1200 : 150, e.kind));
@@ -5628,14 +5640,20 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
   const hasRv = evNew.some(e => e.type === 'reveal' || e.type === 'look');
   const budget = hasRv ? 1e9 : (opp ? Math.max(1900, 3600 * Math.max(.4, kt)) : 1100) + Math.min(4200, steps.reduce((a, s) => a + (s.story || 0), 0));   // story steps keep their time; the rest is compressed as before
   let t = 0; steps.forEach(s => { s.delay = t; if (!s.par) t += s.w; });
-  const kk2 = t > budget ? budget / t : 1; steps.forEach(s => { s.delay *= kk2; });
+  const kk2 = t > budget ? budget / t : 1; steps.forEach(s => { s.delay = s.delay * kk2 + beat; });
+  if (beat > 0 && v.showdown) { const F = r3fx(); if (F) F.conquer(v.showdown.bf, [255, 244, 214], beat - 60); }   // fresh beam: this is a new one
   Object.keys(flips).forEach(k => { const f = flips[k]; if (f.step && !f.step.stage && !f.step.fly) f.step.fly = 600; });
-  { const sw = stageSweep(steps); info.ms = Math.round(t * kk2) + sw.shift; }
+  { const sw = stageSweep(steps); info.ms = Math.round(t * kk2 + beat) + sw.shift; }
   steps.forEach(s => { if (s.fn) s.fn(s.delay); });
   if (storyMs) info.ms = Math.max(info.ms, Math.round(Math.min(storyMs, 4800)));
+  // what the fight sends home leaves only after the fallen are gone
+  const fightOver = fight ? fight.die.delay + (r3fx() ? SETTLE : 500) : 0;
+  if (fightOver) S.fightEnd = performance.now() + fightOver; else if (pv.showdown && (!v.showdown || v.showdown.bf !== pv.showdown.bf)) S.fightEnd = Math.max(S.fightEnd || 0, performance.now() + Math.min(900, info.ms));
+  if (!fightOver && beat > 0 && v.showdown) S.fightEnd = performance.now() + beat;   // the next one waits behind this banner, not behind the old fight
   Object.keys(flips).forEach(key => {
     const f = flips[key], el = cur[key]; if (!el || f.skip) return;
-    const delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
+    let delay = (f.step ? f.step.delay : 0) + (f.extra || 0) * kk2;
+    if (fightOver && r3fx() && PL[key] && PL[key].zone === combatRes) delay = Math.max(delay, fightOver);
     if (!r3fx() && f.from && !f.pop && stageHit(f.from, el.getBoundingClientRect())) return;   // kein Flug ueber einem offenen Showcase
     if (f.pop && f.from) { flipAnim(el, f.from, { delay, dur: f.dur || 400, pop: true, story: true }); return; }
     if (f.pop) { track(el.animate([{ transform: 'scale(.2)', opacity: 0 }], { duration: 320, delay, fill: 'backwards', easing: EASE.card })); return; }
@@ -5647,7 +5665,7 @@ function runFx(pv, v, snap, PL, prevLogN, opp) {
     if (flips[key]) return;
     const fr = ff[key] || snap.rect[key]; if (!fr) return;
     if (stageHit(fr, cur[key].getBoundingClientRect())) { slideEl(cur[key], fr, MT.base); return; }   // kein Geisterflug ueber einem offenen Showcase - das Element gleitet aber selbst an seinen Platz (nie hart springen)
-    flipAnim(cur[key], fr, { dur: MT.base, delay: 0 });
+    flipAnim(cur[key], fr, { dur: MT.base, delay: beat });
   });
   return info;
 }

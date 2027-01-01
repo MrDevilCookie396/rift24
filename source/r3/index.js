@@ -26,13 +26,15 @@ const S = () => RB.UI && RB.UI._S;
 const wanted = () => { if (!supported || failed) return false; const h = hash('r3'); if (h === '1') return ls.get('rb.r3') !== '0'; return ls.get('rb.r3') === '1' && h !== '0'; };
 const tierNow = () => { const q = forceTier ?? hash('r3q'); if (q != null) return +q; const fx = (S() && S().fx) || 'voll'; const t = fx === 'aus' ? 0 : fx === 'reduziert' ? 1 : 2; return Math.min(t, matchMedia('(pointer: coarse)').matches ? 1 : 2); };
 const viewMode = () => { const m = ls.get('rb.r3cam') || (RB.TiltView && RB.TiltView.get()) || 'top'; return CAMS[m] ? m : 'top'; };
+const STATE = { ok: [[.05, .26, .13], .55, 3], hover: [[.15, .42, .22], .65, 0], hide: [[.24, .16, .5], .65, 0], bad: [[.38, .07, .05], .65, 0] };
 // pitch / fov per view, band = share of the free height kept for landscape beyond the far edge; m* = small landscape screens
-const CAMS = { top: { pitch: 56, fov: 32, band: .12, mp: 64, mb: .09 }, tilted: { pitch: 46, fov: 30, band: .1, mp: 56, mb: .03 }, seated: { pitch: 35, fov: 40, band: .16, mp: 45, mb: .05 } };
+// lean = how far board cards are raised towards the camera: the same gentle angle for every card.
+const CAMS = { top: { pitch: 56, fov: 32, band: .12, mp: 64, mb: .09, lean: .05 }, tilted: { pitch: 48, fov: 28, band: .1, mp: 57, mb: .03, lean: .09 }, seated: { pitch: 41, fov: 29, band: .15, mp: 50, mb: .05, lean: .13 } };
 
 function init() {
   const cv = document.createElement('canvas'); cv.className = 'r3-canvas';
   const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!hash('r3test') });
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+  renderer.shadowMap.type = THREE.PCFShadowMap;   // PCFSoft is gone: three swaps it on the first shadow pass and would recompile every program then renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); failed = true; stop(); });
   const hud = document.createElement('div'); hud.className = 'r3-hud';
   const camBtn = document.createElement('button'); camBtn.className = 'r3-cam btn sm'; camBtn.type = 'button'; camBtn.setAttribute('data-act', 'r3-cam');
@@ -47,7 +49,7 @@ function init() {
   ctx = { parts, shake: { t0: 0, amp: 0 }, safeBottom: 1e9, cv, renderer, hud, camBtn, world, camera, sun, hemi, arena, cards, glowZones, zonePool: [], zoneTex: zoneTexture(), noise: noiseTexture(), env: null, envKey: '', post: null, tier: -1, w: 0, h: 0, safe: '', labels: new Map(), layout: null,
     cam: { pitch: 63, fov: 32, dist: 24, ox: 0, oy: 0, tz: 0 }, camT: null, hover: null, hoverT: 0, pointer: null, pickT: 0, t: 0, last: 0, frames: 0, ms: 0, fps: 0, ray: new THREE.Raycaster(), ndc: new THREE.Vector2(), v3: new THREE.Vector3(), patched: new Set() };
   story = makeStory(ctx, { now, S, calm, THREE });
-  ctx.creatures = makeCreatures(ctx, { now, host: true }); world.add(ctx.creatures.group);
+  ctx.creatures = makeCreatures(ctx, { now, host: true, pick: (x, y) => pickAt(x, y) }); world.add(ctx.creatures.group);   // creatures hook `pick`: cards win over creatures / toys
   wireInput(cv);
 }
 function getImageUrl(defId) { const s = S(); if (s && !s.useImages) return null; let u = RB.Images && RB.Images.get(defId); if (!u) { try { u = RB.Engine.cardInfo(defId).imageUrl; } catch (e) { u = null; } } return u ? (RB.CardImg ? RB.CardImg.url(u) : u) : null; }
@@ -60,7 +62,7 @@ function imageHint() {
   x.onclick = e => { e.stopPropagation(); ls.set('rb.r3hint', '1'); hint.remove(); };
   hint.appendChild(x); document.body.appendChild(hint);
 }
-function dropFaces() { if (ctx && ctx.dom) { ctx.dom.dispose(); ctx.dom = null; } }
+function dropFaces() { if (ctx && ctx.dom) { ctx.dom.dispose(); ctx.dom = null; ctx.warmed = ''; } }
 function domLayer() {
   const c = ctx; if (c.dom || c.domFailed || !c.cards.domArt) return c.dom;
   const fail = () => { c.domFailed = true; dropFaces(); imageHint(); };
@@ -70,7 +72,7 @@ function domLayer() {
   } catch (e) { console.warn('[r3] card art layer: ' + e.message); fail(); }
   return c.dom;
 }
-function zoneTexture() { const c = canvas(256, 256), g = c.getContext('2d'); g.shadowColor = '#fff'; g.shadowBlur = 20; g.strokeStyle = '#fff'; g.lineWidth = 8; rrect(g, 24, 24, 208, 208, 18); g.stroke(); g.stroke(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); return canvasTex(c); }
+function zoneTexture() { const c = canvas(256, 256), g = c.getContext('2d'); g.shadowColor = '#fff'; g.shadowBlur = 20; g.strokeStyle = '#fff'; g.lineWidth = 8; rrect(g, 24, 24, 208, 208, 18); g.stroke(); g.stroke(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.03)'; g.fill(); return canvasTex(c); }
 
 function setTier(t) {
   const c = ctx; c.tier = t; if (c.post) { c.post.dispose(); c.post = null; }
@@ -98,6 +100,23 @@ function ensureEnv(v) {
   c.hemi.color.set(B.hemi[0]); c.hemi.groundColor.set(B.hemi[1]); c.hemi.intensity = B.hemi[2];
   if (c.post) c.post.setLook(B); else c.renderer.toneMappingExposure = B.exposure;
   c.renderer.shadowMap.needsUpdate = true;
+}
+
+/* ---- nothing is built for the first time in the middle of an action ---- */
+function warm() {
+  const c = ctx, r = c.renderer, t0 = performance.now();
+  const rt = c.post ? c.post.composer.readBuffer : null;   // the world is drawn into the HDR buffer: compile for that target
+  c.parts.warm(() => {
+    c.cards.warm(() => { r.setRenderTarget(null); r.compile(c.cards.scene, c.camera); r.compile(c.parts.scene, c.camera); if (c.dom) { c.dom.warm(c.cards.scene, c.parts.scene, c.camera); } },
+      () => { const z = c.zonePool[0] || zoneMesh(0), was = z.visible; z.visible = true; r.setRenderTarget(rt); r.compile(c.world, c.camera); r.setRenderTarget(null); z.visible = was; });
+  });
+  c.warmMs = performance.now() - t0;
+}
+// the cards this player may see next: own hand, legend, champion, top of the trash
+function prefetch(v) {
+  const p = v.players[v.me]; if (!p) return; const ids = [];
+  for (const z of ['hand', 'championZone', 'trash']) { const l = p[z]; for (const x of Array.isArray(l) ? l.slice(-10) : l ? [l] : []) if (x && x.defId) ids.push(x.defId); }
+  ctx.cards.prefetch(ids);
 }
 
 /* ---- camera: fit the arena into the free area between header and hand ---- */
@@ -145,6 +164,7 @@ const boxPts = (x, y, z, w, d, rot) => { const c = Math.cos(rot || 0), s = Math.
 function patch(el, fn) { if (!el) return; el.__r3rect = fn; if (!ctx.patched.has(el)) { ctx.patched.add(el); el.getBoundingClientRect = function () { return this.__r3rect ? this.__r3rect() : Element.prototype.getBoundingClientRect.call(this); }; } }
 function unpatchAll() { if (!ctx) return; for (const el of ctx.patched) { delete el.getBoundingClientRect; delete el.__r3rect; } ctx.patched.clear(); }
 
+function zoneMesh(n) { const c = ctx, m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: c.zoneTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); m.visible = false; c.zonePool[n] = m; c.glowZones.add(m); return m; }
 function refresh() {
   const c = ctx, s = S(), table = s.el.table;
   const lay = collect(table, s); c.layout = lay;
@@ -161,11 +181,13 @@ function refresh() {
   }
   for (const { el, zn } of lay.zoneEls) patch(el, () => rectFor(boxPts(zn.x, .05, zn.z, zn.w, zn.d)));
   // highlight frames for legal destinations / control / contested
+  prefetch(s.view);
   let n = 0;
-  const frame = (zn, col, pulse, op) => { let m = c.zonePool[n]; if (!m) { m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: c.zoneTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); c.zonePool[n] = m; c.glowZones.add(m); } n++; m.visible = true; m.position.set(zn.x, .05 + n * .001, zn.z); m.scale.set(zn.w * 1.21, 1, zn.d * 1.21); m.material.color.setRGB(col[0], col[1], col[2]); m.userData.pulse = pulse; m.userData.op = op; m.material.opacity = op; };
+  const frame = (zn, col, pulse, op) => { const m = c.zonePool[n] || zoneMesh(n); n++; m.visible = true; m.position.set(zn.x, .05 + n * .001, zn.z); m.scale.set(zn.w * 1.21, 1, zn.d * 1.21); m.material.color.setRGB(col[0], col[1], col[2]); m.userData.pulse = pulse; m.userData.op = op; m.material.opacity = op; };
   for (const zn of lay.zones) {
-    if (zn.kind === 'bf' && (zn.ctl || zn.contested)) frame(zn, zn.contested ? [.9, .5, .08] : zn.ctl === 'me' ? [.08, .32, .8] : [.8, .14, .09], zn.contested ? 4 : 0, .6);
-    if (zn.state) frame(zn, zn.state === 'hover' ? [1.4, 2.2, 1.4] : [.12, .8, .36], 4, zn.state === 'hover' ? 1 : .85);
+    if (zn.kind === 'bf' && (zn.ctl || zn.contested)) frame(zn, zn.contested ? [.62, .34, .06] : zn.ctl === 'me' ? [.05, .2, .5] : [.48, .09, .06], zn.contested ? 3 : 0, .5);
+    // calm, below the bloom threshold: where you may drop, where the pointer is, where you may not
+    if (zn.state) { const [col, op, pulse] = STATE[zn.state]; frame(zn, col, pulse, op); }
   }
   for (; n < c.zonePool.length; n++) c.zonePool[n].visible = false;
   // labels
@@ -227,7 +249,7 @@ function draw(dt) {
   if (c.pointer && !S().drag && c.t - c.pickT > .06) { c.pickT = c.t; setHover(pickAt(c.pointer[0], c.pointer[1])); }
   c.env.update(c.t); c.arena.update(c.t);
   c.env.uni.uPx.value = c.h * c.renderer.getPixelRatio() * .9;
-  const lean = Math.min(.42, Math.max(0, (60 - c.cam.pitch) * Math.PI / 180 * 1.1)), tms = now();
+  const lean = CAMS[viewMode()].lean, tms = now();
   c.cards.settle(story.trashOf);
   c.cards.update(dt, tms, c.hover, lean);
   c.parts.setPx(c.h * c.renderer.getPixelRatio() / (2 * Math.tan(c.camera.fov * Math.PI / 360)));
@@ -239,6 +261,7 @@ function draw(dt) {
   c.renderer.info.reset();
   c.renderer.autoClear = true;
   const dom = domLayer(); if (dom) c.camera.layers.set(0); else c.camera.layers.enable(BADGE_LAYER);
+  const wk = c.tier + (dom ? 'd' : ''); if (c.warmed !== wk) { c.warmed = wk; warm(); }
   if (c.post) c.post.render(); else c.renderer.render(c.world, c.camera);
   c.renderer.autoClear = false; c.renderer.setRenderTarget(null); c.renderer.clearDepth(); c.renderer.render(c.cards.scene, c.camera); if (!dom) c.renderer.render(c.parts.scene, c.camera); c.renderer.autoClear = true;
   if (dom) dom.render(c.cards, c.camera, c.parts.scene, c.hover);   // card art over the faces, then badges and effects over that

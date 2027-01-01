@@ -1,5 +1,5 @@
 // R3 creatures: original animals living in the landscape around the arena. Behaviour, path finding that keeps clear of
-// every card slot, reactions to the game, petting / snacks / ball, and the same presence sync format as src/critters.js +
+// every card slot, reactions to the game, petting / pick up & throw / snacks / toys (creatures.toys.js), and the same presence sync format as src/critters.js +
 // src/toys.js, so Classic and R3 clients can play together. The renderer stays read-only: nothing here touches game state.
 import * as THREE from 'three';
 import { HALF_W, HALF_D } from './arena.js';
@@ -8,14 +8,20 @@ import { canvas, canvasTex, clamp, rng } from './util.js';
 import { buildCreature, BIOME_KINDS, NAMES } from './creatures.models.js';
 import { animate, makePose } from './creatures.anim.js';
 import { makeAmbient } from './creatures.ambient.js';
+import { makeToys, TY, icon } from './creatures.toys.js';
 
 // message vocabulary shared with src/toys.js
 const ST = ['idle', 'walk', 'sleep', 'hop', 'cheer', 'happy', 'giggle', 'shy', 'stare', 'notice', 'sad', 'pet', 'held', 'fly', 'dizzy', 'eatgo', 'eat', 'hidego', 'hide', 'tocuddle', 'cuddle', 'sniffo', 'follow', 'play', 'fleeplay', 'orbit', 'shoo', 'pop', 'toygo', 'toyplay', 'toysit', 'tumble', 'curs'];
-const SK = ['cookie', 'berry', 'star'], BALL = 3;
+const SK = ['cookie', 'berry', 'star'];
 // world rectangle used for the normalised 0..1 table coordinates (symmetric: the guest sees it point-mirrored)
 export const BND = { x0: -12.6, x1: 12.6, z0: -7.6, z1: 7.6 };
 const CELL = .35, NX = Math.ceil((BND.x1 - BND.x0) / CELL), NZ = Math.ceil((BND.z1 - BND.z0) / CELL), NC = NX * NZ;
-const ANCHORS = [[-9.9, 4.6], [9.9, 4.4], [-10, -1.5], [10, -3], [-6.5, -5.8], [6.5, -5.8]];
+// perches just outside the rim: the player's side and the visible corners first
+const ANCHORS = [[-10, 3.6], [10, 3.2], [-10, -.6], [10.1, -2.4], [-8, -5.6], [8, -5.6]];
+const NICK = { glimfox: ['Nia', 'Pip', 'Juno', 'Miso'], wisp: ['Lumi', 'Glim', 'Soot', 'Flick'], puffkin: ['Otto', 'Bibi', 'Wafer', 'Kiko'], crab: ['Pinch', 'Coral', 'Dash', 'Nori'], mosshop: ['Tuft', 'Clover', 'Hazel', 'Mochi'], frog: ['Bubu', 'Pebble', 'Fizz', 'Lily'] };
+const MOOD = { sleep: ['\ud83d\ude34', 'sleepy'], sad: ['\ud83d\ude22', 'sad'], shy: ['\ud83d\ude33', 'startled'], cheer: ['\ud83e\udd29', 'cheering'], happy: ['\ud83d\ude0a', 'happy'], pet: ['\ud83e\udd70', 'loved'], giggle: ['\ud83d\ude06', 'ticklish'], eat: ['\ud83d\ude0b', 'yummy'], eatgo: ['\ud83d\ude0b', 'hungry'], notice: ['\ud83d\ude2e', 'curious'], stare: ['\ud83e\udd14', 'curious'], held: ['\ud83d\ude2f', 'wheee'], fly: ['\ud83d\ude2f', 'wheee'], dizzy: ['\ud83d\ude35', 'dizzy'], walk: ['\ud83d\ude42', 'exploring'], hop: ['\ud83d\ude2e', 'startled'] };
+const HUD = 'header, button, .btn, .hand-me .card, .actionbox, .prompt, .chainbox, .evbar, .toast, .r3-lab, .r3-hint, .popover, .sd-banner';
+const coarse = () => matchMedia('(pointer: coarse)').matches;
 const onArena = (x, z) => Math.abs(x) < HALF_W + .25 && Math.abs(z) < HALF_D + .25;
 const now = () => Date.now();
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -23,14 +29,14 @@ const angle = d => Math.atan2(Math.sin(d), Math.cos(d));
 
 export function makeCreatures(ctx, hooks) {
   const group = new THREE.Group(), R = rng(41);
-  const look = { rim: { value: new THREE.Color('#a8c0ff') }, self: { value: 0 } };
+  const look = { rim: { value: new THREE.Color('#a8c0ff') }, self: { value: 0 }, pop: { value: 1.35 } };
   const cr = [], snacks = [], cache = new Map();
   const ambient = makeAmbient(group);
-  let biome = '', accent = '', tier = -1, envGroup = null, simT = 0, lastAct = 0, ballo = null, seed = 1, role = 'solo', seq = 0, snId = 0, cidSeq = -1, spotT = 0, camKey = '', fitKey = '', obstacles = [], obstacleN = 0;
+  let biome = '', accent = '', tier = -1, envGroup = null, simT = 0, lastAct = 0, hudT = 0, lodFull = false, seed = 1, role = 'solo', seq = 0, snId = 0, cidSeq = -1, spotT = 0, camKey = '', fitKey = '', obstacles = [], obstacleN = 0;
   const staticCost = new Uint8Array(NC), cardBlock = new Uint8Array(NC), spots = new Int32Array(NC);
   let nSpots = 0;
   const intentCbs = [], localCbs = [], snaps = [];
-  const stats = { pets: 0, fed: 0, cheers: 0, flinches: 0, curious: 0, intents: 0, applied: 0 };
+  const stats = { pets: 0, fed: 0, cheers: 0, flinches: 0, curious: 0, intents: 0, applied: 0, thrown: 0, tickles: 0, rings: 0, visits: 0 };
   const V = new THREE.Vector3(), V2 = new THREE.Vector3(), Ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 
   /* ---------- ground and grid ---------- */
@@ -39,6 +45,7 @@ export function makeCreatures(ctx, hooks) {
   const cellX = i => BND.x0 + (i % NX + .5) * CELL, cellZ = i => BND.z0 + ((i / NX | 0) + .5) * CELL;
   const walkable = i => staticCost[i] < 255 && !cardBlock[i];
   const free = (x, z) => x > BND.x0 && x < BND.x1 && z > BND.z0 && z < BND.z1 && walkable(cellOf(x, z));
+  const solid = (x, z) => staticCost[cellOf(x, z)] >= 255;   // rock, trunk, cliff (cards are handled separately)
   function buildStatic() {
     obstacles = [[-HALF_W - .6, -HALF_D - .6, 1.05], [HALF_W + .6, -HALF_D - .6, 1.05], [-HALF_W - .5, HALF_D + .5, .5], [HALF_W + .5, HALF_D + .5, .5]];
     // rocks and trees of the landscape (read from the instanced meshes), rune stones and ruin pillars
@@ -76,20 +83,32 @@ export function makeCreatures(ctx, hooks) {
   /* ---------- visible perches around the board ---------- */
   function screen(x, y, z, o) { V.set(x, y, z).project(ctx.camera); o.x = (V.x + 1) / 2 * ctx.w; o.y = (1 - V.y) / 2 * ctx.h; return o; }
   const sa = { x: 0, y: 0 }, sb = { x: 0, y: 0 };
-  function visible(x, z, deep) {
-    const g = ground(x, z); screen(x, g + .25, z, sa); screen(x, g + .95, z, sb);
-    if (sa.x < 52 || sa.x > ctx.w - 52 || sb.y < 50 || sa.y > ctx.h - 8) return false;
+  let hud = [], cardScr = [];
+  // screen rects of the HUD (buttons, hand, labels) and of the cards on the board
+  function readHud() {
+    hud = []; const max = ctx.w * ctx.h * .4;
+    for (const el of document.querySelectorAll(HUD)) { if (el.closest('.bd3d, .r3-tag')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.width * r.height > max || r.bottom < 0 || r.top > ctx.h || getComputedStyle(el).visibility === 'hidden') continue; hud.push([r.left, r.top, r.right, r.bottom]); }
+    cardScr = cardRects.map(c => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { screen(c[0] + i * c[2], .05, c[1] + j * c[3], sa); x0 = Math.min(x0, sa.x); x1 = Math.max(x1, sa.x); y0 = Math.min(y0, sa.y); y1 = Math.max(y1, sa.y); } return [x0, y0, x1, y1]; });
+  }
+  // screen box of a creature of height h / radius r standing at (x, z)
+  function bodyRect(x, z, h = 1.4, r = .55) { const g = ground(x, z); screen(x, g, z, sa); screen(x, g + h, z, sb); const foot = sa.y, cx = sa.x, top = sb.y; screen(x + r, g, z, sa); const w = Math.abs(sa.x - cx); return [cx - w, top, cx + w, foot]; }
+  const overlap = (a, list, m = 0) => list.some(b => a[0] < b[2] + m && a[2] > b[0] - m && a[1] < b[3] + m && a[3] > b[1] - m);
+  const sizeOf = c => c ? [c.rig.height * c.scale * (c.rig.walk === 'float' ? 1.1 : 1), c.rig.radius * c.scale * 1.4] : [coarse() ? 1.8 : 1.55, coarse() ? .7 : .6];
+  // deep: also clear of the HUD and the cards (for perches)
+  function visible(x, z, deep, c) {
+    const [h, r] = sizeOf(c), a = bodyRect(x, z, h, r);
+    if (a[0] < 2 || a[2] > ctx.w - 2 || a[1] < 2 || a[3] > ctx.h - 4) return false;
     if (!deep) return true;
-    // not covered by the hand (which grows and shrinks) or by buttons and panels
-    if (sa.y > ctx.safeBottom - 4 && Math.abs(sa.x - ctx.w / 2) < ctx.w * .29) return false;
-    const w = Math.min(46, ctx.w * .03);
-    for (const p of [sa, sb]) for (const dx of [-w, 0, w]) { const el = document.elementFromPoint(p.x + dx, p.y); if (el && el.closest && el.closest('.hand-me, button, .action, .evbar, .r3-tray, header, .chainbox')) return false; }
-    return true;
+    if (a[3] > ctx.safeBottom - 4 && Math.abs((a[0] + a[2]) / 2 - ctx.w / 2) < ctx.w * .29) return false;   // the hand grows and shrinks
+    return !overlap(a, hud, 4) && !overlap(a, cardScr, -6);
   }
   function buildSpots() {
     nSpots = 0; if (!ctx.w) return;
-    for (let k = 1; k < NZ - 1; k += 2) for (let j = 1; j < NX - 1; j += 2) { const i = j + NX * k; if (staticCost[i] !== 1 || cardBlock[i]) continue; const x = cellX(i), z = cellZ(i); if (visible(x, z, true)) spots[nSpots++] = i; }
-    if (!nSpots) for (let k = 1; k < NZ - 1; k += 2) for (let j = 1; j < NX - 1; j += 2) { const i = j + NX * k; if (staticCost[i] === 1 && !cardBlock[i] && visible(cellX(i), cellZ(i), false)) spots[nSpots++] = i; }
+    readHud();
+    // paths prefer ground that can be seen (not behind the hand or the header)
+    for (let i = 0; i < NC; i++) if (staticCost[i] === 1 || staticCost[i] === 5) { const x = cellX(i), z = cellZ(i), g = ground(x, z); screen(x, g + .6, z, sa); staticCost[i] = sa.x < 30 || sa.x > ctx.w - 30 || sa.y < 70 || sa.y > ctx.h - 20 || (sa.y > ctx.safeBottom && Math.abs(sa.x - ctx.w / 2) < ctx.w * .3) ? 5 : 1; }
+    for (let k = 1; k < NZ - 1; k += 2) for (let j = 1; j < NX - 1; j += 2) { const i = j + NX * k; if (staticCost[i] > 5 || cardBlock[i]) continue; const x = cellX(i), z = cellZ(i); if (visible(x, z, true)) spots[nSpots++] = i; }
+    if (nSpots < 6) for (let k = 1; k < NZ - 1; k += 2) for (let j = 1; j < NX - 1; j += 2) { const i = j + NX * k; if (staticCost[i] <= 5 && !cardBlock[i] && visible(cellX(i), cellZ(i), false) && !overlap(bodyRect(cellX(i), cellZ(i)), hud)) spots[nSpots++] = i; }
     // homes: distinct perches, the player's side first
     const used = [];
     cr.forEach((c, n) => {
@@ -99,8 +118,33 @@ export function makeCreatures(ctx, hooks) {
       c.hx = cellX(best); c.hz = cellZ(best); used.push([c.hx, c.hz]);
       // a new creature (or a new landscape) starts on its perch; one stranded out of sight walks back
       if (c.fresh) { c.x = c.hx; c.z = c.hz; c.gy = ground(c.x, c.z); c.tx = c.x; c.tz = c.z; c.yaw = Math.atan2(-c.x, 8 - c.z); c.fresh = false; }
-      else if (role !== 'guest' && c.st === 'idle' && !visible(c.x, c.z, false) && route(c, c.hx, c.hz)) setSt(c, 'walk', 12);
+      else if (role !== 'guest' && c.st === 'idle' && !c.visit && !visible(c.x, c.z, true, c) && route(c, c.hx, c.hz)) setSt(c, 'walk', 12);
     });
+  }
+  // a resting creature must never sit on a button: walk home, or pop over there if no path leads out
+  function clearHud() {
+    readHud();
+    for (const c of cr) {
+      if (role === 'guest' || !(c.st === 'idle' || c.st === 'stare' || c.st === 'sleep' || c.st === 'sad')) continue;
+      const a = bodyRect(c.x, c.z, ...sizeOf(c));
+      if (!overlap(a, hud) && visible(c.x, c.z, false, c)) { c.covered = 0; continue; }
+      c.visit = 0; if (++c.covered === 1 && visible(c.hx, c.hz, true, c) && route(c, c.hx, c.hz)) { setSt(c, 'walk', 8); c.hurry = 1.7; continue; }
+      const i = nearSpot(c.x, c.z, c); if (i >= 0) { puff(c); c.x = cellX(i); c.z = cellZ(i); c.hx = c.x; c.hz = c.z; c.gy = ground(c.x, c.z); puff(c); c.covered = 0; setSt(c, 'idle', 2); }
+    }
+  }
+  // nearest perch (visible, clear of buttons and cards)
+  function nearSpot(x, z, me) { let best = -1, bd = 1e9; for (let s = 0; s < nSpots; s++) { const i = spots[s], d = (cellX(i) - x) ** 2 + (cellZ(i) - z) ** 2; if (d < bd && !cardBlock[i] && !(me && crowded(me, cellX(i), cellZ(i)))) { bd = d; best = i; } } return best; }
+  // a toy off screen or under a button would be lost
+  function lost(x, z, y = 0) { screen(x, ground(x, z) + y + .2, z, sa); return sa.x < 24 || sa.x > ctx.w - 24 || sa.y < 60 || sa.y > ctx.h - 16 || hud.some(b => sa.x > b[0] - 18 && sa.x < b[2] + 18 && sa.y > b[1] - 18 && sa.y < b[3] + 18); }
+  const puff = c => ctx.parts.burst(hooks.now(), c.x, c.gy + .5, c.z, [200, 225, 255], 10, { speed: 1, size: .1 });
+  // now and then a creature strolls onto an empty part of the arena (never onto cards)
+  function visitSpot(c) {
+    for (let t = 0; t < 60; t++) {
+      const x = rand(-HALF_W + .8, HALF_W - .8), z = rand(-HALF_D + .8, HALF_D - .4), i = cellOf(x, z);
+      if (!walkable(i) || cardRects.some(r => Math.abs(x - r[0]) < r[2] + .8 && Math.abs(z - r[1]) < r[3] + .8) || crowded(c, x, z) || !visible(x, z, true, c)) continue;
+      return i;
+    }
+    return -1;
   }
   function wanderSpot(c) {
     for (let t = 0; t < 24 && nSpots; t++) { const i = spots[Math.random() * nSpots | 0], x = cellX(i), z = cellZ(i), d = (x - c.hx) ** 2 + (z - c.hz) ** 2; if (d < (t < 18 ? 7 : 40) && !cardBlock[i] && !crowded(c, x, z)) return i; }
@@ -152,25 +196,25 @@ export function makeCreatures(ctx, hooks) {
   function spawn() {
     const want = wantKinds(), key = tier + '|' + want.map(w => w[0] + (w[1] || '')).join();
     if (key === fitKey) return; fitKey = key;
-    for (const c of cr) { group.remove(c.holder); } cr.length = 0;
+    for (const c of cr) { group.remove(c.holder); dropStars(c); } cr.length = 0; if (!want.length) toys.clear();
     want.forEach(([kind, alt], i) => {
       const ck = kind + '|' + (alt || 0) + '|' + tier; let rig = cache.get(ck); if (!rig) { rig = buildCreature(kind, tier, look, alt); rig.seedPos = rig.root.position.clone(); cache.set(ck, rig); }
       const holder = new THREE.Group(), shadow = new THREE.Mesh(shadowGeo, shadowMat); holder.add(rig.root); holder.add(shadow); shadow.renderOrder = 3; group.add(holder);
-      const scale = (matchMedia('(pointer: coarse)').matches ? 1.45 : 1.38) * (alt ? .82 : 1);
-      rig.root.scale.setScalar(scale);
+      const scale = (coarse() ? 1.8 : 1.5) * (alt ? .82 : 1);
+      rig.root.scale.setScalar(scale); rig.root.rotation.order = 'YXZ';
       const a = ANCHORS[i % ANCHORS.length], at = nearestFree(a[0], a[1]), pose = makePose(); pose.seed = i * 2.17;
-      cr.push({ i, kind, alt: alt || 0, rig, holder, shadow, scale, pose, id: classicId(i), name: NAMES[kind], x: cellX(at), z: cellZ(at), y: 0, gy: 0, vy: 0, yaw: Math.atan2(-cellX(at), -cellZ(at) + 6), st: 'idle', t: 1 + i * .7, tx: cellX(at), tz: cellZ(at), hx: a[0], hz: a[1], path: new Int32Array(64), pn: 0, pi: 0, lookX: 0, lookZ: 8, lkT: 0, vxz: 0, vzz: 0, stepT: 0, petUntil: 0, taps: 0, tapT: 0, snack: null, emT: 0, jx: 0, jz: 0, jt: 1, jx0: 0, jz0: 0, fresh: true });
+      cr.push({ i, kind, alt: alt || 0, rig, holder, shadow, scale, pose, id: classicId(i), name: NAMES[kind], x: cellX(at), z: cellZ(at), y: 0, gy: 0, vy: 0, yaw: Math.atan2(-cellX(at), -cellZ(at) + 6), st: 'idle', t: 1 + i * .7, tx: cellX(at), tz: cellZ(at), hx: a[0], hz: a[1], path: new Int32Array(64), pn: 0, pi: 0, lookX: 0, lookZ: 8, lkT: 0, vxz: 0, vzz: 0, stepT: 0, petUntil: 0, taps: 0, tapT: 0, snack: null, emT: 0, jx: 0, jz: 0, jt: 1, jx0: 0, jz0: 0, fresh: true, covered: 0, shells: 8 });
     });
     spotT = 0;
   }
-  const shadowTex = (() => { const cv = canvas(64, 64), g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(cv); })();
+  const shadowTex = (() => { const cv = canvas(64, 64), g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(0,0,0,.78)'); gr.addColorStop(.5, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return canvasTex(cv); })();
   const shadowGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
 
   function setSt(c, st, t = 0) { if (c.st !== st) { c.pose.cT = 0; c.emT = 0; } c.st = st; c.t = t; if (st !== 'walk' && st !== 'eatgo') { c.pn = 0; } }
   const wake = c => { if (c.st === 'sleep') { setSt(c, 'idle', 1); c.pose.sqv += 1.5; } };
   const wakeAll = () => { for (const c of cr) wake(c); };
   const lookAt = (c, x, z, dur = 2) => { c.lookX = x; c.lookZ = z; c.lkT = dur; };
-  const busy = c => c.st === 'eat' || c.st === 'eatgo' || c.st === 'notice' || c.st === 'pet' || c.st === 'hop';
+  const busy = c => c.st === 'eat' || c.st === 'eatgo' || c.st === 'notice' || c.st === 'pet' || c.st === 'hop' || c.st === 'held' || c.st === 'fly';
   function cheer(c, delay) { if (busy(c)) return; setSt(c, 'cheer', 1.5 + delay); c.noSnd = delay; }
   // jump clear when a card is put where a creature stands
   function flee(c) { const i = nearestFree(c.x, c.z); c.jx0 = c.x; c.jz0 = c.z; c.jx = cellX(i); c.jz = cellZ(i); c.jt = 0; setSt(c, 'hop', .42); }
@@ -192,20 +236,22 @@ export function makeCreatures(ctx, hooks) {
   function think(c, dt) {
     const idleFor = simT - lastAct;
     c.pose.speed = 0; c.pose.turn = 0;
-    if (c.st !== 'hop' && !free(c.x, c.z) && cardBlock[cellOf(c.x, c.z)]) flee(c);
+    if (c.st !== 'hop' && !airborne(c) && !free(c.x, c.z) && cardBlock[cellOf(c.x, c.z)]) flee(c);
     switch (c.st) {
       case 'idle': {
         c.t -= dt;
         if (idleFor > 45 + c.i * 4) { setSt(c, 'sleep'); break; }
         if (c.t <= 0) {
-          if (ballo && !ballo.held && Math.hypot(ballo.vx, ballo.vz) < 2 && Math.random() < .45 && route(c, ballo.x, ballo.z)) { setSt(c, 'walk', 8); c.toy = 1; break; }
+          if (c.visit) { c.visit = 0; if (route(c, c.hx, c.hz)) { setSt(c, 'walk', 12); break; } }
+          const toy = Math.random() < .4 ? pickToy(c) : null; if (toy && route(c, toy.x, toy.z)) { setSt(c, 'walk', 8); c.toy = toy; break; }
+          if (Math.random() < .14) { const v = visitSpot(c); if (v >= 0 && route(c, cellX(v), cellZ(v))) { setSt(c, 'walk', 14); c.visit = 1; stats.visits++; break; } }
           const i = wanderSpot(c); c.t = rand(2.5, 7);
           if (i >= 0 && Math.random() < .65 && route(c, cellX(i), cellZ(i))) setSt(c, 'walk', 9);
           else { if (Math.random() < .25) { lookAt(c, c.x + rand(-4, 4), c.z + rand(-1, 4), 1.6); } if (Math.random() < .07) sound(c.rig.voice, c, .2); }
         }
         break;
       }
-      case 'walk': { c.t -= dt; const arrived = walk(c, dt, c.hurry || 1); if (c.toy && ballo && Math.hypot(ballo.x - c.x, ballo.z - c.z) < .75) { kick(ballo.x - c.x, ballo.z - c.z, rand(2.5, 4)); c.toy = 0; c.pose.sqv += 2.5; sound(c.rig.voice, c, .35); setSt(c, 'happy', .8); break; } if (arrived || c.t <= 0) { c.hurry = 0; c.toy = 0; setSt(c, 'idle', rand(1.5, 4)); } break; }
+      case 'walk': { c.t -= dt; const arrived = walk(c, dt, c.hurry || 1); if (c.toy && toys.list.includes(c.toy) && Math.hypot(c.toy.x - c.x, c.toy.z - c.z) < .6 + c.toy.d.r) { playWith(c, c.toy); c.toy = null; break; } if (arrived || c.t <= 0) { c.hurry = 0; c.toy = null; setSt(c, 'idle', c.visit ? rand(3, 6) : rand(1.5, 4)); } break; }
       case 'cheer': { c.t -= dt; if (c.noSnd > 0) { c.noSnd -= dt; if (c.noSnd <= 0) { sound(c.rig.voice, c, .4); ctx.parts.burst(hooks.now(), c.x, head(c) - .2, c.z, [255, 216, 120], 14, { speed: 1.4, size: .11 }); } } if (c.t <= 0) setSt(c, 'idle', rand(1, 3)); break; }
       case 'stare': case 'notice': case 'sad': case 'happy': {
         c.t -= dt; if (c.t <= 0) { if (c.st === 'notice' && c.snack && c.snack.bites > 0 && route(c, c.snack.x, c.snack.z)) { setSt(c, 'eatgo', 9); } else setSt(c, 'idle', rand(1, 3)); } break;
@@ -225,8 +271,56 @@ export function makeCreatures(ctx, hooks) {
       }
       case 'sleep': { c.emT -= dt; if (c.emT <= 0) { c.emT = 1.3; emote('z', c.x + .25, head(c) - .2, c.z, .24, 2.2); } if (idleFor < 1) wake(c); break; }
       case 'hop': { c.jt = Math.min(1, c.jt + dt / .42); c.x = c.jx0 + (c.jx - c.jx0) * c.jt; c.z = c.jz0 + (c.jz - c.jz0) * c.jt; if (c.jt >= 1) setSt(c, 'stare', .8); break; }
+      case 'giggle': { c.t -= dt; c.emT -= dt; if (c.emT <= 0) { c.emT = .4; emote('note', c.x + rand(-.25, .25), head(c) - .15, c.z, .28, 1); } if (c.t <= 0) setSt(c, 'happy', 1); break; }
+      case 'held': {
+        if (c.remote) { if (now() - c.remote.t > 900) { c.remote = null; launch(c, 0, 0, .5); break; } c.x += (c.remote.x - c.x) * Math.min(1, dt * 14); c.z += (c.remote.z - c.z) * Math.min(1, dt * 14); }
+        c.y += (1.15 - c.y) * Math.min(1, dt * 10); break;
+      }
+      case 'fly': flyStep(c, dt); break;
+      case 'dizzy': { c.t -= dt; if (c.t <= 0) setSt(c, 'idle', 1.5); break; }
       default: setSt(c, 'idle', 1);
     }
+  }
+
+  /* ---------- pick up and throw ---------- */
+  const airborne = c => c.st === 'held' || c.st === 'fly';
+  function pickUp(c) { lastAct = simT; wake(c); setSt(c, 'held'); c.snack = null; c.toy = null; c.visit = 0; c.petUntil = 0; c.vy = 0; c.remote = null; c.pose.sqv -= 2; sound('critter_squeak', c, .6); emote('!', c.x, head(c), c.z, .32, .8); }
+  function launch(c, vx, vz, vy) {
+    const sp = Math.hypot(vx, vz), cap = 7; if (sp > cap) { vx *= cap / sp; vz *= cap / sp; }
+    setSt(c, 'fly'); c.vx = vx; c.vz = vz; c.vy = vy != null ? vy : 2.4 + Math.min(cap, sp) * .22; c.thrown = Math.min(cap, sp); c.remote = null; c.bounced = 0; stats.thrown++; sound('critter_whirr', c, .5);
+  }
+  function flyStep(c, dt) {
+    c.vy -= 10 * dt; c.y += c.vy * dt;
+    const nx = clamp(c.x + c.vx * dt, BND.x0 + .4, BND.x1 - .4), nz = clamp(c.z + c.vz * dt, BND.z0 + .4, BND.z1 - .4);
+    if (c.y < .6 && solid(nx, nz) && !solid(c.x, c.z)) { c.vx *= -.5; c.vz *= -.5; } else { c.x = nx; c.z = nz; }
+    if (c.y > 0 || c.vy > 0) return;
+    c.y = 0;
+    // never land on a card or inside a rock: bounce on towards free ground
+    if (!free(c.x, c.z) && c.bounced++ < 4) { const j = nearestFree(c.x, c.z), dx = cellX(j) - c.x, dz = cellZ(j) - c.z; c.vy = 3; const air = .6; c.vx = dx / air; c.vz = dz / air; c.pose.sqv -= 2.5; sound('critter_thud', c, .25); return; }
+    if (!free(c.x, c.z)) { const j = nearestFree(c.x, c.z); c.x = cellX(j); c.z = cellZ(j); }
+    c.gy = ground(c.x, c.z); c.pose.sqv -= 3.5; sound('critter_thud', c, .4); ctx.parts.burst(hooks.now(), c.x, c.gy + .12, c.z, [230, 220, 190], 12, { speed: 1.2, size: .1 });
+    c.hx = visible(c.x, c.z, true, c) ? c.x : c.hx; if (c.hx === c.x) c.hz = c.z;
+    if (c.thrown > 4 || Math.random() < .15) { setSt(c, 'dizzy', 2.6); sound(c.rig.voice, c, .3, .8); } else { setSt(c, 'idle', 1.6); c.shakeT = .7; }
+  }
+
+  /* ---------- playing with toys ---------- */
+  function pickToy(c) { const l = toys.list.filter(t => !t.held && !t.mode && !t.on && t.y < .1 && Math.hypot(t.x - c.x, t.z - c.z) < 9); return l.length ? l[Math.random() * l.length | 0] : null; }
+  function playWith(c, t) {
+    const dx = t.x - c.x, dz = t.z - c.z, d = Math.hypot(dx, dz) || 1; c.pose.sqv += 2.5; sound(c.rig.voice, c, .35); setSt(c, 'happy', .8);
+    if (role === 'guest') return;
+    if (t.k === 'ball') toys.kick(t, dx / d * rand(3, 5), dz / d * rand(3, 5)); else if (t.k === 'coin') toys.flip(t); else if (t.k === 'die') toys.roll(t, 0, dx / d * 2.4, dz / d * 2.4);
+    else if (t.k === 'bell') toys.ring(t, .7, false); else if (t.k === 'chip') toys.kick(t, dx / d * 1.6, dz / d * 1.6, 2.6); else { tickle(c); toys.act(t); }
+  }
+  function tickle(c) { if (busy(c) || c.st === 'giggle' || airborne(c) || c.st === 'dizzy') return; wake(c); setSt(c, 'giggle', 2); c.pose.sqv += 2.5; stats.tickles++; lastAct = simT; sound(c.rig.voice, c, .6, 1.25); sound('critter_love', c, .35); }
+  // a held or drifting feather tickles whoever it touches
+  function feathers() { for (const t of toys.list) { if (t.k !== 'feather' || !(t.held || Math.hypot(t.vx, t.vz) > .4 || t.y > .1)) continue; for (const c of cr) if (Math.hypot(c.x - t.x, c.z - t.z) < .45 + c.rig.radius * c.scale) tickle(c); } }
+  function toyReact(kind, t) {
+    lastAct = simT; if (role === 'guest') return; wakeAll();
+    if (kind === 'ring') {
+      stats.rings++; cr.forEach((c, i) => { if (busy(c) || airborne(c)) return; lookAt(c, t.x, t.z, 4); emote('!', c.x, head(c), c.z, .3, 1); const a = i / cr.length * 6.28 + .6; if (route(c, t.x + Math.cos(a) * 1.25, t.z + Math.sin(a) * 1.1)) { setSt(c, 'walk', 16); c.hurry = 2.4; } else setSt(c, 'stare', 2); });
+      if (cr[0]) sound(cr[0].rig.voice, cr[0], .35);
+    } else if (kind === 'rolled') cr.forEach((c, i) => { if (busy(c) || airborne(c) || Math.hypot(c.x - t.x, c.z - t.z) > 7) return; lookAt(c, t.x, t.z, 2); if (t.val === 6) cheer(c, i * .15); else if (t.val === 1) setSt(c, 'sad', 1.4); else setSt(c, 'stare', 1.2); });
+    else for (const c of cr) { if (busy(c) || airborne(c) || Math.hypot(c.x - t.x, c.z - t.z) > 6) continue; lookAt(c, t.x, t.z, 2); if (c.st === 'idle') setSt(c, 'stare', 1.5); }
   }
 
   function place(c, dt) {
@@ -236,17 +330,42 @@ export function makeCreatures(ctx, hooks) {
     const rel = angle(Math.atan2(lx - c.x, lz - c.z) - c.yaw);
     p.lookT = clamp(rel, -.9, .9); p.pitchT = c.lkT > 0 ? .05 : -.16;
     // resting creatures turn their body towards the player / point of interest
-    if (c.st !== 'walk' && c.st !== 'eatgo' && c.st !== 'sleep' && c.st !== 'eat' && c.st !== 'hop' && role !== 'guest') { if (Math.abs(rel) > .55) { const s = clamp(rel, -dt * 2.6, dt * 2.6); c.yaw += s; p.turn = s * 20; } }
+    if (c.st !== 'walk' && c.st !== 'eatgo' && c.st !== 'sleep' && c.st !== 'eat' && c.st !== 'hop' && c.st !== 'fly' && c.st !== 'dizzy' && role !== 'guest') { if (Math.abs(rel) > .55) { const s = clamp(rel, -dt * 2.6, dt * 2.6); c.yaw += s; p.turn = s * 20; } }
+    if (c.y > 0 && !airborne(c) && role !== 'guest') c.y = Math.max(0, c.y - dt * 6);
     const lift = animate(rig, p, dt, simT) + (c.st === 'hop' ? Math.sin(c.jt * Math.PI) * .9 : 0);
     const gy = ground(c.x, c.z); c.gy += (gy - c.gy) * Math.min(1, dt * 14); if (dt >= .5) c.gy = gy;
-    c.holder.position.set(c.x, c.gy, c.z); rig.root.position.y = (lift + c.y) * c.scale; rig.root.rotation.y = c.yaw;
+    c.holder.position.set(c.x, c.gy, c.z); rig.root.position.y = lift * c.scale + c.y; rig.root.rotation.y = c.yaw;
+    // dangling, tumbling through the air, shaking it off after the landing
+    let tilt = 0; if (c.st === 'held') tilt = Math.sin(simT * 7.5 + c.i) * .2; else if (c.st === 'fly') tilt = clamp(-c.vx * .09, -.6, .6); else if (c.st === 'dizzy') tilt = Math.sin(simT * 5) * .13;
+    if (c.shakeT > 0) { c.shakeT -= dt; tilt = Math.sin(c.shakeT * 48) * .22 * Math.min(1, c.shakeT * 2); }
+    rig.root.rotation.z = tilt;
+    dizzyStars(c);
     // plant the feet on sloped ground
     if (rig.walk !== 'float') { const s = Math.sin(c.yaw) * c.scale, co = Math.cos(c.yaw) * c.scale; for (let i = 0; i < rig.legs.length; i++) { const l = rig.legs[i], x = c.x + l.x * co + l.z * s, z = c.z - l.x * s + l.z * co; l.ground = clamp((ground(x, z) - gy) / c.scale, -.09, .09); } }
-    const r = rig.radius * 2.1 * c.scale * (1 - Math.min(.45, lift * .6)); c.shadow.position.y = .03; c.shadow.scale.set(r, 1, r);
+    const r = rig.radius * 2.6 * c.scale * (1 - Math.min(.5, lift * .6 + c.y * .3)); c.shadow.position.y = .045; c.shadow.scale.set(r, 1, r);
     if (c.st === 'walk' || c.st === 'eatgo') { c.stepT -= dt; if (c.stepT <= 0 && rig.walk !== 'float') { c.stepT = rig.walk === 'hop' ? .8 : .36; sound('critter_pad', c, .1); } }
   }
 
-  /* ---------- snacks and ball ---------- */
+  /* ---------- dizzy stars and level of detail ---------- */
+  const starTex = glyph(g => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 11 : 27; g[i ? 'lineTo' : 'moveTo'](32 + Math.cos(a) * r, 32 + Math.sin(a) * r); } g.closePath(); g.fillStyle = '#ffe14a'; g.strokeStyle = '#7a4c00'; g.lineWidth = 5; g.stroke(); g.fill(); });
+  const starMat = new THREE.SpriteMaterial({ map: starTex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  function dizzyStars(c) {
+    const on = c.st === 'dizzy';
+    if (on && !c.stars) { c.stars = [0, 1, 2].map(() => { const s = new THREE.Sprite(starMat); s.renderOrder = 25; s.scale.setScalar(.3); ctx.parts.scene.add(s); return s; }); }
+    if (!c.stars) return;
+    c.stars.forEach((s, i) => { s.visible = on; const a = simT * 4.5 + i * 2.094; s.position.set(c.x + Math.cos(a) * .5, head(c) + .02 + Math.sin(a * 2) * .06, c.z + Math.sin(a) * .3); });
+  }
+  const dropStars = c => { if (c.stars) { for (const s of c.stars) ctx.parts.scene.remove(s); c.stars = null; } };
+  // fur shells only as dense as the creature is big on screen (they are by far the most triangles)
+  function lod(c) {
+    if (!c.rig.shells.length) return;
+    screen(c.x, c.gy, c.z, sa); screen(c.x, c.gy + c.rig.height * c.scale, c.z, sb); const px = Math.abs(sa.y - sb.y);
+    const n = lodFull ? 8 : Math.min(coarse() ? 3 : 8, px > 260 ? 8 : px > 150 ? 5 : px > 60 ? 3 : 2);
+    if (n === c.shells) return; c.shells = n;
+    for (const s of c.rig.shells) { s.mesh.count = n; s.mesh.geometry = lodFull ? s.fine : s.coarse; s.uniform.value = n; }
+  }
+
+  /* ---------- snacks ---------- */
   const SNACK_COL = { cookie: [220, 160, 80], berry: [240, 70, 100], star: [255, 220, 90] };
   const std = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .6, emissive: color, emissiveIntensity: .18 }, o));
   const geoCookie = new THREE.CylinderGeometry(.27, .29, .11, 18), geoChip = new THREE.SphereGeometry(.05, 8, 6), geoBerry = new THREE.SphereGeometry(.15, 16, 12), geoLeaf = new THREE.SphereGeometry(.1, 8, 6);
@@ -267,7 +386,7 @@ export function makeCreatures(ctx, hooks) {
     const s = { id: ++snId, x, z, k: kind, y: fromY, vy: 0, bites: 3, life: 40, mesh: snackMesh(kind), landed: false, pred: role === 'guest' && !remote ? now() : 0 }; group.add(s.mesh); s.mesh.position.set(x, ground(x, z) + fromY, z); snacks.push(s);
     lastAct = simT; wakeAll();
     if (role !== 'guest') {
-      cr.filter(c => c.st !== 'eat' && c.st !== 'eatgo' && c.st !== 'notice' && c.st !== 'hop').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).forEach((c, n) => {
+      cr.filter(c => c.st !== 'eat' && c.st !== 'eatgo' && c.st !== 'notice' && c.st !== 'hop' && c.st !== 'held' && c.st !== 'fly').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).forEach((c, n) => {
         lookAt(c, x, z, 2.5); if (n < 2) { c.snack = s; setSt(c, 'notice', .45 + n * .35); emote('!', c.x, head(c), c.z, .34, 1); sound('critter_notice', c, .45); } else setSt(c, 'stare', 1.8);
       });
     }
@@ -279,27 +398,7 @@ export function makeCreatures(ctx, hooks) {
       if (role !== 'guest') s.life -= dt; const k = (.55 + s.bites * .15) * Math.min(1, Math.max(0, s.life) / 2); s.mesh.position.set(s.x, ground(s.x, s.z) + s.y, s.z); s.mesh.scale.setScalar(Math.max(.001, k)); const c = s.mesh.children[0]; if (c && c.userData.spin) c.rotation.y = simT * 2;
       if (s.bites <= 0 || s.life <= 0) removeSnack(s); }
   }
-  const ballTex = (() => { const cv = canvas(128, 64), g = cv.getContext('2d'); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fff3df' : '#f0505c'; g.fillRect(i * 16, 0, 16, 64); } g.fillStyle = '#ffd23a'; g.fillRect(0, 0, 128, 10); g.fillRect(0, 54, 128, 10); return canvasTex(cv); })();
-  const ballGeo = new THREE.SphereGeometry(.3, 28, 20), ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: .35 });
-  function addBall(x, z, o = {}) {
-    if (ballo) { ballo.x = x; ballo.z = z; return ballo; }
-    const i = cellOf(x, z); if (!walkable(i)) { const j = nearestFree(x, z); x = cellX(j); z = cellZ(j); }
-    const mesh = new THREE.Mesh(ballGeo, ballMat), shadow = new THREE.Mesh(shadowGeo, shadowMat); shadow.scale.set(.75, 1, .75); group.add(mesh, shadow);
-    ballo = { id: o.id != null ? o.id : role === 'guest' ? 0 : ++snId, cid: o.cid || 0, x, z, y: 1.8, vx: o.vx || 0, vz: o.vz || 0, vy: 0, mesh, shadow, born: now(), held: false }; lastAct = simT; sound('toy_pop', ballo, .35); return ballo;
-  }
-  function removeBall() { if (!ballo) return; group.remove(ballo.mesh, ballo.shadow); ballo = null; }
-  function kick(dx, dz, sp) { const b = ballo; if (!b) return; const d = Math.hypot(dx, dz) || 1; b.vx = dx / d * sp; b.vz = dz / d * sp; b.vy = 2.2; sound('toy_ball', b, .5); }
-  function stepBall(dt) {
-    const b = ballo; if (!b) return; const px = b.x, pz = b.z;
-    if (role !== 'guest') {
-      b.vy -= 9.5 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; if (b.vy < -1.2) { sound('toy_ball', b, .3); b.vy *= -.62; } else b.vy = 0; }
-      const f = Math.exp(-dt * (b.y > 0 ? .2 : .9)); b.vx *= f; b.vz *= f;
-      const nx = b.x + b.vx * dt; if (free(nx, b.z)) b.x = nx; else b.vx *= -.7;
-      const nz = b.z + b.vz * dt; if (free(b.x, nz)) b.z = nz; else b.vz *= -.7;
-      if (!free(b.x, b.z)) { const j = nearestFree(b.x, b.z); b.x = cellX(j); b.z = cellZ(j); }
-    }
-    b.mesh.position.set(b.x, ground(b.x, b.z) + .3 + b.y, b.z); b.mesh.rotation.x += (b.z - pz) / .3; b.mesh.rotation.z -= (b.x - px) / .3; b.shadow.position.set(b.x, ground(b.x, b.z) + .04, b.z);
-  }
+  const toys = makeToys({ group, ctx, hooks, ground, solid, lost: (x, z, y) => lost(x, z, y), spot: (x, z) => { const i = nearSpot(x, z); return i < 0 ? null : [cellX(i), cellZ(i)]; }, nearestFree, cellX, cellZ, BND, shadowGeo, shadowMat, coarse, screen, role: () => role, cardRects: () => cardRects, sound: (n, o, I) => sound(n, o, I), react: toyReact, toCan: (x, z) => toCan(x, z), fromCan: (a, b) => fromCan(a, b), vel: (x, z) => vel(x, z) });
 
   /* ---------- sync (format of src/toys.js) ---------- */
   const toCan = (x, z) => { const a = (x - BND.x0) / (BND.x1 - BND.x0), b = (z - BND.z0) / (BND.z1 - BND.z0); return role === 'guest' ? [1 - a, 1 - b] : [a, b]; };
@@ -311,9 +410,9 @@ export function makeCreatures(ctx, hooks) {
   const say = (t, x, z, extra) => { const p = toCan(x, z), it = Object.assign({ t, x: r3(p[0]), y: r3(p[1]) }, extra); intent(it); local(Object.assign({}, it)); };
   function snapshot() {
     const S = { v: 2, r: seed, t: Math.round(performance.now()), c: [], s: [], y: [] };
-    cr.forEach((c, i) => { const p = toCan(c.x, c.z), v = vel(c.vxz, c.vzz), e = [i, q(p[0]), q(p[1]), Math.round((c.st === 'hop' ? Math.sin(c.jt * Math.PI) * .9 : 0) * 100), Math.round(v[0] * 100), Math.round(v[1] * 100), Math.max(0, ST.indexOf(c.st)), 0]; if (c.lkT > 0) { const l = toCan(c.lookX, c.lookZ); e.push(q(l[0]), q(l[1])); } S.c.push(e); });
+    cr.forEach((c, i) => { const p = toCan(c.x, c.z), v = vel(c.vxz, c.vzz), e = [i, q(p[0]), q(p[1]), Math.round((c.st === 'hop' ? Math.sin(c.jt * Math.PI) * .9 : c.y) * 100), Math.round(v[0] * 100), Math.round(v[1] * 100), Math.max(0, ST.indexOf(c.st)), 0]; if (c.lkT > 0) { const l = toCan(c.lookX, c.lookZ); e.push(q(l[0]), q(l[1])); } S.c.push(e); });
     for (const s of snacks) if (s.bites > 0) { const p = toCan(s.x, s.z); S.s.push([s.id, SK.indexOf(s.k), q(p[0]), q(p[1]), s.bites]); }
-    if (ballo) { const b = ballo, p = toCan(b.x, b.z), v = vel(b.vx, b.vz), e = [b.id, BALL, q(p[0]), q(p[1]), Math.round(b.y * 100), Math.round(v[0] * 100), Math.round(v[1] * 100)]; if (b.cid && now() - b.born < 3000) e.push(0, b.cid); S.y.push(e); }
+    toys.snapshot(S);
     return S;
   }
   function applySnapshot(s, tMs) { if (!s || s.v !== 2 || !Array.isArray(s.c)) return false; snaps.push({ t: tMs == null ? now() : +tMs, s, fresh: true }); while (snaps.length > 6) snaps.shift(); if (s.r) seed = s.r; return true; }
@@ -321,12 +420,13 @@ export function makeCreatures(ctx, hooks) {
     if (!snaps.length) return;
     const rt = now() - 130; let a = snaps[0], b = null; for (let i = 0; i < snaps.length; i++) { if (snaps[i].t <= rt) a = snaps[i]; else { b = snaps[i]; break; } }
     if (b === a) b = null; const k = b ? clamp((rt - a.t) / Math.max(1, b.t - a.t), 0, 1) : 0, A = a.s, B = b && b.s;
-    for (const ea of A.c) { const c = cr[ea[0]]; if (!c) continue; let eb = ea; if (B) for (const z of B.c) if (z[0] === ea[0]) eb = z;
+    for (const ea of A.c) { const c = cr[ea[0]]; if (!c || (drag && drag.c === c) || c.own > now()) continue; let eb = ea; if (B) for (const z of B.c) if (z[0] === ea[0]) eb = z;
       const w = fromCan((ea[1] + (eb[1] - ea[1]) * k) / 1000, (ea[2] + (eb[2] - ea[2]) * k) / 1000); let tx = w[0], tz = w[1];
-      if (!free(tx, tz)) { const j = nearestFree(tx, tz); tx = cellX(j); tz = cellZ(j); }              // a Classic host walks on its table: stay beside the cards
+      const air = ST[ea[6]] === 'held' || ST[ea[6]] === 'fly';
+      if (!air && !free(tx, tz)) { const j = nearestFree(tx, tz); tx = cellX(j); tz = cellZ(j); }   // a Classic host walks on its table: stay beside the cards
       const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz), far = d > 2.5, m = far ? 1 : Math.min(1, dt * 7);
       if (far && c.st !== 'hop') ctx.parts.burst(hooks.now(), c.x, c.gy + .4, c.z, [200, 225, 255], 10, { speed: 1, size: .1 });
-      c.x += dx * m; c.z += dz * m; if (!free(c.x, c.z)) { c.x = tx; c.z = tz; }
+      c.x += dx * m; c.z += dz * m; if (!air && !free(c.x, c.z)) { c.x = tx; c.z = tz; }
       const sp = dt > 0 ? d * m / dt : 0, cur = k > .5 ? eb : ea; c.pose.speed = !far && sp > .15 ? Math.min(sp, c.rig.speed * 1.6) : 0;
       if (c.pose.speed) { const face = Math.atan2(dx, dz) + (c.rig.walk === 'scuttle' ? 1.5708 : 0); c.yaw += angle(face - c.yaw) * Math.min(1, dt * 8); }
       let st = ST[cur[6]] || 'idle'; if (c.petUntil > now()) st = 'pet';
@@ -335,12 +435,11 @@ export function makeCreatures(ctx, hooks) {
       if (st === 'sleep') { c.emT -= dt; if (c.emT <= 0) { c.emT = 1.4; emote('z', c.x + .25, head(c) - .2, c.z, .24, 2.2); } }
       c.y = (cur[3] || 0) / 100; if (cur.length > 8) { const l = fromCan(cur[8] / 1000, cur[9] / 1000); lookAt(c, l[0], l[1], .3); }
     }
+    toys.puppet(A.y || [], B && B.y, k, dt);
     const last = snaps[snaps.length - 1]; if (!last.fresh) return; last.fresh = false; const S = last.s, seen = new Set();
     for (const e of S.s || []) { const w = fromCan(e[2] / 1000, e[3] / 1000); let s = snacks.find(z => z.id === e[0] && !z.pred) || snacks.find(z => z.pred && z.k === SK[e[1]] && Math.hypot(z.x - w[0], z.z - w[1]) < 2.5); if (!s) s = addSnack(w[0], w[1], SK[e[1]], .8, true); s.id = e[0]; s.pred = 0; s.life = 30; if (e[4] < s.bites) sound('critter_munch', s, .4); s.bites = e[4]; seen.add(s); }
     for (const s of snacks.slice()) if (!seen.has(s) && (!s.pred || now() - s.pred > 2600)) removeSnack(s);
-    const be = (S.y || []).find(e => (e[1] & 7) === BALL && e.length >= 4);
-    if (be) { const w = fromCan(be[2] / 1000, be[3] / 1000); const ball = ballo || addBall(w[0], w[1], { id: be[0] }); ball.id = be[0]; if (!ball.held) { ball.x = w[0]; ball.z = w[1]; ball.y = (be[4] || 0) / 100; } }
-    else if (ballo && now() - ballo.born > 2000) removeBall();
+    toys.latest(S);
   }
   function applyIntent(it, fromRemote) {
     if (!it || typeof it !== 'object' || !cr.length || (fromRemote && role === 'guest')) return false;
@@ -349,14 +448,12 @@ export function makeCreatures(ctx, hooks) {
     if (!c && w && (it.t === 'pet' || it.t === 'tap')) c = cr.slice().sort((a, b) => Math.hypot(a.x - w[0], a.z - w[1]) - Math.hypot(b.x - w[0], b.z - w[1]))[0];
     let ok = false;
     switch (it.t) {
-      case 'pet': case 'tap': case 'throw': if (c) { pet(c, true, it.t === 'pet'); ok = true; } break;
-      case 'cdrag': if (c) { wake(c); lookAt(c, w ? w[0] : 0, w ? w[1] : 0, 1); ok = true; } break;
+      case 'pet': case 'tap': if (c && !airborne(c)) { pet(c, true, it.t === 'pet'); ok = true; } break;
+      case 'cdrag': if (c && w) { if (c.st !== 'held') pickUp(c); c.remote = { x: w[0], z: w[1], t: now() }; ok = true; } break;
+      case 'throw': if (c) { launch(c, (+it.vx || 0) * (BND.x1 - BND.x0), (+it.vy || 0) * (BND.z1 - BND.z0)); ok = true; } break;
       case 'call': if (w) { call(w[0], w[1], true); ok = true; } break;
       case 'snack': if (w) { addSnack(w[0], w[1], it.k, 2, true); ok = true; } break;
-      case 'tspawn': if (w && it.k === 'ball') { const b = addBall(w[0], w[1], { cid: it.cid }); b.cid = it.cid || 0; b.born = now(); const s = BND.x1 - BND.x0; b.vx = (+it.vx || 0) * s; b.vz = (+it.vy || 0) * (BND.z1 - BND.z0); ok = true; } break;
-      case 'tdrag': if (ballo && w && (it.id === ballo.id || it.id === ballo.cid)) { ballo.held = !it.end; ballo.x = w[0]; ballo.z = w[1]; if (it.end) { ballo.vx = (+it.vx || 0) * (BND.x1 - BND.x0); ballo.vz = (+it.vy || 0) * (BND.z1 - BND.z0); ballo.vy = 2; } ok = true; } break;
-      case 'tact': if (ballo && (it.id === ballo.id || it.id === ballo.cid)) { kick(rand(-1, 1), rand(-1, 1), 3); ok = true; } break;
-      case 'tdel': case 'tclear': removeBall(); ok = true; break;
+      case 'tspawn': case 'tdrag': case 'tact': case 'tdel': case 'tclear': lastAct = simT; ok = toys.applyIntent(it, w); break;
       default: break;
     }
     if (ok) stats.applied++; return ok;
@@ -372,11 +469,22 @@ export function makeCreatures(ctx, hooks) {
   }
   function call(x, z, remote) {
     lastAct = simT; wakeAll();
-    if (role !== 'guest') cr.forEach((c, i) => { if (busy(c)) return; if (route(c, x + Math.cos(i * 2.1) * .9, z + Math.sin(i * 2.1) * .6)) { setSt(c, 'walk', 10); c.hurry = 1.6; } });
+    if (role !== 'guest') cr.forEach((c, i) => { if (busy(c) || airborne(c)) return; if (route(c, x + Math.cos(i * 2.1) * .9, z + Math.sin(i * 2.1) * .6)) { setSt(c, 'walk', 10); c.hurry = 1.6; } });
     if (!remote) say('call', x, z);
   }
   function feed(x, z, kind, fromY) { const s = addSnack(x, z, kind, fromY); say('snack', s.x, s.z, { k: s.k }); return s; }
-  function throwBall(x, z) { const b = addBall(x, z, { cid: role === 'guest' ? cidSeq-- : 0 }); b.born = now(); kick(rand(-1, 1), rand(-.4, 1), 2.2); const v = vel(b.vx, b.vz); say('tspawn', b.x, b.z, { k: 'ball', cid: b.cid, vx: r3(v[0]), vy: r3(v[1]) }); }
+  // a new toy from the tray (a guest shows it at once and asks the host)
+  function spawnToy(k, x, z, o = {}) {
+    if (solid(x, z) || toys.overCard(x, z, .1) || lost(x, z)) { const j = nearSpot(x, z); const i = j >= 0 ? j : nearestFree(x, z); x = cellX(i); z = cellZ(i); }
+    const t = toys.create(k, x, z, { cid: role === 'guest' ? toys.cid() : 0, local: true, y: o.y }); if (!t) return null;
+    t.born = now(); if (role === 'guest') t.pred = now() + 2200; lastAct = simT;
+    if (k === 'ball') toys.kick(t, rand(-2, 2), rand(-.8, 2)); else if (k === 'feather') t.vy = .6;
+    const v = vel(t.vx, t.vz); say('tspawn', t.x, t.z, { k, cid: t.cid, col: t.col, vx: r3(v[0]), vy: r3(v[1]) }); return t;
+  }
+  const throwBall = (x, z) => spawnToy('ball', x, z);
+  const tid = t => t.id || t.cid;
+  function useToy(t) { const r = t.k === 'coin' ? 1 + (Math.random() * 2 | 0) : t.k === 'die' ? 1 + (Math.random() * 6 | 0) : 0; toys.act(t, r); lastAct = simT; if (role === 'guest') { t.pred = now() + 2200; intent({ t: 'tact', id: tid(t), r }); } }
+  function clearToys() { toys.clear(); if (role === 'guest') intent({ t: 'tclear' }); sound('toy_pop', null, .3); }
 
   // creature under a screen point
   function hit(x, y) {
@@ -417,16 +525,22 @@ export function makeCreatures(ctx, hooks) {
     }
   }
 
-  /* ---------- tray: snacks and ball ---------- */
-  let tray = null, drag = null;
-  const ICON = { cookie: '\ud83c\udf6a', berry: '\ud83c\udf53', star: '\u2b50', ball: '\u26bd' };
+  /* ---------- tray: snacks and toys ---------- */
+  let tray = null, drag = null, swallow = 0, tag = null, tagC = null, tagUntil = 0, hoverC = null;
+  const LABEL = { cookie: 'Snack: cookie', berry: 'Snack: berry', star: 'Snack: star', coin: 'Coin: tap to flip, flick to spin', chip: 'Chip: stack them', die: 'Die: tap to roll', ball: 'Ball', bell: 'Bell: ring to call them', feather: 'Feather: tickle them', clear: 'Put all toys away' };
+  const CSS = '.r3-tray{position:fixed;z-index:30;left:118px;top:var(--r3ty,48px);width:32px;height:32px;touch-action:none}.r3-tray button{width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,225,160,.45);background:rgba(28,22,40,.78);cursor:pointer;display:flex;align-items:center;justify-content:center;touch-action:none}.r3-tray button img{width:72%;height:72%;pointer-events:none}.r3-tray button:hover{background:rgba(80,60,30,.95);transform:scale(1.08)}.r3-tray .tg{width:32px;height:32px;font:16px/1 system-ui,sans-serif}.r3-tray .pop{display:none;position:absolute;left:0;top:38px;grid-template-columns:repeat(5,34px);gap:5px;padding:7px;border-radius:16px;background:rgba(24,18,36,.9);border:1px solid rgba(255,225,160,.4);box-shadow:0 8px 22px rgba(0,0,0,.45)}.r3-tray.open .pop{display:grid}.r3-tray-ghost{position:fixed;z-index:60;pointer-events:none;width:40px;height:40px;transform:translate(-50%,-70%);filter:drop-shadow(0 4px 5px rgba(0,0,0,.5))}'
+    + '.r3-tag{position:fixed;left:0;top:0;z-index:29;pointer-events:none;opacity:0;transition:opacity .2s;display:flex;gap:6px;align-items:center;white-space:nowrap;padding:3px 10px 3px 8px;border-radius:12px;background:rgba(24,18,36,.88);border:1px solid rgba(255,225,160,.45);color:#fff;font:700 12px/16px system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.4)}.r3-tag i{font-style:normal;font-size:14px}.r3-tag small{color:#ffe3a8;font-weight:500;opacity:.85}';
+  function styles() { if (!document.getElementById('r3-tray-css')) { const s = document.createElement('style'); s.id = 'r3-tray-css'; s.textContent = CSS; document.head.appendChild(s); } }
   function makeTray() {
-    const el = document.createElement('div'); el.className = 'r3-tray';
-    const css = document.getElementById('r3-tray-css'); if (!css) { const s = document.createElement('style'); s.id = 'r3-tray-css'; s.textContent = '.r3-tray{position:fixed;z-index:30;display:flex;gap:4px;align-items:center;left:118px;top:var(--r3ty,48px);font:16px/1 system-ui,sans-serif;touch-action:none}.r3-tray button{width:32px;height:32px;padding:0;border-radius:50%;border:1px solid rgba(255,225,160,.45);background:rgba(28,22,40,.72);color:#fff;cursor:pointer;font:16px/1 system-ui,sans-serif}.r3-tray button:hover{background:rgba(80,60,30,.9);transform:scale(1.08)}.r3-tray .it{display:none}.r3-tray.open .it{display:inline-block}.r3-tray-ghost{position:fixed;z-index:60;pointer-events:none;font-size:30px;transform:translate(-50%,-70%)}@media (max-height:520px){.r3-tray{left:84px}.r3-tray button{width:26px;height:26px;font-size:13px}}'; document.head.appendChild(s); }
-    const btn = (cls, ic, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = ic; b.setAttribute('aria-label', label); b.title = label; el.appendChild(b); return b; };
-    const tg = btn('tg', '\ud83d\udc3e', 'Snacks and toys for the creatures'); tg.setAttribute('data-r3-tray', 'toggle'); tg.onclick = e => { e.stopPropagation(); el.classList.toggle('open'); };
-    for (const k of SK.concat('ball')) { const b = btn('it', ICON[k], k === 'ball' ? 'Ball' : 'Snack: ' + k); b.setAttribute('data-r3-snack', k);
-      b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); drag = { k, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, id: e.pointerId }; window.addEventListener('pointermove', dragMove, true); window.addEventListener('pointerup', dragUp, true); window.addEventListener('pointercancel', dragEnd, true); });
+    styles(); const el = document.createElement('div'); el.className = 'r3-tray';
+    const btn = (into, cls, label) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.setAttribute('aria-label', label); b.title = label; into.appendChild(b); return b; };
+    const tg = btn(el, 'tg', 'Snacks and toys for the creatures'); tg.textContent = '\ud83d\udc3e'; tg.setAttribute('data-r3-tray', 'toggle'); tg.onclick = e => { e.stopPropagation(); el.classList.toggle('open'); };
+    const pop = document.createElement('div'); pop.className = 'pop'; el.appendChild(pop);
+    for (const k of SK.concat(TY, 'clear')) {
+      const b = btn(pop, 'it', LABEL[k]); const im = document.createElement('img'); im.src = icon(k); im.alt = ''; b.appendChild(im);
+      if (k === 'clear') { b.setAttribute('data-r3-toy', 'clear'); b.onclick = e => { e.stopPropagation(); clearToys(); }; continue; }
+      b.setAttribute(SK.indexOf(k) >= 0 ? 'data-r3-snack' : 'data-r3-toy', k);
+      b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); begin(e, { tray: k }); });
       b.addEventListener('click', e => { e.stopPropagation(); if (e.detail === 0) drop(k); });
     }
     return el;
@@ -434,26 +548,89 @@ export function makeCreatures(ctx, hooks) {
   function drop(k) {
     const c = cr.length ? cr[Math.random() * cr.length | 0] : null; let x = -9.8, z = 2;
     if (c) { let i = -1; for (let t = 0; t < 12; t++) { i = wanderSpot({ hx: c.x, hz: c.z }); if (i >= 0 && Math.hypot(cellX(i) - c.x, cellZ(i) - c.z) > .9) break; } if (i >= 0) { x = cellX(i); z = cellZ(i); } else { x = c.x + .8; z = c.z; } }
-    if (k === 'ball') throwBall(x, z); else feed(x, z, k, 2.2);
+    if (TY.indexOf(k) >= 0) spawnToy(k, x, z); else feed(x, z, k, 2.2);
   }
-  function dragMove(e) { if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return; drag.moved = true; if (!drag.ghost) { drag.ghost = document.createElement('div'); drag.ghost.className = 'r3-tray-ghost'; drag.ghost.textContent = ICON[drag.k]; document.body.appendChild(drag.ghost); } drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px'; }
+
+  /* ---------- pointer: drag from the tray, drag toys, pick creatures up ---------- */
+  function begin(e, what) {
+    dragEnd();
+    drag = Object.assign({ id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, sent: 0, lift: e.pointerType === 'touch' ? 34 : 0, hist: [] }, what);
+    window.addEventListener('pointermove', dragMove, true); window.addEventListener('pointerup', dragUp, true); window.addEventListener('pointercancel', dragCancel, true);
+  }
+  const P = { x: 0, z: 0 };
+  function dragMove(e) {
+    const d = drag; if (!d || e.pointerId !== d.id) return;
+    if (!d.moved) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 8) return; d.moved = true; if (d.c) { pickUp(d.c); tagUntil = 0; } if (d.toy) toys.grab(d.toy); }
+    if (e.cancelable) e.preventDefault();
+    if (d.tray) { if (!d.ghost) { d.ghost = document.createElement('img'); d.ghost.className = 'r3-tray-ghost'; d.ghost.src = icon(d.tray); document.body.appendChild(d.ghost); } d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px'; return; }
+    // the ground point below the finger
+    if (!groundAt(e.clientX, e.clientY - d.lift + (d.c ? 30 : 10), P)) return;
+    d.hist.push({ x: P.x, z: P.z, t: performance.now() }); if (d.hist.length > 8) d.hist.shift();
+    const o = d.c || d.toy; o.x = P.x; o.z = P.z; lastAct = simT;
+    if (role === 'guest' && performance.now() - d.sent > 66) { d.sent = performance.now(); const p = toCan(o.x, o.z); intent(d.c ? { t: 'cdrag', id: d.c.id, x: r3(p[0]), y: r3(p[1]) } : { t: 'tdrag', id: tid(d.toy), x: r3(p[0]), y: r3(p[1]) }); }
+  }
+  function flick(d) { const h = d.hist, b = h[h.length - 1]; if (!b || performance.now() - b.t > 120) return [0, 0]; let a = h[0]; for (let i = h.length - 1; i >= 0; i--) { a = h[i]; if (b.t - h[i].t > 100) break; } const dt = Math.max(.03, (b.t - a.t) / 1000); let vx = (b.x - a.x) / dt * .6, vz = (b.z - a.z) / dt * .6; const sp = Math.hypot(vx, vz); if (sp > 8) { vx *= 8 / sp; vz *= 8 / sp; } return [vx, vz]; }
+  function dragCancel(e) { const d = drag; if (!d || e.pointerId !== d.id) return; finish(d, [0, 0], e); }
   function dragUp(e) {
-    const d = drag; if (!d) return; dragEnd(); e.stopPropagation();
-    if (!d.moved) { drop(d.k); return; }
-    const p = groundAt(e.clientX, e.clientY, { x: 0, z: 0 }); if (!p) return; if (d.k === 'ball') throwBall(p.x, p.z); else feed(p.x, p.z, d.k, 1.8);
+    const d = drag; if (!d || e.pointerId !== d.id) return;
+    if (d.tray) { dragEnd(); e.stopPropagation(); if (!d.moved) { drop(d.tray); return; } const p = groundAt(e.clientX, e.clientY, { x: 0, z: 0 }); if (!p) return; if (TY.indexOf(d.tray) >= 0) spawnToy(d.tray, p.x, p.z, { y: 1.2 }); else feed(p.x, p.z, d.tray, 1.8); return; }
+    finish(d, flick(d), e);
   }
-  function dragEnd() { if (drag && drag.ghost) drag.ghost.remove(); drag = null; window.removeEventListener('pointermove', dragMove, true); window.removeEventListener('pointerup', dragUp, true); window.removeEventListener('pointercancel', dragEnd, true); }
+  function finish(d, [vx, vz], e) {
+    dragEnd();
+    if (d.c) {
+      if (!d.moved) { tagC = d.c; tagUntil = performance.now() + 2200; return; }     // a tap: the click pets it
+      swallow = performance.now() + 400; if (d.c.st !== 'held') return;
+      launch(d.c, vx, vz); if (role === 'guest') d.c.own = now() + 2000;
+      const v = vel(vx, vz), it = { t: 'throw', id: d.c.id, vx: r3(v[0]), vy: r3(v[1]) }; intent(it); local(Object.assign({}, it));
+    } else if (d.toy) {
+      swallow = performance.now() + 400; const t = d.toy; if (toys.list.indexOf(t) < 0) return;
+      if (!d.moved) { useToy(t); return; }
+      // dropped on the tray button: put away
+      if (tray && tray.isConnected) { const r = tray.getBoundingClientRect(); if (e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 6 && e.clientY < r.bottom + 6) { toys.remove(t); if (role === 'guest') intent({ t: 'tdel', id: tid(t) }); return; } }
+      const res = toys.release(t, vx, vz);
+      if (role === 'guest') { t.pred = now() + 2200; const p = toCan(t.x, t.z), v = vel(vx, vz); intent({ t: 'tdrag', id: tid(t), x: r3(p[0]), y: r3(p[1]), end: 1, vx: r3(v[0]), vy: r3(v[1]), r: res }); }
+    }
+  }
+  function dragEnd() { if (drag && drag.ghost) drag.ghost.remove(); drag = null; window.removeEventListener('pointermove', dragMove, true); window.removeEventListener('pointerup', dragUp, true); window.removeEventListener('pointercancel', dragCancel, true); }
+  // cards and legal targets always come first
+  const claimed = (x, y) => { const h = hooks.pick && hooks.pick(x, y); return !!(h && (h.card || h.zone && h.zone.state)); };
+  const eat = e => { e.stopImmediatePropagation(); e.preventDefault(); };
+  ctx.cv.addEventListener('pointerdown', e => {
+    if (e.button > 0 || claimed(e.clientX, e.clientY)) return;
+    const t = toys.hit(e.clientX, e.clientY); if (t) { eat(e); lastAct = simT; begin(e, { toy: t }); return; }
+    const c = hit(e.clientX, e.clientY); if (c) { eat(e); lastAct = simT; begin(e, { c }); }
+  }, true);
+  ctx.cv.addEventListener('click', e => { if (performance.now() < swallow) { swallow = 0; eat(e); return; } const c = !claimed(e.clientX, e.clientY) && hit(e.clientX, e.clientY); if (c) { tagC = c; tagUntil = performance.now() + 2200; } }, true);
+  ctx.cv.addEventListener('dblclick', e => { if (toys.hit(e.clientX, e.clientY)) eat(e); }, true);
+  ctx.cv.addEventListener('touchmove', e => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+  ctx.cv.addEventListener('pointermove', e => { hoverC = e.pointerType === 'mouse' && !drag && !claimed(e.clientX, e.clientY) ? hit(e.clientX, e.clientY) : null; if (e.pointerType === 'mouse' && !drag && !hoverC && toys.hit(e.clientX, e.clientY)) requestAnimationFrame(() => { ctx.cv.style.cursor = 'grab'; }); });
+  ctx.cv.addEventListener('pointerleave', () => { hoverC = null; });
+
+  /* ---------- name and mood tag ---------- */
+  function nameOf(c) { let h = seed >>> 0; for (let i = 0; i < c.id.length; i++) h = Math.imul(h ^ c.id.charCodeAt(i), 16777619) >>> 0; const L = NICK[c.kind]; return L[(h >>> 8) % L.length]; }
+  function tagStep() {
+    const s = window.RB && RB.UI && RB.UI._S, c = hoverC || (performance.now() < tagUntil ? tagC : null), show = !!(c && cr.indexOf(c) >= 0 && !(s && s.drag) && !drag);
+    if (!tag) { if (!show) return; styles(); tag = document.createElement('div'); tag.className = 'r3-tag'; tag.innerHTML = '<i></i><b></b><small></small>'; }
+    if (!show) { tag.style.opacity = '0'; return; }
+    if (!tag.isConnected) document.body.appendChild(tag);
+    const m = MOOD[c.st] || ['\ud83d\ude0c', 'content'], key = c.id + m[1] + seed;
+    if (tag._k !== key) { tag._k = key; tag.children[0].textContent = m[0]; tag.children[1].textContent = nameOf(c); tag.children[2].textContent = NAMES[c.kind] + ' \u00b7 ' + m[1]; tag._w = 0; }
+    screen(c.x, head(c) + (c.rig.walk === 'float' ? .25 : .2), c.z, sa); const w = tag._w || (tag._w = tag.offsetWidth), ht = tag.offsetHeight;
+    tag.style.transform = 'translate(' + Math.round(clamp(sa.x - w / 2, 4, ctx.w - w - 4)) + 'px,' + Math.round(clamp(sa.y - ht, 4, ctx.h - ht - 4)) + 'px)'; tag.style.opacity = '1';
+  }
 
   /* ---------- per frame ---------- */
   function update(dt) {
     if (!biome) return;
     dt = Math.min(dt, .1); simT += dt;
     spotT -= dt; const size = ctx.w + 'x' + ctx.h + Math.round(ctx.camera.position.y); if (size !== camKey) { camKey = size; spotT = Math.min(spotT, 0); } if (spotT <= 0) { spotT = 4; buildSpots(); }
+    hudT -= dt; if (hudT <= 0 && ctx.w) { hudT = 1; clearHud(); }
     for (let i = 0; i < cr.length; i++) { const c = cr[i], x = c.x, z = c.z; if (role !== 'guest') { think(c, dt); c.vxz = dt > 0 ? (c.x - x) / dt : 0; c.vzz = dt > 0 ? (c.z - z) / dt : 0; } }
     if (role === 'guest') puppet(dt);
-    else for (let i = 0; i < cr.length; i++) for (let j = i + 1; j < cr.length; j++) { const a = cr[i], b = cr[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, m = (a.rig.radius + b.rig.radius) * 1.05; if (d < m) { const k = (m - d) / d * Math.min(1, dt * 4) * .5; if (free(a.x - dx * k, a.z - dz * k)) { a.x -= dx * k; a.z -= dz * k; } if (free(b.x + dx * k, b.z + dz * k)) { b.x += dx * k; b.z += dz * k; } } }
-    for (let i = 0; i < cr.length; i++) place(cr[i], dt);
-    stepSnacks(dt); stepBall(dt);
+    else for (let i = 0; i < cr.length; i++) for (let j = i + 1; j < cr.length; j++) { const a = cr[i], b = cr[j]; if (airborne(a) || airborne(b)) continue; const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01, m = (a.rig.radius + b.rig.radius) * 1.05; if (d < m) { const k = (m - d) / d * Math.min(1, dt * 4) * .5; if (free(a.x - dx * k, a.z - dz * k)) { a.x -= dx * k; a.z -= dz * k; } if (free(b.x + dx * k, b.z + dz * k)) { b.x += dx * k; b.z += dz * k; } } }
+    for (let i = 0; i < cr.length; i++) { place(cr[i], dt); lod(cr[i]); }
+    stepSnacks(dt); toys.update(dt, simT); if (role !== 'guest') feathers(); tagStep();
     for (let i = 0; i < pool.length; i++) { const p = pool[i]; if (!p.s.visible) continue; p.t += dt; const u = p.t / p.life; if (u >= 1) { p.s.visible = false; continue; } p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt * (1 - u * .6); const k = p.size * (u < .15 ? u / .15 * 1.2 : 1.2 - Math.min(.2, (u - .15))); p.s.scale.set(k, k, 1); p.s.material.opacity = u > .65 ? (1 - u) / .35 : 1; }
     ambient.update(simT, dt, hooks.now, ctx.parts);
   }
@@ -461,7 +638,7 @@ export function makeCreatures(ctx, hooks) {
   function sync(lay, view, env, b, a, t) {
     const changedEnv = env !== envGroup || b !== biome || t !== tier;
     if (changedEnv) {
-      if (t !== tier) { for (const r of cache.values()) r.dispose(); cache.clear(); fitKey = ''; for (const c of cr) group.remove(c.holder); cr.length = 0; }
+      if (t !== tier) { for (const r of cache.values()) r.dispose(); cache.clear(); fitKey = ''; for (const c of cr) { group.remove(c.holder); dropStars(c); } cr.length = 0; }
       biome = b; tier = t; envGroup = env; buildStatic(); ambient.set(biome, t, ground);
       const B = { highland: ['#a8c4ff', .22], cliffs: ['#ffc490', .02], valley: ['#d8f0ff', 0] }[biome] || ['#a8c0ff', 0]; look.rim.value.set(B[0]); look.self.value = B[1];
     }
@@ -473,11 +650,11 @@ export function makeCreatures(ctx, hooks) {
     if (tray) { const on = cr.length > 0; if (on && !tray.isConnected) document.body.appendChild(tray); else if (!on && tray.isConnected) tray.remove(); if (ctx.camBtn.isConnected) { const r = ctx.camBtn.getBoundingClientRect(); if (r.height) { tray.style.left = Math.round(r.right + 8) + 'px'; tray.style.setProperty('--r3ty', Math.round(r.top + (r.height - 32) / 2) + 'px'); } } }
     if (simT - lastAct < 1) spotT = Math.min(spotT, 1.2);
   }
-  function hide() { if (tray && tray.isConnected) tray.remove(); dragEnd(); mem = null; }
+  function hide() { if (tray && tray.isConnected) tray.remove(); if (tag) tag.remove(); hoverC = tagC = null; dragEnd(); mem = null; toys.clear(); for (const c of cr) dropStars(c); }
 
   return {
     group, sync, update, hide,
-    hit, pet, call, groundAt, feed, throwBall,
+    hit, pet, call, groundAt, feed, throwBall, spawnToy, clearToys, toys,
     activity() { lastAct = simT; },
     get count() { return cr.length; },
     // presence API (same shape as src/toys.js)
@@ -492,7 +669,12 @@ export function makeCreatures(ctx, hooks) {
       stats, BND,
       list: () => cr.map(c => ({ i: c.i, kind: c.kind, id: c.id, st: c.st, x: c.x, z: c.z, y: c.gy, onArena: onArena(c.x, c.z), ground: ground(c.x, c.z), hx: c.hx, hz: c.hz, tris: 0 })),
       cardRects: () => cardRects, spots: () => nSpots,
-      snacks: () => snacks.map(s => ({ id: s.id, k: s.k, bites: s.bites, x: s.x, z: s.z })), ball: () => ballo && { x: ballo.x, z: ballo.z, id: ballo.id },
+      snacks: () => snacks.map(s => ({ id: s.id, k: s.k, bites: s.bites, x: s.x, z: s.z })), ball: () => { const b = toys.list.find(t => t.k === 'ball'); return b ? { x: b.x, z: b.z, id: b.id } : null; },
+      toys: () => toys.list.map(t => ({ id: t.id, cid: t.cid, k: t.k, x: t.x, z: t.z, y: t.y, mode: t.mode, val: t.val, face: t.face, on: t.on, held: t.held })),
+      onCard: () => toys.list.filter(t => !t.held && t.y < .05 && toys.overCard(t.x, t.z, 0)).length,
+      toyScreen(id) { const t = toys.byId(id); return screen(t.x, ground(t.x, t.z) + t.y + t.d.th * .5, t.z, { x: 0, y: 0 }); },
+      hud() { readHud(); return { rects: hud.length, covered: cr.filter(c => overlap(bodyRect(c.x, c.z, ...sizeOf(c)), hud)).map(c => c.kind), offscreen: cr.filter(c => !visible(c.x, c.z, false, c)).map(c => c.kind) }; },
+      pickUp(i) { pickUp(cr[i]); }, launch(i, vx, vz) { launch(cr[i], vx, vz); }, visit(i) { const c = cr[i], v = visitSpot(c); if (v < 0 || !route(c, cellX(v), cellZ(v))) return null; setSt(c, 'walk', 14); c.visit = 1; return { x: cellX(v), z: cellZ(v) }; },
       // run the simulation without rendering
       step(sec, dt = 1 / 30) { for (let t = 0; t < sec; t += dt) update(dt); },
       idle(sec) { lastAct = simT - sec; },
@@ -500,13 +682,20 @@ export function makeCreatures(ctx, hooks) {
       move(i, x, z) { const c = cr[i]; if (c) { c.x = x; c.z = z; c.gy = ground(x, z); setSt(c, 'idle', 3); } },
       screenOf(i) { const c = cr[i]; const o = screen(c.x, c.holder.position.y + c.rig.root.position.y + c.rig.height * c.scale * (c.rig.walk === 'float' ? .65 : .5), c.z, { x: 0, y: 0 }); return { x: o.x, y: o.y }; },
       entry: i => cr[i],
+      // close-up of a spot of the world, straight into the canvas (screenshots)
+      closeUp(x, z, dist = 3.4, up = .35) {
+        const cam = new THREE.PerspectiveCamera(30, ctx.w / ctx.h, .1, 900), y = ground(x, z) + up, toC = Math.atan2(-x, 9 - z);
+        cam.position.set(x + Math.sin(toC) * dist * .6, y + dist * .75, z + Math.cos(toC) * dist * .6); cam.lookAt(x, y, z); cam.updateMatrixWorld();
+        const rd = ctx.renderer, tm = rd.toneMapping, ex = rd.toneMappingExposure; rd.toneMapping = THREE.ACESFilmicToneMapping; rd.toneMappingExposure = 1.05;
+        rd.setRenderTarget(null); rd.render(ctx.world, cam); rd.autoClear = false; rd.render(ctx.parts.scene, cam); rd.autoClear = true; const url = ctx.cv.toDataURL('image/png'); rd.toneMapping = tm; rd.toneMappingExposure = ex; return url;
+      },
       // close-up of one creature, straight into the canvas (screenshots)
       portrait(i, dist = 3.4) {
         const c = cr[i], cam = new THREE.PerspectiveCamera(30, ctx.w / ctx.h, .1, 900), h = c.rig.height * c.scale, y = c.holder.position.y + c.rig.root.position.y + h * (c.rig.walk === 'float' ? .6 : .48);
-        const toC = Math.atan2(-c.x, 9 - c.z); c.yaw = toC - .35; c.rig.root.rotation.y = c.yaw;
+        const toC = Math.atan2(-c.x, 9 - c.z); c.yaw = toC - .35; c.rig.root.rotation.y = c.yaw; lodFull = true; c.shells = 0; lod(c);
         cam.position.set(c.x + Math.sin(toC) * dist, y + dist * .36, c.z + Math.cos(toC) * dist); cam.lookAt(c.x, y, c.z); cam.updateMatrixWorld();
         const rd = ctx.renderer, tm = rd.toneMapping; rd.toneMapping = THREE.ACESFilmicToneMapping; const ex = rd.toneMappingExposure; rd.toneMappingExposure = 1.05;
-        rd.setRenderTarget(null); rd.render(ctx.world, cam); const url = ctx.cv.toDataURL('image/png'); rd.toneMapping = tm; rd.toneMappingExposure = ex; return url;
+        rd.setRenderTarget(null); rd.render(ctx.world, cam); lodFull = false; c.shells = 0; const url = ctx.cv.toDataURL('image/png'); rd.toneMapping = tm; rd.toneMappingExposure = ex; return url;
       },
     },
   };

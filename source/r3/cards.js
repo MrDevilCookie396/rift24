@@ -72,7 +72,8 @@ function shadowTex() {
   const c = canvas(128, 160), g = c.getContext('2d'); g.shadowColor = 'rgba(0,0,0,1)'; g.shadowBlur = 22; g.shadowOffsetX = 200; g.fillStyle = '#000'; rrect(g, -200 + 22, 22, 84, 116, 14); g.fill(); return canvasTex(c);
 }
 export const backImage = () => backImage.url || (backImage.url = back().toDataURL());
-export const GLOW = { playable: [0.25, 1.25, .5], movable: [.3, .75, 1.5], cand: [.25, 1.3, 1.7], picked: [2.2, 1.7, .5], selected: [2.2, 1.7, .5], targeted: [2, .35, .25], act: [.9, .55, 1.6], hover: [.34, .29, .17], hidMine: [.5, .65, 1.8], hidFoe: [1.8, .4, .3] };
+// kept below the bloom threshold: a glow says 'you can', it never blinds
+export const GLOW = { playable: [.16, .7, .32], movable: [.18, .46, .9], cand: [.14, .68, .9], picked: [.92, .72, .24], selected: [.92, .72, .24], targeted: [.92, .22, .16], act: [.5, .32, .88], hover: [.34, .29, .17], hidMine: [.3, .38, .9], hidFoe: [.92, .26, .16] };
 
 export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origin, motion }) {
   const scene = new THREE.Scene(), fx = new THREE.Group(); // fx (glows, shadows) lives in the world scene so it blooms
@@ -103,12 +104,12 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
     if (url && !inApp() && noCors.has(hostOf(url))) domFace(t, url);
     else if (url) { const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
       const fail = () => { if (inApp()) stats.imgFail++; else domFace(t, url); };
-      im.onload = () => { try {   // keep the card's orientation: a picture with the other orientation is turned by 90 degrees
+      const paint = () => { try {   // keep the card's orientation: a picture with the other orientation is turned by 90 degrees
           const c = canvas(t.land ? 744 : 512, t.land ? 533 : 715), g = c.getContext('2d');
           if ((im.width > im.height) !== t.land) { g.translate(c.width / 2, c.height / 2); g.rotate(t.land ? -Math.PI / 2 : Math.PI / 2); g.drawImage(im, -c.height / 2, -c.width / 2, c.height, c.width); } else g.drawImage(im, 0, 0, c.width, c.height);
-          g.getImageData(0, 0, 1, 1);   // throws if the picture is not CORS-clean: keep the generated face then
-          t.tex.dispose(); t.tex.image = c; t.tex.needsUpdate = true; t.img = true; stats.imgOk++; onTexture && onTexture();
+          t.tex.dispose(); t.tex.image = c; t.tex.needsUpdate = true; renderer.initTexture(t.tex); t.img = true; stats.imgOk++; onTexture && onTexture();
         } catch (e) { fail(); } };
+      im.onload = () => { (im.decode ? im.decode() : Promise.resolve()).then(paint, paint); };   // decoded off the main thread; no read-back (a crossOrigin picture that loads is CORS-clean)
       im.onerror = fail; im.src = url; }
     return t;
   }
@@ -119,7 +120,20 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
     m = new THREE.SpriteMaterial({ map: canvasTex(c), toneMapped: false, depthTest: false }); badgeCache.set(k, m); return m;
   }
   const leaving = [];
-  let built = false;
+  let built = false, warmRig = null;
+  // one of every card material (kept alive, so the programs stay compiled)
+  function rig() {
+    if (warmRig) return warmRig;
+    const solid = new THREE.MeshBasicMaterial({ toneMapped: false, map: backT }), faded = new THREE.MeshBasicMaterial({ toneMapped: false, map: backT, transparent: true });
+    const a = new THREE.Group(), b = new THREE.Group();
+    a.add(new THREE.Mesh(geo.p.face, solid), new THREE.Mesh(geo.p.face, faded), new THREE.Mesh(geo.p.body, [edge, edgeSide])); const s = new THREE.Sprite(badge('1', '#333')); s.layers.set(1); a.add(s);
+    b.add(new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ map: gTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })), new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ map: sTex, transparent: true, depthWrite: false, opacity: .6 })));
+    return (warmRig = { a, b });
+  }
+  // card art the player is about to see (hand, piles on top) is drawn and uploaded while nothing moves
+  const wanted = [], asked = new Set(); let idle = 0;
+  const later = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 1500 }) : f => setTimeout(f, 60);
+  function pump() { idle = 0; const id = wanted.shift(); if (id) { const t = faceTex(id); renderer.initTexture(t.tex); } if (wanted.length) idle = later(pump); }
   function create(it) {
     const faceM = new THREE.MeshBasicMaterial({ toneMapped: false });
     const root = new THREE.Group(), body = new THREE.Mesh(geo.p.body, [edge, edgeSide]), face = new THREE.Mesh(geo.p.face, faceM), badges = new THREE.Group();
@@ -138,9 +152,10 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
     if (e.faceM.map !== tex) { e.faceM.map = tex; e.faceM.needsUpdate = true; }
     e.land = land; const G = geo[land ? 'l' : 'p']; e.body.geometry = G.body; e.face.geometry = G.face; e.under.geometry = G.face;
     e.faceM.color.setScalar(it.dim ? .74 : 1); if (it.dim) e.faceM.color.b = .84;
+    if (!!it.ghost !== e.faceM.transparent && !e.out) { e.faceM.transparent = !!it.ghost; e.faceM.opacity = it.ghost ? .72 : 1; e.faceM.needsUpdate = true; e.body.visible = !it.ghost; }
     const bs = it.badges || []; const turned = Math.abs(it.rot || 0) > 1; const sig = bs.map(b => b.join(',')).join(';') + land + turned;
     if (sig !== e.sig) { if (e.sig && motion()) e.punch = now(); e.sig = sig; e.badges.clear(); for (const [pos, text, bg, ring] of bs) { const s = new THREE.Sprite(badge(text, bg, ring)); const hw = (turned ? G.h : G.w) / 2 - .17, hh = (turned ? G.w : G.h) / 2 - .18; const p = { tl: [-hw, -hh], tr: [hw, -hh], bl: [-hw, hh], br: [hw, hh], c: [0, 0] }[pos]; s.position.set(p[0], .12, p[1]); s.scale.setScalar(pos === 'c' ? .55 : .43); s.renderOrder = 10; s.layers.set(1); e.badges.add(s); } }
-    const g = it.glow && GLOW[it.glow]; e.glow.visible = !!g; if (g) { e.glow.material.map = gTex; e.glow.material.color.setRGB(g[0], g[1], g[2]); }
+    const g = it.glow && GLOW[it.glow]; e.glow.visible = !!g; if (g) { e.glow.material.opacity = .85; e.glow.material.map = gTex; e.glow.material.color.setRGB(g[0], g[1], g[2]); }
   }
   const poseOf = e => ({ x: e.root.position.x, y: e.root.position.y, z: e.root.position.z, rx: e.root.rotation.x, ry: e.root.rotation.y, rz: e.root.rotation.z, s: e.root.scale.x });
   function setPose(e, P) { e.root.position.set(P.x, P.y, P.z); e.root.rotation.set(P.rx, P.ry, P.rz); e.root.scale.setScalar(P.s); }
@@ -173,15 +188,16 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
   // a card that left the board (or never was on it): it stays visible until its exit has played
   function leave(e, o) {
     const t = now();
-    e.out = { kind: o.kind, t0: t + (o.delay || 0), dur: Math.max(60, o.dur || 620), to: o.to || null, from: poseOf(e), fired: false, done: o.done || null, auto: !!o.auto, arc: o.arc != null ? o.arc : 1.2, color: o.color || [190, 196, 214], via: o.via || null };
-    e.anim = null; e.lunge = null;
+    e.out = { kind: o.kind, t0: t + (o.delay || 0), dur: Math.max(60, o.dur || 620), to: o.to || null, from: poseOf(e), fired: false, done: o.done || null, auto: !!o.auto, arc: o.arc != null ? o.arc : 1.2, color: o.color || [190, 196, 214], via: o.via || null, face: o.face || null };
+    e.anim = null; if (o.kind !== 'die' && o.kind !== 'auto') e.lunge = null;
+    if (o.kind === 'deck' || o.face) e.under.visible = true;
   }
   function runExit(e, t) {
     const o = e.out, p = (t - o.t0) / o.dur, P = e.root.position;
     if (p < 0) return false;
     const w = (e.land ? 1.4 : 1) * e.root.scale.x, d = (e.land ? 1 : 1.4) * e.root.scale.x;
     if (o.kind === 'die') {
-      if (p < .34) { const k = p / .34; P.x = o.from.x + Math.sin(k * 40) * .05 * (1 - k * .4); e.root.rotation.z = Math.sin(k * 26) * .07; e.faceM.color.setRGB(1, 1 - k * .75, 1 - k * .8); }
+      if (p < .45) { const k = p / .45; P.x = o.from.x + Math.sin(k * 40) * .05 * (1 - k * .4); e.root.rotation.z = Math.sin(k * 26) * .07; e.faceM.color.setRGB(1, 1 - k * .75, 1 - k * .8); }
       else if (!o.fired) { o.fired = true; e.root.visible = e.shadow.visible = e.glow.visible = false; FX.shatter(t, o.from.x, o.from.y, o.from.z, o.color, w, d, 46); FX.burst(t, o.from.x, o.from.y + .2, o.from.z, [255, 120, 90], 22, { speed: 2.6 }); FX.ring(t, o.from.x, .08, o.from.z, [255, 120, 90], w * 1.8, d * 1.8);
         if (o.to) for (let i = 0; i < 18; i++) { const tx = o.to.x - o.from.x, tz = o.to.z - o.from.z; FX.particle(t + 260 + i * 14, 520, o.from.x, .3, o.from.z, tx * 2.6, 2.4, tz * 2.6, 6, [170, 176, 200], .14); } }
     } else if (o.kind === 'banish') {
@@ -190,7 +206,13 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
     } else {
       const k = Math.min(1, p), to = o.to || o.from;
       if (o.via) { if (k < .34) { mix(o.from, o.via, easeIO(k / .34), AP); AP.y += Math.sin(Math.PI * k / .34) * .5; } else if (k < .72) { mix(o.via, o.via, 0, AP); AP.s *= 1 + Math.sin((k - .34) / .38 * Math.PI) * .05; if (!o.fired) { o.fired = true; FX.burst(t, o.via.x, o.via.y, o.via.z, o.color, 30, { speed: 1.8, size: .1 }); } } else { const q = (k - .72) / .28; mix(o.via, to, easeIO(q), AP); AP.s *= 1 - q * .25; if (e.faceM.transparent === false) { e.faceM.transparent = true; e.faceM.needsUpdate = true; } e.faceM.opacity = 1 - q * q; e.body.visible = q < .35; if (Math.random() < .9) FX.particle(t, 420, AP.x + (Math.random() - .5) * AP.s, AP.y, AP.z + (Math.random() - .5) * AP.s, 0, .7, 0, 0, o.color, .16); } }
-      else { const q = easeIO(k); mix(o.from, to, q, AP); AP.y += Math.sin(Math.PI * q) * o.arc; if (o.kind === 'deck') AP.rz = Math.PI * Math.min(1, k * 1.6); }
+      else {
+        // face: 'arrive' = travels face-down and turns up only once it is in the hand; 'up' / 'down' = turns over on the way
+        const q = easeIO(o.face === 'arrive' ? Math.min(1, k / .68) : k); mix(o.from, to, q, AP); AP.y += Math.sin(Math.PI * q) * o.arc; if (o.kind === 'deck') AP.rz = Math.PI * Math.min(1, k * 1.6);
+        if (o.face === 'arrive') { const f = Math.min(1, Math.max(0, (k - .72) / .28)); AP.rz = Math.PI * (1 - easeIO(f)); AP.y += Math.sin(Math.PI * f) * .25 * to.s; }
+        else if (o.face === 'up') AP.rz = Math.PI * (1 - easeIO(Math.min(1, Math.max(0, (k - .45) / .4))));
+        else if (o.face === 'down') AP.rz = Math.PI * easeIO(Math.min(1, Math.max(0, (k - .15) / .4)));
+      }
       setPose(e, AP);
     }
     return p >= 1;
@@ -204,6 +226,7 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
       if (e.root.visible) { e.shadow.position.set(p.x + .1, .045, p.z + .14); e.shadow.material.opacity = .35; } else e.shadow.visible = false;
       return runExit(e, t); }
     target(e, hov, lean, TP);
+    if (e.hideUntil) { if (t < e.hideUntil) { e.root.visible = e.shadow.visible = e.glow.visible = false; return false; } e.hideUntil = 0; e.root.visible = true; }
     const a = e.anim;
     if (a) {
       if (t < a.t0) { setPose(e, a.from); if (a.flip) e.root.rotation.z = Math.PI; e.root.visible = !a.hideBefore; }
@@ -236,6 +259,8 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
   return {
     scene, fx, entries, stats, faces, leaving, temps, poseOf,
     get domArt() { return noCors.size > 0; },
+    warm(compileCards, compileWorld) { const r = rig(); scene.add(r.a); fx.add(r.b); compileCards(); compileWorld(); scene.remove(r.a); fx.remove(r.b); },
+    prefetch(ids) { for (const id of ids) if (id && !asked.has(id)) { asked.add(id); wanted.push(id); } if (wanted.length && !idle) idle = later(pump); },
     apply(items) {
       const seen = new Set();
       for (const it of items) {
@@ -246,11 +271,11 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
         }
         e.it = it; style(e); seen.add(it.key);
         // never pop into place: a card that is new on the board flies in from where such a card comes from
-        if (isNew && built && motion()) { const o = origin(it); if (o) { target(e, false, 0, TP); start(e, o.pose, o.delay || 0, o.dur || 420, { arc: o.arc != null ? o.arc : .9, flip: o.flip, hideBefore: true, auto: true, spin: o.spin }); e.root.visible = false; } }
+        if (isNew && built && motion()) { const o = origin(it); if (o) { target(e, false, 0, TP); start(e, o.pose, o.delay || 0, o.dur || 420, { arc: o.arc != null ? o.arc : .9, flip: o.flip, hideBefore: true, auto: true, spin: o.spin, onLand: o.onLand }); e.root.visible = false; } }
       }
       for (const [k, e] of entries) if (!seen.has(k)) {
         entries.delete(k);
-        if (e.it.key && /^(deck|oh|trash|ban|bf:|rdeck)/.test(e.it.key) || !motion() || !built) destroy(e);
+        if (e.it.key && /^(deck|oh|trash|ban|bf:|rdeck|hideghost)/.test(e.it.key) || !motion() || !built) destroy(e);
         else { leaving.push(e); leave(e, { kind: 'auto', auto: true }); }
       }
       built = true;
@@ -266,18 +291,23 @@ export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origi
       const e = entries.get(id); if (!e) return false;
       const f = (e.born || (e.anim && e.anim.auto) || (o && o.force)) ? (from || (e.anim && e.anim.from) || poseOf(e)) : e.anim ? e.anim.from : poseOf(e);
       if (e.anim && e.anim.auto) o = Object.assign({}, o, { flip: (o && o.flip) || e.anim.flip });
+      if (e.anim && e.anim.onLand && !(o && o.onLand)) o = Object.assign({}, o, { onLand: e.anim.onLand });
       start(e, f, delay, dur, o); return true;
     },
     exit(id, o) { const e = leaving.find(l => l.key === id); if (!e) return false; const from = e.out.from; leave(e, o); e.out.from = from; return true; },
     has(id) { return entries.has(id); },
     get(id) { return entries.get(id) || leaving.find(l => l.key === id) || null; },
+    // stay where you are until `ms` from now (survivors wait for the fallen), then glide to the new slot
+    hold(id, ms, dur) { const e = entries.get(id); if (!e || e.anim || ms <= 0) return false; start(e, poseOf(e), ms, dur || 460, { arc: .15 }); return true; },
+    hideFor(key, ms) { const e = entries.get(key); if (e && ms > 0) e.hideUntil = now() + ms; },
     lunge(id, dx, dz, delay, dur) { const e = this.get(id); if (!e) return false; e.lunge = { t0: now() + delay, dur, dx, dz }; return true; },
     hit(id, delay) { const e = entries.get(id); if (e) e.shake = now() + delay; },
     temp(key, defId, from, o) {
       let e = temps.get(key); if (e) { const i = leaving.indexOf(e); if (i >= 0) leaving.splice(i, 1); destroy(e); }
       const it = { key, defId, back: !defId, x: from.x, y: 0, z: from.z, s: from.s, rot: 0, badges: [], noShadow: false };
       e = create(it); style(e); setPose(e, from); temps.set(key, e); leaving.push(e);
-      leave(e, o); e.out.from = from; e.out.done = () => { temps.delete(key); if (o.done) o.done(); }; if (o.flip) { e.out.flipIn = true; }
+      if (o.face === 'arrive' || o.face === 'up') e.root.rotation.z = Math.PI;
+      leave(e, o); e.out.from = from; e.out.done = () => { temps.delete(key); if (o.done) o.done(); };
       return e;
     },
     // make sure an entry that waits for a default exit gets one (called once per frame before update)

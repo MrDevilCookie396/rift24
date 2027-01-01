@@ -6,7 +6,7 @@ export function makePose() { return { t: 0, ph: 0, speed: 0, turn: 0, look: 0, l
 
 // a: pose state (st, speed in world units/s, turn rate); returns the extra height above ground
 export function animate(rig, a, dt, t) {
-  const st = a.st, asleep = st === 'sleep', cheer = st === 'cheer' || st === 'hop', happy = st === 'pet' || st === 'happy', eat = st === 'eat', sad = st === 'sad' || st === 'shy', curious = st === 'stare' || st === 'notice';
+  const st = a.st, held = st === 'held' || st === 'fly', giggle = st === 'giggle', dizzy = st === 'dizzy', asleep = st === 'sleep', cheer = st === 'cheer' || st === 'hop', happy = st === 'pet' || st === 'happy' || giggle, eat = st === 'eat', sad = st === 'sad' || st === 'shy', curious = st === 'stare' || st === 'notice';
   a.cT += dt; a.sleep = damp(a.sleep, asleep ? 1 : 0, 3, dt); a.happy = damp(a.happy, happy ? 1 : 0, 6, dt); a.cheer = damp(a.cheer, cheer ? 1 : 0, 10, dt); a.flinch = damp(a.flinch, sad ? 1 : 0, 8, dt);
   const mv = clamp(a.speed / (rig.speed || 1), 0, 1.6), moving = mv > .06;
   if (moving) a.ph += dt * (rig.walk === 'hop' ? 2.4 * Math.PI : rig.walk === 'scuttle' ? 17 : 10) * (.55 + mv * .45);
@@ -18,19 +18,24 @@ export function animate(rig, a, dt, t) {
   else if (moving) { lift = Math.abs(Math.sin(a.ph)) * (rig.walk === 'scuttle' ? .012 : .035) * mv; }
   if (cheer) { const k = (a.cT * 2.1) % 1; lift = Math.max(lift, Math.sin(k * Math.PI) * .45); sq = k < .12 || k > .9 ? -.14 : .07; }
   const breath = Math.sin(t * (asleep ? 1.5 : 2.7) + a.seed) * (asleep ? .04 : .018);
+  if (held) { lift = 0; sq = .09 + Math.sin(t * 9 + a.seed) * .04; }
+  if (giggle) sq = Math.sin(t * 24) * .11;
   // squash & stretch spring (also kicked by taps / landings through a.sqv)
   a.sqv += (-(a.sq - sq - breath) * 190 - a.sqv * 17) * dt; a.sq += a.sqv * dt; a.sq = clamp(a.sq, -.35, .35);
   const sy = (1 + a.sq) * (1 - a.sleep * .2) * (1 - a.flinch * .12), sx = (1 - a.sq * .6) * (1 + a.sleep * .08);
   rig.body.scale.set(sx, sy, sx);
   rig.body.rotation.z = (rig.waddle && moving ? Math.sin(a.ph) * rig.waddle : 0) + (rig.walk === 'float' ? Math.sin(t * .9 + a.seed) * .08 - a.turn * .06 : 0) + (a.happy > .05 ? Math.sin(t * 6) * .07 * a.happy : 0);
+  if (giggle) rig.body.rotation.z += Math.sin(t * 17 + a.seed) * .16;
+  if (dizzy) rig.body.rotation.z += Math.sin(t * 4.2) * .1;
   rig.body.rotation.x = (rig.walk === 'hop' && moving ? (u > .22 ? Math.sin((u - .22) / .78 * Math.PI * 2) * -.16 : .04) : 0) - a.cheer * .14 + a.flinch * -.1;
   // head
   a.look = damp(a.look, asleep ? 0 : a.lookT, 7, dt); a.pitch = damp(a.pitch, asleep ? .42 : eat ? .38 + Math.sin(t * 14) * .14 : happy ? -.18 : sad ? .22 : a.pitchT, 8, dt);
   if (rig.head && rig.kind !== 'crab' && rig.kind !== 'wisp' && rig.kind !== 'frog') { rig.head.rotation.y = a.look; rig.head.rotation.x = a.pitch; rig.head.rotation.z = (curious ? .17 : 0) + a.happy * Math.sin(t * 4) * .12 + a.sleep * .14; }
   else if (rig.head) { rig.head.rotation.y = a.look * .45; rig.head.rotation.x = a.pitch * .45; rig.head.rotation.z = curious ? .1 : 0; }
+  if (dizzy && rig.head) { rig.head.rotation.z = Math.cos(t * 5) * .26; rig.head.rotation.x = Math.sin(t * 5) * .18; }
   // eyes: blinks, happy arcs, closed in sleep
   a.blink -= dt; if (a.blink < -.14) a.blink = 1.6 + Math.random() * 3.4;
-  const closed = asleep || (happy && a.happy > .4), arc = closed || (a.cheer > .5), blink = a.blink < 0, open = arc ? 0 : blink ? .12 : curious ? 1.14 : a.flinch > .4 ? .7 : 1;
+  const closed = asleep || (happy && a.happy > .4), arc = closed || (a.cheer > .5), blink = a.blink < 0, open = arc ? 0 : blink ? .12 : curious || held ? 1.18 : dizzy ? .45 : a.flinch > .4 ? .7 : 1;
   for (let i = 0; i < rig.eyes.length; i++) { const e = rig.eyes[i]; e.visible = open > 0; e.scale.y = damp(e.scale.y, open || .1, 40, dt); }
   for (let i = 0; i < rig.lids.length; i++) { const l = rig.lids[i]; l.visible = arc; l.rotation.z = asleep ? Math.PI : 0; }
   // springs: ears / antennae / tail follow vertical motion and turning
@@ -47,6 +52,7 @@ export function animate(rig, a, dt, t) {
     else if (rig.walk === 'scuttle') { if (moving) { const s = Math.sin(a.ph + l.ph); rz = s * .22 * (l.side || 1); dy = Math.max(0, s) * .045; } else rz = Math.sin(t * 1.4 + i) * .02; }
     else if (moving) { rx = Math.sin(a.ph + l.ph) * .65 * Math.min(1, mv); dy = Math.max(0, Math.cos(a.ph + l.ph)) * .05 * mv; }
     rx -= a.cheer * (l.front ? 1.1 : .2);
+    if (held) { rx = Math.sin(t * 11 + i * 1.9) * .55; dy = -.035; }
     g.rotation.x = damp(g.rotation.x, rx, 22, dt); g.rotation.z = rz; g.position.y = l.y + dy + (l.ground || 0) + a.sleep * .05;
   }
   // wings, arms

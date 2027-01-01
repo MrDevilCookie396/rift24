@@ -126,6 +126,12 @@ export function makeFx(world) {
       return { set(value, now) { const n = textTex(String(value), h.cls); h.text = String(value); h.T = n; h.s.m.material.map = n.tex; h.pop = now; }, cls(c) { h.cls = c; this.set(h.text, h.pop); }, close(t) { h.dur = Math.max(1, t - h.t0); }, get sprite() { return h.s.m; } };
     },
     setArrow, arrowCount: NA,
+    // compile every effect's shader now, not in the middle of the first card play (all pools shown once to `compile`)
+    warm(compile) {
+      const s = sprite(); s.m.material.map = textTex('0', 'dmg').tex; const all = [points, shards, s.m, ...rings.map(r => r.m), ...beams.map(b => b.m), ...arrows.flatMap(a => [a.ribbon, a.head])];
+      for (const b of beams) b.m.material.map = bTex;
+      const was = all.map(o => o.visible); all.forEach(o => { o.visible = true; }); compile(); all.forEach((o, i) => { o.visible = was[i]; }); free.push(s);
+    },
     hideArrows(from) { for (let i = from; i < NA; i++) arrows[i].ribbon.visible = arrows[i].head.visible = false; },
     setPx(v) { pm.uniforms.uPx.value = v; },
     get busy() { return pLive + sLive + sprites.length; },

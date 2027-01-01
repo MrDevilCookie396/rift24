@@ -59,17 +59,18 @@ export function skinMaterial(look, o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? .82, metalness: 0, transparent: !!o.alpha, opacity: o.alpha || 1 });
   const shell = o.shell || 0, len = o.len || .04, grain = o.grain ?? .22, self = o.self ?? .16;
   m.onBeforeCompile = sh => {
-    sh.uniforms.uRim = look.rim; sh.uniforms.uSelf = look.self;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFur; varying vec3 vObj; varying float vH;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;' + (shell ? `\n{ float h=float(gl_InstanceID+1)/${shell}.; vH=h; transformed+=normal*(h*${len.toFixed(4)}*aFur); transformed.y-=h*h*${(len * .45).toFixed(4)}*aFur; }` : ' vH=0.;'));
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uRim; uniform float uSelf; varying vec3 vObj; varying float vH;\n${NOISE}`)
+    sh.uniforms.uRim = look.rim; sh.uniforms.uSelf = look.self; sh.uniforms.uPop = look.pop; sh.uniforms.uShells = m.userData.shells;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFur; varying vec3 vObj; varying float vH; uniform float uShells;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj=position;' + (shell ? `\n{ float h=float(gl_InstanceID+1)/uShells; vH=h; transformed+=normal*(h*${len.toFixed(4)}*aFur); transformed.y-=h*h*${(len * .45).toFixed(4)}*aFur; }` : ' vH=0.;'));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform vec3 uRim; uniform float uSelf, uPop; varying vec3 vObj; varying float vH;\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       { float g=cN(vObj*vec3(46.,30.,46.)); float g2=cN(vObj*11.);
         ${shell ? `float s=cN(vObj*70.); if(s<.28+vH*.5) discard; diffuseColor.rgb*=.86+vH*.34;` : `diffuseColor.rgb*=1.-${grain.toFixed(3)}*.5+${grain.toFixed(3)}*g;`}
         diffuseColor.rgb*=.93+.14*g2; }`)
       .replace('#include <opaque_fragment>', `{ float fr=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),2.4);
-        outgoingLight+=diffuseColor.rgb*(uSelf+${self.toFixed(3)}); outgoingLight+=(diffuseColor.rgb*.55+uRim*.35)*fr*${(o.rim ?? .75).toFixed(3)}; }\n#include <opaque_fragment>`);
+        outgoingLight+=diffuseColor.rgb*(uSelf+${self.toFixed(3)}); outgoingLight+=(diffuseColor.rgb*.55+uRim*.35)*fr*uPop*${(o.rim ?? .75).toFixed(3)}; }\n#include <opaque_fragment>`);
   };
+  m.userData.shells = { value: shell || 1 };
   m.customProgramCacheKey = () => 'crit|' + [shell, len, grain, self, o.rim ?? .75].join();
   return m;
 }
@@ -89,7 +90,7 @@ const glowMat = (hex, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color
 
 /* ---------- rig helpers ---------- */
 function kit(tier, look) {
-  const rig = { root: new THREE.Group(), body: new THREE.Group(), head: null, eyes: [], lids: [], ears: [], legs: [], wings: [], tail: [], parts: {}, geos: [], mats: new Set(), height: 1, radius: .42, walk: 'walk', voice: 'critter_squeak', speed: 1.1, extra: null };
+  const rig = { root: new THREE.Group(), body: new THREE.Group(), head: null, eyes: [], lids: [], ears: [], legs: [], wings: [], tail: [], parts: {}, geos: [], mats: new Set(), height: 1, radius: .42, shells: [], walk: 'walk', voice: 'critter_squeak', speed: 1.1, extra: null };
   rig.root.add(rig.body);
   const q = tier === 2 ? 1 : tier === 1 ? 1.3 : 1.75, mats = {};
   const mat = o => { const key = JSON.stringify(o); return mats[key] || (mats[key] = skinMaterial(look, o)); };
@@ -98,7 +99,7 @@ function kit(tier, look) {
   // an SDF part; fur = { len } adds the shell layers on High
   rig.sdf = (parent, f, cell, paint, o = {}) => {
     const geo = mesh(f, cell * q, paint), m = rig.add(parent, geo, mat({ rough: o.rough, grain: o.grain, self: o.self, rim: o.rim, alpha: o.alpha }));
-    if (o.fur && tier === 2) { const N = 8, sm2 = mat({ shell: N, len: o.fur, rough: o.rough, self: o.self, rim: o.rim }), s = new THREE.InstancedMesh(geo, sm2, N), I = new THREE.Matrix4(); for (let i = 0; i < N; i++) s.setMatrixAt(i, I); s.frustumCulled = false; parent.add(s); rig.mats.add(sm2); }
+    if (o.fur && tier === 2) { const N = 8, sm2 = mat({ shell: N, len: o.fur, rough: o.rough, self: o.self, rim: o.rim }), low = mesh(f, cell * q * 1.6, paint), s = new THREE.InstancedMesh(low, sm2, N); rig.geos.push(low); rig.shells.push({ mesh: s, fine: geo, coarse: low, uniform: sm2.userData.shells }); const I = new THREE.Matrix4(); for (let i = 0; i < N; i++) s.setMatrixAt(i, I); s.frustumCulled = false; parent.add(s); rig.mats.add(sm2); }
     return m;
   };
   rig.eye = (parent, x, y, z, r, iris, yaw = 0, pitch = 0) => { const g = rig.group(parent, x, y, z); g.rotation.set(-pitch, yaw, 0, 'YXZ'); const inner = rig.group(g); const geo = new THREE.SphereGeometry(r, tier ? 24 : 14, tier ? 18 : 10); rig.add(inner, geo, mats['eye' + iris] || (mats['eye' + iris] = eyeMaterial(iris))); rig.eyes.push(inner); return g; };

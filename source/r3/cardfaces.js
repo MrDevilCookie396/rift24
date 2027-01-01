@@ -20,6 +20,11 @@ export function makeCardFaces({ preserve, onLost }) {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), used = new Map(), free = [], generated = new WeakMap();
   const turnX = new THREE.Matrix4().makeRotationX(-Math.PI / 2), turnBack = new THREE.Matrix4().makeRotationZ(Math.PI);
   const up = new THREE.Vector3(), pos = new THREE.Vector3(), col = new THREE.Color();
+  // a generated face as a picture: encoded in the background (toDataURL in the middle of a flight stalls the frame)
+  function encoded(c) {
+    let g = generated.get(c); if (g) return g.src ? g : null;
+    generated.set(c, g = { src: '', w: c.width, h: c.height }); c.toBlob(b => { if (b) g.src = URL.createObjectURL(b); }); return null;
+  }
 
   function slot() {
     let s = free.pop(); if (s) return s;
@@ -34,7 +39,7 @@ export function makeCardFaces({ preserve, onLost }) {
     if (t && t.dom) return t.dom;
     if (!moving) return null;
     if (!t) return { src: backImage(), w: 480, h: 672 };
-    const c = t.tex.image; let g = generated.get(c); if (!g) generated.set(c, g = { src: c.toDataURL(), w: c.width, h: c.height }); return g;
+    return encoded(t.tex.image);   // until it is ready the mesh underneath shows the very same face
   }
   function place(s, e, pic, down) {
     if (s.src !== pic.src) { s.img.src = s.src = pic.src; }
@@ -67,6 +72,7 @@ export function makeCardFaces({ preserve, onLost }) {
 
   return {
     els: [layer, cv], renderer: gl, slots: used,
+    warm(cardScene, fxScene, camera) { backImage(); const mask = camera.layers.mask; camera.layers.set(BADGE_LAYER); gl.compile(cardScene, camera); camera.layers.mask = mask; gl.compile(fxScene, camera); },
     setSize(w, h, dpr) { css.setSize(w, h); gl.setPixelRatio(dpr); gl.setSize(w, h, false); },
     render(cards, camera, fxScene, hoverKey) {
       cards.scene.updateMatrixWorld(); sync(cards, camera, hoverKey);

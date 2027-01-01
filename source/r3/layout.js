@@ -66,6 +66,7 @@ export function collect(table, S) {
   // cards of one area: units / gear / hidden, each in its own slot; attached gear sits in a column beside its unit
   function area(slots, cx, cz, W, D, sMax, mine, pre) {
     const units = slots.map(o => {
+      if (o.ghost) return { o, eq: [], body: 1, w: 1 };
       const slot = o.n, main = slot.classList.contains('cw') ? slot : slot.querySelector(':scope > .cw');
       const eq = slot.classList.contains('cw') ? [] : $$(slot, ':scope > .eqcard');
       const body = isExh(main) && !o.hidden ? 1.4 : 1;
@@ -74,6 +75,7 @@ export function collect(table, S) {
     const p = pack(units.map(u => u.w), W, D, sMax), s = p.s;
     units.forEach((u, i) => {
       const x = cx + p.at[i][0], z = cz + p.at[i][1], ux = x - (u.w - u.body) * s / 2;
+      if (u.o.ghost) { push({ key: 'hideghost', el: u.o.el, x: ux, z, y: .22, s, rot: 0, back: true, ghost: true, mine, glow: 'hidMine', badges: [], noShadow: false }); return; }
       const it = cardItem(u.main, Object.assign({ x: ux, z, s, mine, fallback: pre + ':' + i }, u.o.extra)); if (!it) return;
       if (u.o.hidden) { it.back = true; it.glow = it.glow && it.glow !== 'act' ? it.glow : u.o.own ? 'hidMine' : 'hidFoe'; it.badges = [['c', u.o.own ? '?' : '\u2694', u.o.own ? '#2a48a0' : '#8a2a22']]; }
       const g = u.o.n.querySelector('.gcount'); if (g) it.badges.push(['tr', txt(g), '#3a4258']);
@@ -110,7 +112,7 @@ export function collect(table, S) {
     // base
     const be = row.querySelector('.base'); const bz = Z('base', mine && seat === me ? 'Your base' : 'Base');
     if (be) {
-      zoneEls.push({ el: be, zn: bz }); bz.state = be.classList.contains('dest-hover') ? 'hover' : be.classList.contains('dest-ok') || be.classList.contains('cand') ? 'ok' : null;
+      zoneEls.push({ el: be, zn: bz }); bz.state = be.classList.contains('dest-hover') ? 'hover' : be.classList.contains('dest-bad') ? 'bad' : be.classList.contains('dest-ok') || be.classList.contains('cand') ? 'ok' : null;
       area($$(be, '.units > .cw, .units > .uw, .units > .gearrow > .gslot').map(n => ({ n, extra: { seat, zone: 'base' } })), bz.x, z, bz.w - .16, ROW_D - .06, team ? 1.15 : UNIT_S, mine, 'b' + seat);
     }
     if (team) labels.push({ key: 'name' + seat, cls: 'r3-name' + (mine ? ' me' : ' opp') + (v.active === seat ? ' act' : ''), x: (lz.x + cz.x) / 2, y: .1, z: z + .96, html: `${esc(seat === me ? 'You' : p.name)} <b>${p.points || 0}</b>` });
@@ -126,7 +128,11 @@ export function collect(table, S) {
     let inf = null; try { inf = window.RB.Engine.cardInfo(bf.card.defId); } catch (e) { /* unknown */ }
     const color = inf && inf.domains && inf.domains[0] ? domColor(inf.domains[0]) : ({ highland: '#7a6fe0', cliffs: '#e08a50', valley: '#5fae6a' })[biomeFor(inf)];
     const zn = { kind: 'bf', id, x: cx, z: 0, w: lw, d: BF_D, color, mine: bf.controller === me, label: inf ? inf.name : '' };
-    zn.state = be.classList.contains('dest-hover') ? 'hover' : be.classList.contains('dest-ok') || be.classList.contains('cand') || be.classList.contains('aim-tgt-ok') ? 'ok' : null;
+    zn.state = be.querySelector(':scope > .hs-ov > .hs-hide.on') ? 'hide' : be.classList.contains('dest-hover') ? 'hover' : be.classList.contains('dest-bad') ? 'bad' : be.classList.contains('dest-ok') || be.classList.contains('cand') || be.classList.contains('aim-tgt-ok') ? 'ok' : null;
+    // Play / Hide halves of a drop (the DOM overlay sits on the invisible board): same words, on the 3D battlefield
+    const ov = be.querySelector(':scope > .hs-ov');
+    if (ov) { const both = !!ov.querySelector('.hs-play'); for (const [half, fx] of [['hide', both ? -.25 : 0], ['play', .25]]) { const h = ov.querySelector(':scope > .hs-' + half); if (!h) continue; const cost = txt(h.querySelector('small')).replace('Cost: ', '');
+      labels.push({ key: 'drop' + half + id, cls: 'r3-drop ' + half + (h.classList.contains('on') ? ' on' : ''), x: cx + lw * fx, y: .6, z: -BF_D / 2 + .35, html: (half === 'hide' ? 'Hide' : 'Play') + (cost ? ' <small>(' + esc(cost) + ')</small>' : '') }); } }
     zn.ctl = bf.controller == null ? null : be.classList.contains('ctl-me') ? 'me' : 'opp'; zn.contested = !!bf.contested;
     zones.push(zn); zoneEls.push({ el: be, zn });
     const bs = lw > 7 ? 1.95 : 1.4, colW = 1.4 * bs + .16, cardX = cx - lw / 2 + .08 + colW / 2;
@@ -136,6 +142,7 @@ export function collect(table, S) {
       const side = be.querySelector(sel); if (!side) continue;
       const units = $$(side, '.units > .cw, .units > .uw'), list = units.map(n => ({ n, extra: { zone: 'bf', bf: id } }));
       $$(be, '.bf-hid .cw.hid-slot').forEach(c => { const own = c.classList.contains('own-me'); if (own === mine) list.push({ n: c, hidden: true, own, extra: { plain: true, upright: true, zone: 'bf', bf: id } }); });
+      if (mine && be.querySelector(':scope > .hs-ov > .hs-hide.on')) list.push({ ghost: true, el: be });   // preview: the face-down card already takes its slot
       $$(be, '.bf-gear .cw').forEach(c => { if (c.classList.contains('mine') === mine) list.push({ n: c }); });
       area(list, (ux0 + ux1) / 2, (mine ? 1 : -1) * BF_ROW_Z, ux1 - ux0, 2.08, UNIT_S, mine, 'u' + id + sel);
       let might = 0; for (const s of units) { const cwm = s.classList.contains('cw') ? s : s.querySelector(':scope > .cw'); const c = cwm && cwm.querySelector(':scope > .card'); const e = c && idx[c.getAttribute('data-card-id')]; if (e && !e.card.stunned) might += (e.comp && e.comp.might != null ? e.comp.might : e.card.might || 0); }

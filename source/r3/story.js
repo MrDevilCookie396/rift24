@@ -56,6 +56,7 @@ export function makeStory(c, { now, S, calm, THREE }) {
     if (it.zone === 'runes') { const p = runeDeckPose(seat); return p && { pose: p, delay: i * 120, dur: 460, arc: 1.2, flip: true }; }
     if (/^(deck|rdeck|trash|ban|bf:)/.test(k)) return null;
     const hand = mine ? screenPose(myHand()) : { x: 0, y: .7, z: -5.6, rx: .5, ry: 0, rz: 0, s: .82 };
+    const foe = hiddenFoe(it); if (foe != null) return { pose: hand, delay: i * 80, dur: 720, arc: 1.9, spin: .06, flip: !mine, onLand: e => veil(e, foe) };
     return { pose: hand, delay: i * 80, dur: 460, arc: 1.3, spin: .12, flip: !mine };
   }
   function land(e, col) {
@@ -64,6 +65,14 @@ export function makeStory(c, { now, S, calm, THREE }) {
     c.parts.burst(now(), p.x, .12, p.z + s * .4, DUST, n(16), { speed: 1.9 * s, size: .1, life: 480 });
   }
   const nudge = (delay, amp) => { if (motion() && st().fx === 'voll') { c.shake.t0 = now() + (delay || 0); c.shake.amp = amp; } };
+
+  /* ---------- a card laid face-down ---------- */
+  const hiddenFoe = it => it.ghost ? null : it.glow === 'hidFoe' ? true : it.glow === 'hidMine' ? false : null;
+  function veil(e, foe) {   // it settles under a ring of ember (theirs) or violet (yours) that sinks into the card
+    const p = e.root.position, s = e.root.scale.x, col = foe ? [255, 120, 60] : [150, 120, 255], t = now(); if (!q()) return;
+    c.parts.ring(t, p.x, .08, p.z, col, s * 2.3, s * 2.7, { life: 900, grow: -.45, op: .75 });
+    c.parts.burst(t, p.x, .15, p.z, col, n(28), { rise: true, w: s, d: s * 1.3, size: .11, life: 900 });
+  }
 
   /* ---------- flying text ---------- */
   const key = (k, p, sc, op) => ({ k, x: p.x, y: p.y, z: p.z, sc: sc == null ? 1 : sc, op: op == null ? 1 : op });
@@ -83,7 +92,7 @@ export function makeStory(c, { now, S, calm, THREE }) {
         c.parts.particle(t + k * dur, 130, x, y, z, 0, 0, 0, 0, [255, 250, 230], .42 * size); c.parts.particle(t + k * dur, 380, x, y, z, (Math.random() - .5) * .5, (Math.random() - .5) * .4, (Math.random() - .5) * .5, .4, col, .34 * size); }
       return dur;
     },
-    impact(x, y, col, o = {}) { const t = now() + (o.delay || 0), p = at(x, y, .4), big = o.big ? 1.5 : 1; c.parts.ring(t, p.x, .09, p.z, col, 1.15 * big, 1.15 * big, { life: 380, grow: 1, op: .6 }); c.parts.burst(t, p.x, p.y, p.z, col, n(26 * big), { speed: 3 * big, size: .17 }); c.parts.particle(t, 240, p.x, p.y, p.z, 0, 0, 0, 0, col, 2.2 * big * q()); if (o.big) nudge(o.delay, .09); },
+    impact(x, y, col, o = {}) { const t = now() + (o.delay || 0), p = at(x, y, .4), big = o.big ? 1.5 : 1; c.parts.ring(t, p.x, .09, p.z, col, 1.15 * big, 1.15 * big, { life: 380, grow: 1, op: .6 }); c.parts.burst(t, p.x, p.y, p.z, col, n(26 * big), { speed: 3 * big, size: .17 }); c.parts.particle(t, 220, p.x, p.y, p.z, 0, 0, 0, 0, col, 1.5 * big * q()); if (o.big) nudge(o.delay, .09); },
     wave(rect, col, o = {}) { const t = now() + (o.delay || 0), p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .06), k = wpp(p); c.parts.ring(t, p.x, .1, p.z, col, rect.width * k, rect.height * k * 1.25, { life: 800, grow: .55, op: .5 }); },
     shatter(rect, col, o = {}) { const t = now() + (o.delay || 0), p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .2), k = wpp(p); c.parts.shatter(t, p.x, p.y, p.z, col, rect.width * k, rect.height * k, n(30)); },
     trail(from, to, col, o = {}) { const t = now() + (o.delay || 0), a = at(from.x, from.y, .25).clone(), b = at(to.x, to.y, .25).clone(), dur = o.dur || 420, N = n(24); for (let i = 0; i < N; i++) { const k = i / N; c.parts.particle(t + k * dur, 420, a.x + (b.x - a.x) * k, a.y + .15, a.z + (b.z - a.z) * k, (Math.random() - .5) * .3, .25, (Math.random() - .5) * .3, 0, col, .2); } },
@@ -114,12 +123,13 @@ export function makeStory(c, { now, S, calm, THREE }) {
         const to = screenPose(r), dur = o.dur || 440;
         const leaving = c.cards.leaving.some(e => e.key === id);
         if (leaving) c.cards.exit(id, { kind: 'fly', delay: o.delay, dur, to, done: o.done, arc: 1.4 });
-        else { const f = rectPose(from) || to; c.cards.temp(id, o.defId, f, { kind: 'fly', delay: o.delay, dur, to, done: o.done, arc: 1.2 }); }
+        else {   // out of the deck: face-down all the way, it turns over only in the owner's hand
+          const f = rectPose(from) || to, secret = !!(o.reveal || o.backFrom); c.cards.temp(id, o.defId, f, { kind: 'fly', delay: o.delay, dur: secret ? dur + 240 : dur, to, done: o.done, arc: 1.2, face: secret ? 'arrive' : null }); }
         return true;
       }
       if (!c.cards.has(id)) return false;
-      const fly = Math.max(260, o.dur || 420);
-      c.cards.move(id, rectPose(from), o.delay || 0, fly, { arc: o.arc != null ? o.arc : 1.2, spin: .1, flip: !!o.reveal, onLand: e => land(e, o.defId ? defRGB(o.defId) : GOLD) });
+      const e0 = c.cards.get(id), hid = e0 && hiddenFoe(e0.it), fly = Math.max(hid != null ? 680 : 260, o.dur || 420);
+      c.cards.move(id, rectPose(from), o.delay || 0, fly, { arc: hid != null ? 1.9 : o.arc != null ? o.arc : 1.2, spin: .1, flip: !!o.reveal, onLand: e => hid != null ? veil(e, hid) : land(e, o.defId ? defRGB(o.defId) : GOLD) });
       return true;
     },
     // a card shown big in the middle of the table, then put where it belongs (opponent plays, chain items)
@@ -136,20 +146,23 @@ export function makeStory(c, { now, S, calm, THREE }) {
       c.cards.temp('cast:' + (o.id != null ? o.id : o.defId), o.defId, from, { kind: 'cast', delay: o.delay, dur: total, to, via, color: col });
       c.parts.burst(t + total * .5, via.x, via.y, via.z, col, n(46), { speed: 2.4, size: .12 }); c.parts.ring(t + total * .5, 0, .1, 0, col, 4, 3, { life: 640, grow: 1.2 });
     },
-    die(id, delay, defId) { const e = c.cards.get(id); if (!e) return; const col = defRGB(defId || e.it.defId), to = trashPose(seatOf(e.it)); if (e.out) c.cards.exit(id, { kind: 'die', delay, dur: 760, to, color: col }); nudge((delay || 0) + 260, .07); },
+    die(id, delay, defId) { const e = c.cards.get(id); if (!e) return; const col = defRGB(defId || e.it.defId), to = trashPose(seatOf(e.it)); if (e.out) c.cards.exit(id, { kind: 'die', delay, dur: 900, to, color: col });
+      c.cards.hideFor('trash' + seatOf(e.it), (delay || 0) + 900);   // not in the trash before it has fallen
+      nudge((delay || 0) + 420, .07); },
     banish(id, defId, rect, delay) {
       if (c.cards.leaving.some(e => e.key === id)) c.cards.exit(id, { kind: 'banish', delay, dur: 900 });
       else { const f = rectPose(rect); if (f) c.cards.temp('ban:' + id, defId, f, { kind: 'banish', delay, dur: 900 }); }
       const p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .2); c.parts.ring(now() + (delay || 0), p.x, .09, p.z, [184, 107, 255], 2.4, 2.4, { life: 900, grow: -.4 });
     },
     toPile(id, zone, seat, delay, dur) { const to = zone === 'runeDeck' ? runeDeckPose(seat) : zone === 'deck' ? deckPose(seat) : trashPose(seat); if (to) c.cards.exit(id, { kind: zone === 'trash' ? 'trash' : 'deck', delay, dur, to }); },
-    fly(o) { const f = rectPose(o.from), to = rectPose(o.to); if (!f || !to) return; c.cards.temp('fly:' + (o.defId || 'back') + ':' + Math.round(to.x * 10) + ':' + Math.round(o.delay || 0), o.defId, f, { kind: 'fly', delay: o.delay, dur: o.dur || 620, to, arc: 1.2 }); },
+    fly(o) { const f = rectPose(o.from), to = rectPose(o.to); if (!f || !to) return; const face = !o.defId ? null : o.under ? 'down' : o.flip ? 'up' : null; c.cards.temp('fly:' + (o.defId || 'back') + ':' + Math.round(to.x * 10) + ':' + Math.round(o.delay || 0), o.defId, f, { kind: 'fly', delay: o.delay, dur: o.dur || 620, to, arc: 1.2, face }); },
+    hold(ids, ms) { if (motion()) for (const id of ids) c.cards.hold(id, ms); },
     // a card goes back into the opponent's hand
     away(id, delay, dur) { c.cards.exit(id, { kind: 'deck', delay, dur, to: { x: 0, y: .7, z: -5.6, rx: .5, ry: 0, rz: 0, s: .82 } }); },
     lunge(id, dir, delay, dur) { c.cards.lunge(id, 0, dir * .8, delay, dur || 640); },
     hit(id, delay) { if (motion()) c.cards.hit(id, delay || 0); },
     ring(rect, col, delay) { if (!rect || !q()) return; const p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .1), k = wpp(p); c.parts.ring(now() + (delay || 0), p.x, .08, p.z, col || GOLD, rect.width * k * 1.05, rect.height * k, { life: 620, grow: .5, op: .55 }); },
-    clash(rect, delay) { if (!rect) return; const t = now() + (delay || 0), p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .7); c.parts.particle(t, 260, p.x, p.y, p.z, 0, 0, 0, 0, [255, 240, 200], 4.5 * q()); c.parts.burst(t, p.x, p.y, p.z, [255, 200, 120], n(60), { speed: 4.4, size: .17 }); c.parts.ring(t, p.x, .09, p.z, [255, 214, 150], 2.8, 2, { life: 520, grow: 1.3, op: .7 }); nudge(delay, .16); },
+    clash(rect, delay) { if (!rect) return; const t = now() + (delay || 0), p = at(rect.left + rect.width / 2, rect.top + rect.height / 2, .7); c.parts.particle(t, 220, p.x, p.y, p.z, 0, 0, 0, 0, [255, 225, 170], 2.4 * q()); c.parts.burst(t, p.x, p.y, p.z, [255, 200, 120], n(44), { speed: 4.4, size: .17 }); c.parts.ring(t, p.x, .09, p.z, [255, 214, 150], 2.8, 2, { life: 520, grow: 1.3, op: .7 }); nudge(delay, .16); },
     // conquer / hold: a banner of light on the battlefield in the controller's colour
     conquer(bfId, col, delay, big) {
       const z = c.layout && c.layout.zones.find(z => z.kind === 'bf' && z.id === bfId); if (!z) return; const t = now() + (delay || 0);

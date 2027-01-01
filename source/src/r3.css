@@ -71,3 +71,11 @@ html.r3on.is-mobile .rb-root .mainrow .ptext.waitpill { min-height: 40px; font-s
 @media (prefers-reduced-motion: reduce) { html.r3on .rb-root .mainrow .btn.primary::before { animation: none !important; } }
 html.r3on.is-mobile .rb-root .mainrow .btn.primary b { font-size: 11px; letter-spacing: 0; hyphens: manual; overflow-wrap: normal; }
 html.r3on.is-mobile .rb-root .mainrow .ptext.waitpill { width: var(--m-fab); clip-path: none; border-radius: 12px; letter-spacing: 0; overflow-wrap: normal; }
+
+/* drop preview: which half plays, which half hides */
+.r3-lab.r3-drop { font-size: clamp(12px, 2vh, 19px); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 3px 14px; opacity: .82; }
+.r3-lab.r3-drop small { font-size: .74em; font-weight: 600; text-transform: none; letter-spacing: 0; opacity: .9; }
+.r3-drop.hide { background: rgba(54, 28, 104, .9); border-color: rgba(180, 140, 255, .8); color: #eadcff; }
+.r3-drop.play { background: rgba(70, 52, 10, .88); border-color: rgba(246, 201, 79, .7); color: #fff1c4; }
+.r3-drop.on { opacity: 1; box-shadow: 0 0 0 2px currentColor, 0 4px 14px rgba(0,0,0,.5); }
+html.r3on .aim-land { display: none; }   /* the 3D zone frame is the landing mark */
