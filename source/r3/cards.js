@@ -71,12 +71,21 @@ function rimTex() {   // hairline rim for the hover state: thin and soft, no hal
 function shadowTex() {
   const c = canvas(128, 160), g = c.getContext('2d'); g.shadowColor = 'rgba(0,0,0,1)'; g.shadowBlur = 22; g.shadowOffsetX = 200; g.fillStyle = '#000'; rrect(g, -200 + 22, 22, 84, 116, 14); g.fill(); return canvasTex(c);
 }
+export const backImage = () => backImage.url || (backImage.url = back().toDataURL());
 export const GLOW = { playable: [0.25, 1.25, .5], movable: [.3, .75, 1.5], cand: [.25, 1.3, 1.7], picked: [2.2, 1.7, .5], selected: [2.2, 1.7, .5], targeted: [2, .35, .25], act: [.9, .55, 1.6], hover: [.34, .29, .17], hidMine: [.5, .65, 1.8], hidFoe: [1.8, .4, .3] };
 
-export function makeCards(renderer, { getImageUrl, onTexture, onImageFail, fx: FX, now, origin, motion }) {
+export function makeCards(renderer, { getImageUrl, onTexture, fx: FX, now, origin, motion }) {
   const scene = new THREE.Scene(), fx = new THREE.Group(); // fx (glows, shadows) lives in the world scene so it blooms
   const texCache = new Map(), badgeCache = new Map(), entries = new Map(), faces = [];
-  const stats = { imgOk: 0, imgFail: 0 };
+  const stats = { imgOk: 0, imgFail: 0, domArt: 0 };
+  // hosts whose pictures load, but not CORS-clean (plain browser): their art is shown as DOM faces (cardfaces.js)
+  const noCors = new Set(), inApp = () => !!(window.RB.CardImg && window.RB.CardImg.inApp);
+  const hostOf = u => { try { return new URL(u, location.href).host; } catch (e) { return ''; } };
+  function domFace(t, url) {
+    const im = new Image(); im.referrerPolicy = 'no-referrer';
+    im.onload = () => { t.dom = { src: im.src, w: im.naturalWidth, h: im.naturalHeight }; noCors.add(hostOf(url)); stats.domArt++; onTexture && onTexture(); };
+    im.onerror = () => { stats.imgFail++; }; im.src = url;
+  }
   const geo = {};
   for (const [k, w, h] of [['p', 1, 1.4], ['l', 1.4, 1]]) {
     const body = new THREE.ExtrudeGeometry(shapeRR(w - .016, h - .016, .06), { depth: .026, bevelEnabled: true, bevelSize: .008, bevelThickness: .01, bevelSegments: 2, curveSegments: 5 }); body.rotateX(-Math.PI / 2);
@@ -91,8 +100,9 @@ export function makeCards(renderer, { getImageUrl, onTexture, onImageFail, fx: F
     let t = texCache.get(defId); if (t) return t;
     const f = faceCanvas(defId); t = { tex: canvasTex(f.c), land: f.land, img: false }; texCache.set(defId, t);
     const url = getImageUrl(defId);
-    if (url) { const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
-      const fail = () => { stats.imgFail++; onImageFail && onImageFail(stats); };
+    if (url && !inApp() && noCors.has(hostOf(url))) domFace(t, url);
+    else if (url) { const im = new Image(); im.crossOrigin = 'anonymous'; im.referrerPolicy = 'no-referrer';
+      const fail = () => { if (inApp()) stats.imgFail++; else domFace(t, url); };
       im.onload = () => { try {   // keep the card's orientation: a picture with the other orientation is turned by 90 degrees
           const c = canvas(t.land ? 744 : 512, t.land ? 533 : 715), g = c.getContext('2d');
           if ((im.width > im.height) !== t.land) { g.translate(c.width / 2, c.height / 2); g.rotate(t.land ? -Math.PI / 2 : Math.PI / 2); g.drawImage(im, -c.height / 2, -c.width / 2, c.height, c.width); } else g.drawImage(im, 0, 0, c.width, c.height);
@@ -123,13 +133,13 @@ export function makeCards(renderer, { getImageUrl, onTexture, onImageFail, fx: F
   }
   function destroy(e) { scene.remove(e.root); fx.remove(e.glow, e.shadow); e.faceM.dispose(); e.glow.material.dispose(); e.shadow.material.dispose(); }
   function style(e) {
-    const it = e.it; let tex = backT, land = false;
-    if (!it.back && it.defId) { const t = faceTex(it.defId); tex = t.tex; land = t.land; }
+    const it = e.it; let tex = backT, land = false; e.tx = null;
+    if (!it.back && it.defId) { const t = e.tx = faceTex(it.defId); tex = t.tex; land = t.land; }
     if (e.faceM.map !== tex) { e.faceM.map = tex; e.faceM.needsUpdate = true; }
     e.land = land; const G = geo[land ? 'l' : 'p']; e.body.geometry = G.body; e.face.geometry = G.face; e.under.geometry = G.face;
     e.faceM.color.setScalar(it.dim ? .74 : 1); if (it.dim) e.faceM.color.b = .84;
     const bs = it.badges || []; const turned = Math.abs(it.rot || 0) > 1; const sig = bs.map(b => b.join(',')).join(';') + land + turned;
-    if (sig !== e.sig) { if (e.sig && motion()) e.punch = now(); e.sig = sig; e.badges.clear(); for (const [pos, text, bg, ring] of bs) { const s = new THREE.Sprite(badge(text, bg, ring)); const hw = (turned ? G.h : G.w) / 2 - .17, hh = (turned ? G.w : G.h) / 2 - .18; const p = { tl: [-hw, -hh], tr: [hw, -hh], bl: [-hw, hh], br: [hw, hh], c: [0, 0] }[pos]; s.position.set(p[0], .12, p[1]); s.scale.setScalar(pos === 'c' ? .55 : .43); s.renderOrder = 10; e.badges.add(s); } }
+    if (sig !== e.sig) { if (e.sig && motion()) e.punch = now(); e.sig = sig; e.badges.clear(); for (const [pos, text, bg, ring] of bs) { const s = new THREE.Sprite(badge(text, bg, ring)); const hw = (turned ? G.h : G.w) / 2 - .17, hh = (turned ? G.w : G.h) / 2 - .18; const p = { tl: [-hw, -hh], tr: [hw, -hh], bl: [-hw, hh], br: [hw, hh], c: [0, 0] }[pos]; s.position.set(p[0], .12, p[1]); s.scale.setScalar(pos === 'c' ? .55 : .43); s.renderOrder = 10; s.layers.set(1); e.badges.add(s); } }
     const g = it.glow && GLOW[it.glow]; e.glow.visible = !!g; if (g) { e.glow.material.map = gTex; e.glow.material.color.setRGB(g[0], g[1], g[2]); }
   }
   const poseOf = e => ({ x: e.root.position.x, y: e.root.position.y, z: e.root.position.z, rx: e.root.rotation.x, ry: e.root.rotation.y, rz: e.root.rotation.z, s: e.root.scale.x });
@@ -225,6 +235,7 @@ export function makeCards(renderer, { getImageUrl, onTexture, onImageFail, fx: F
   const temps = new Map();   // cards that only exist for one flight (spell shown, card back drawn ...)
   return {
     scene, fx, entries, stats, faces, leaving, temps, poseOf,
+    get domArt() { return noCors.size > 0; },
     apply(items) {
       const seen = new Set();
       for (const it of items) {

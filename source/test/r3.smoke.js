@@ -1,4 +1,4 @@
-// R3 (new 3D engine) smoke test. node build.js && node test/r3.smoke.js   (env: R3_STEPS, R3_SHOTS=0, R3_PART=anim|main|mobile|2v2)
+// R3 (new 3D engine) smoke test. node build.js && node test/r3.smoke.js   (env: R3_STEPS, R3_SHOTS=0, R3_PART=anim|creatures|main|mobile|2v2)
 // Headless WebGL = SwiftShader (slow): plays on the Low tier with a capped frame rate, switches to High only for screenshots.
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const path = require('path'), fs = require('fs');
@@ -190,8 +190,93 @@ async function anim() {
   ok(!errors.length, 'anim: no console errors ' + errors.slice(0, 4).join(' / '));
   await browser.close();
 }
+// Creatures: spawn per biome, stand on the ground, keep clear of card slots, petting / feeding / ball, presence sync.
+async function creatures() {
+  const KINDS = { highland: ['glimfox', 'wisp'], cliffs: ['puffkin', 'crab'], valley: ['mosshop', 'frog'] };
+  const { page, browser, errors } = await open(1440, 900);
+  await page.route(/^https?:/, r => r.abort());
+  await L.startAIGame(page); for (let i = 0; i < 24; i++) await L.botStep(page); await sleep(1000);
+  await r3(page, () => localStorage.setItem('rb.r3hint', '1'));
+  const C = (fn, arg) => r3(page, fn, arg);
+  const setup = (biome, tier) => C(([biome, tier]) => { const R = RB.R3; R.debug.setFpsCap(.001); R.debug.setTier(tier); R.debug.setBiome(biome); R.debug.renderOnce(2); R.debug.renderOnce(2); R.debug.creatures.debug.step(1); }, [biome, tier]);
+  const portrait = async (i, name) => { const url = await C(i => RB.R3.debug.creatures.debug.portrait(i), i); fs.writeFileSync(path.join(OUT, 'r3-creature-' + name + '.png'), Buffer.from(url.split(',')[1], 'base64')); };
+  // centres on the board must stay out of every card: in world space and projected onto the screen
+  const walk = seconds => C(seconds => { const R = RB.R3, D = R.debug.creatures.debug; R.debug.renderOnce(.016); const ctx = R.debug.ctx, S = RB.UI._S;
+    const rects = [...S.el.table.querySelectorAll('.bd3d .card[data-card-id]')].map(e => e.getBoundingClientRect()).filter(r => r.width > 5);
+    let bad = [], air = 0, samples = 0, moved = 0; const start = D.list();
+    for (let t = 0; t < seconds; t += .5) { D.step(.5); if (t % 12 < .5) for (let i = 0; i < start.length; i++) D.idle(0);
+      for (const c of D.list()) { samples++; if (Math.abs(c.y - c.ground) > .3) air++; if (c.st === 'hop') continue;
+        if (D.cardRects().some(q => Math.abs(c.x - q[0]) < q[2] + .1 && Math.abs(c.z - q[1]) < q[3] + .1)) bad.push(c.kind + ' world ' + c.x.toFixed(1) + ',' + c.z.toFixed(1));
+        else if (c.onArena) { const v = ctx.v3.set(c.x, c.y, c.z).project(ctx.camera), x = (v.x + 1) / 2 * ctx.w, y = (1 - v.y) / 2 * ctx.h; if (rects.some(r => x > r.left + 3 && x < r.right - 3 && y > r.top + 3 && y < r.bottom - 3)) bad.push(c.kind + ' screen ' + Math.round(x) + ',' + Math.round(y)); } } }
+    for (const c of D.list()) { const s = start[c.i]; moved = Math.max(moved, Math.hypot(c.x - s.x, c.z - s.z)); }
+    return { bad: bad.slice(0, 4), air, samples, moved }; }, seconds);
+  for (const biome of ['highland', 'cliffs', 'valley']) {
+    await setup(biome, 2);
+    const list = await C(() => RB.R3.debug.creatures.debug.list());
+    ok(list.length === 4 && KINDS[biome].every(k => list.some(c => c.kind === k)), biome + ': ' + list.map(c => c.kind).join(', '));
+    const w = await walk(45); ok(!w.bad.length, biome + ': never on a card slot (' + w.samples + ' samples) ' + w.bad.join(' / '));
+    ok(w.air === 0 && w.moved > 1, biome + ': feet on the terrain, they wander (moved ' + w.moved.toFixed(1) + ')');
+    const seen = await C(() => { const D = RB.R3.debug.creatures.debug; return D.list().filter(c => { const p = D.screenOf(c.i); return p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight; }).length; });
+    ok(seen >= 3, biome + ': on screen ' + seen + '/4');
+    if (process.env.R3_SHOTS !== '0') {
+      await C(() => { RB.R3.debug.renderOnce(.03); }); await page.screenshot({ path: path.join(OUT, 'r3-creature-board-' + biome + '.png'), timeout: 120000 });
+      for (const k of KINDS[biome]) { const i = list.findIndex(c => c.kind === k); await C(i => { const D = RB.R3.debug.creatures.debug; D.set(i, 'idle', 30); D.step(.6); }, i); await portrait(i, k); }
+    }
+  }
+  // petting: a real click on the creature
+  await setup('valley', 0);
+  ok(await C(() => RB.R3.debug.creatures.debug.list().length === 2), 'low tier: two creatures');
+  await setup('valley', 2);
+  const pos = await C(() => { const D = RB.R3.debug.creatures.debug; for (let i = 0; i < 4; i++) { const p = D.screenOf(i); if (document.elementFromPoint(p.x, p.y) === RB.R3.debug.ctx.cv && !RB.R3.debug.pickAt(p.x, p.y)) return { i, x: p.x, y: p.y }; } return null; });
+  if (ok(pos, 'a creature is clickable')) {
+    await page.mouse.click(pos.x, pos.y); await C(() => RB.R3.debug.creatures.debug.step(.3));
+    const r = await C(i => { const D = RB.R3.debug.creatures.debug; return { pets: D.stats.pets, st: D.list()[i].st }; }, pos.i);
+    ok(r.pets >= 1 && (r.st === 'happy' || r.st === 'pet'), 'click pets it (' + r.st + ')');
+    if (process.env.R3_SHOTS !== '0') await portrait(pos.i, 'petted');
+  }
+  // feeding through the tray
+  await page.click('[data-r3-tray]', { timeout: 60000 }); await page.click('[data-r3-snack="cookie"]', { timeout: 60000 });
+  ok(await C(() => RB.R3.debug.creatures.debug.snacks().length === 1), 'tray drops a snack');
+  const fed = await C(() => { const D = RB.R3.debug.creatures.debug; let ate = false; for (let t = 0; t < 25 && D.snacks().length; t += .5) { D.step(.5); if (D.list().some(c => c.st === 'eat')) ate = true; } return { ate, left: D.snacks().length, fed: D.stats.fed }; });
+  ok(fed.ate && fed.fed >= 3 && !fed.left, 'a creature runs to the food and eats it (' + fed.fed + ' bites)');
+  // food thrown onto a free spot of the board: fetched along a path around the cards
+  await C(() => { const D = RB.R3.debug.creatures.debug; RB.R3.debug.creatures.feed(0, 0, 'berry'); }); const w2 = await walk(14);
+  ok(!w2.bad.length, 'snack on the board: walks around the cards ' + w2.bad.join(' / '));
+  await page.click('[data-r3-snack="ball"]', { timeout: 60000 }).catch(async () => { await page.click('[data-r3-tray]'); await page.click('[data-r3-snack="ball"]'); });
+  ok(await C(() => { const D = RB.R3.debug.creatures.debug; D.step(2); return !!D.ball(); }), 'ball toy');
+  // presence sync: exactly the calls RB.Presence makes on RB.Critters
+  const host = await C(() => { const Cr = RB.Critters; Cr.setRole('host'); Cr.seed(7); const s = Cr.snapshot(); return { s, n: JSON.stringify(s).length }; });
+  ok(host.s && host.s.v === 2 && host.s.c.length === 4 && host.s.r === 7 && host.n < 1500, 'host snapshot (' + host.n + ' bytes)');
+  const applied = await C(() => { const Cr = RB.Critters, D = RB.R3.debug.creatures.debug, a = D.stats.pets; const p1 = Cr.applyIntent({ t: 'pet', id: D.list()[0].id, x: .2, y: .8 }, true), p2 = Cr.applyIntent({ t: 'snack', x: .1, y: .3, k: 'star' }, true); D.step(.2); return { p1, p2, pets: D.stats.pets - a, sn: D.snacks().some(s => s.k === 'star') }; });
+  ok(applied.p1 && applied.p2 && applied.pets === 1 && applied.sn, 'host applies guest intents (pet, snack)');
+  const guest = await C(snap => { const Cr = RB.Critters, D = RB.R3.debug.creatures.debug, got = []; Cr.setRole('guest'); Cr.onIntent(i => got.push(i));
+    snap.c[0][1] = 120; snap.c[0][2] = 180; snap.c[0][6] = 4; snap.s = [[99, 2, 900, 200, 3]];
+    Cr.applySnapshot(snap); for (let i = 0; i < 30; i++) D.step(1 / 30);
+    const c = D.list()[0], B = D.BND, wx = B.x0 + (1 - .12) * (B.x1 - B.x0), wz = B.z0 + (1 - .18) * (B.z1 - B.z0);
+    RB.R3.debug.creatures.pet(RB.R3.debug.creatures.debug.entry(0)); RB.R3.debug.creatures.feed(-10, 3, 'cookie');
+    return { d: Math.hypot(c.x - wx, c.z - wz), st: D.list()[0].st, snack: D.snacks().some(s => s.k === 'star'), got: got.map(i => i.t), xy: got.every(i => i.x >= 0 && i.x <= 1) }; }, host.s);
+  ok(guest.d < 2 && (guest.st === 'cheer' || guest.st === 'pet') && guest.snack, 'guest follows the snapshot, mirrored (off by ' + guest.d.toFixed(1) + ', ' + guest.st + ')');
+  ok(guest.got.includes('pet') && guest.got.includes('snack') && guest.xy, 'guest emits intents: ' + guest.got.join(','));
+  await C(() => RB.Critters.setRole('solo'));
+  // reactions: a point for me -> cheer; a long quiet spell -> sleep
+  const rx = await C(() => { const D = RB.R3.debug.creatures.debug, R = RB.R3, v = RB.UI._S.view; D.step(8); R.debug.renderOnce(.016); const a = D.stats.cheers; v.players[v.me].points++; R.debug.renderOnce(.016); D.step(.2); const cheer = D.list().filter(c => c.st === 'cheer').length; v.players[v.me].points--; D.step(8); D.idle(120); D.step(12); return { n: D.stats.cheers - a, cheer, asleep: D.list().filter(c => c.st === 'sleep').length }; });
+  ok(rx.n >= 1 && rx.cheer >= 2, 'cheer when I score (' + rx.cheer + ')');
+  ok(rx.asleep >= 2, 'asleep after a long idle (' + rx.asleep + ')');
+  if (process.env.R3_SHOTS !== '0') await portrait(1, 'asleep');
+  await C(() => { localStorage.setItem('rb.critters', '0'); RB.Critters.setOn(false); RB.R3.debug.renderOnce(.016); });
+  ok(await C(() => RB.R3.debug.creatures.count === 0 && !document.querySelector('.r3-tray')), 'setting "Critters: off" removes them');
+  ok(!errors.length, 'creatures: no console errors ' + errors.slice(0, 4).join(' / '));
+  await browser.close();
+  const m = await open(915, 412, true); await m.page.route(/^https?:/, r => r.abort());
+  await L.startAIGame(m.page); for (let i = 0; i < 16; i++) await L.botStep(m.page); await sleep(800);
+  await m.page.evaluate(() => { localStorage.setItem('rb.r3hint', '1'); const R = RB.R3; R.debug.setFpsCap(.001); R.debug.setTier(1); R.debug.setBiome('valley'); R.debug.renderOnce(2); R.debug.renderOnce(2); R.debug.creatures.debug.step(2); R.debug.renderOnce(.03); });
+  ok(await m.page.evaluate(() => RB.R3.debug.creatures.count === 2), 'mobile: two creatures');
+  if (process.env.R3_SHOTS !== '0') await m.page.screenshot({ path: path.join(OUT, 'r3-creature-915.png'), timeout: 120000 });
+  ok(!m.errors.length, 'creatures mobile: no console errors ' + m.errors.slice(0, 3).join(' / '));
+  await m.browser.close();
+}
 (async () => {
-  const parts = { anim, main, mobile, '2v2': team }, only = process.env.R3_PART;
+  const parts = { anim, creatures, main, mobile, '2v2': team }, only = process.env.R3_PART;
   for (const k of Object.keys(parts)) if (!only || only === k) { try { await parts[k](); } catch (e) { ok(false, k + ': ' + e.message); } }
   console.log(bad ? bad + ' FAILED' : 'R3 smoke: all passed'); process.exit(bad ? 1 : 0);
 })();

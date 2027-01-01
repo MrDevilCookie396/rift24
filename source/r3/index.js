@@ -10,6 +10,9 @@ import { makePost } from './post.js';
 import { collect } from './layout.js';
 import { makeFx } from './fx.js';
 import { makeStory } from './story.js';
+import { makeCreatures } from './creatures.js';
+import { bridgeCritters } from './creatures.bridge.js';
+import { makeCardFaces, BADGE_LAYER } from './cardfaces.js';
 
 const RB = window.RB = window.RB || {};
 let clockOv = null; const now = () => clockOv != null ? clockOv : performance.now();
@@ -39,22 +42,33 @@ function init() {
   const hemi = new THREE.HemisphereLight(0xffffff, 0x333333, 1); world.add(sun, hemi);
   const arena = makeArena(); world.add(arena.group);
   const parts = makeFx(world);
-  const cards = makeCards(renderer, { getImageUrl, onTexture: () => { dirty = true; }, onImageFail: imageHint, fx: parts, now, origin: it => story.origin(it), motion: () => story.motion() }); world.add(cards.fx);
+  const cards = makeCards(renderer, { getImageUrl, onTexture: () => { dirty = true; }, fx: parts, now, origin: it => story.origin(it), motion: () => story.motion() }); world.add(cards.fx);
   const glowZones = new THREE.Group(); world.add(glowZones);
   ctx = { parts, shake: { t0: 0, amp: 0 }, safeBottom: 1e9, cv, renderer, hud, camBtn, world, camera, sun, hemi, arena, cards, glowZones, zonePool: [], zoneTex: zoneTexture(), noise: noiseTexture(), env: null, envKey: '', post: null, tier: -1, w: 0, h: 0, safe: '', labels: new Map(), layout: null,
     cam: { pitch: 63, fov: 32, dist: 24, ox: 0, oy: 0, tz: 0 }, camT: null, hover: null, hoverT: 0, pointer: null, pickT: 0, t: 0, last: 0, frames: 0, ms: 0, fps: 0, ray: new THREE.Raycaster(), ndc: new THREE.Vector2(), v3: new THREE.Vector3(), patched: new Set() };
   story = makeStory(ctx, { now, S, calm, THREE });
+  ctx.creatures = makeCreatures(ctx, { now, host: true }); world.add(ctx.creatures.group);
   wireInput(cv);
 }
 function getImageUrl(defId) { const s = S(); if (s && !s.useImages) return null; let u = RB.Images && RB.Images.get(defId); if (!u) { try { u = RB.Engine.cardInfo(defId).imageUrl; } catch (e) { u = null; } } return u ? (RB.CardImg ? RB.CardImg.url(u) : u) : null; }
-// In a plain browser the card hosts send no CORS headers, so 3D shows the generated faces: say so once.
+// Plain browser: card art is laid over the 3D cards as DOM images (cardfaces.js). Only if that layer cannot be built, say so.
 let hint = null;
-function imageHint(stats) {
-  if (hint || stats.imgOk || (RB.CardImg && RB.CardImg.inApp) || navigator.onLine === false || ls.get('rb.r3hint') || !ctx || !ctx.on) return;
-  hint = document.createElement('div'); hint.className = 'r3-hint'; hint.textContent = 'Card art in 3D needs the desktop or Android app';
+function imageHint() {
+  if (hint || ls.get('rb.r3hint') || !ctx || !ctx.on) return;
+  hint = document.createElement('div'); hint.className = 'r3-hint'; hint.textContent = 'Card art on the 3D board is not available in this browser';
   const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', 'Dismiss');
   x.onclick = e => { e.stopPropagation(); ls.set('rb.r3hint', '1'); hint.remove(); };
   hint.appendChild(x); document.body.appendChild(hint);
+}
+function dropFaces() { if (ctx && ctx.dom) { ctx.dom.dispose(); ctx.dom = null; } }
+function domLayer() {
+  const c = ctx; if (c.dom || c.domFailed || !c.cards.domArt) return c.dom;
+  const fail = () => { c.domFailed = true; dropFaces(); imageHint(); };
+  try {
+    if (!(window.CSS && CSS.supports('transform-style', 'preserve-3d'))) throw new Error('no css 3d');
+    c.dom = makeCardFaces({ preserve: !!hash('r3test'), onLost: fail }); c.cv.after(...c.dom.els); c.dom.setSize(c.w, c.h, c.renderer.getPixelRatio());
+  } catch (e) { console.warn('[r3] card art layer: ' + e.message); fail(); }
+  return c.dom;
 }
 function zoneTexture() { const c = canvas(256, 256), g = c.getContext('2d'); g.shadowColor = '#fff'; g.shadowBlur = 20; g.strokeStyle = '#fff'; g.lineWidth = 8; rrect(g, 24, 24, 208, 208, 18); g.stroke(); g.stroke(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(); return canvasTex(c); }
 
@@ -137,6 +151,7 @@ function refresh() {
   ensureEnv(s.view);
   c.arena.build(lay);
   story.beginApply(lay);
+  c.creatures.sync(lay, s.view, c.env.group, c.biome, c.accent, c.tier);
   c.cards.apply(lay.items);
   for (const el of c.patched) if (!el.isConnected) { delete el.getBoundingClientRect; c.patched.delete(el); }
   for (const it of lay.items) {
@@ -174,14 +189,18 @@ function pickAt(x, y) {
 }
 function wireInput(cv) {
   const fwd = (Type, e, el, extra) => el.dispatchEvent(new Type(e.type, Object.assign({ bubbles: true, cancelable: true, composed: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: e.button, buttons: e.buttons, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, metaKey: e.metaKey }, extra)));
-  cv.addEventListener('click', e => { e.stopPropagation(); const h = pickAt(e.clientX, e.clientY); fwd(MouseEvent, e, h ? h.el : (S().el.table || document.body)); });
+  cv.addEventListener('click', e => { e.stopPropagation(); const h = pickAt(e.clientX, e.clientY); ctx.creatures.activity();
+    if (!h || !h.card && !(h.zone && h.zone.state)) { const cr = ctx.creatures.hit(e.clientX, e.clientY); if (cr) { ctx.creatures.pet(cr); return; } }   // cards and legal targets come first
+    fwd(MouseEvent, e, h ? h.el : (S().el.table || document.body)); });
+  // a double click on open ground calls the creatures over
+  cv.addEventListener('dblclick', e => { const h = pickAt(e.clientX, e.clientY); if (h && (h.card || h.zone && h.zone.state) || ctx.creatures.hit(e.clientX, e.clientY)) return; const p = ctx.creatures.groundAt(e.clientX, e.clientY, { x: 0, z: 0 }); if (p) ctx.creatures.call(p.x, p.z); });
   cv.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); const h = pickAt(e.clientX, e.clientY); if (h && h.card) fwd(MouseEvent, e, h.el); });
   cv.addEventListener('pointerdown', e => { const h = pickAt(e.clientX, e.clientY); if (!h || !h.card) return; e.stopPropagation(); fwd(PointerEvent, e, h.el, { pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary }); if (e.pointerType === 'mouse') e.preventDefault(); });
   cv.addEventListener('pointermove', e => { ctx.pointer = e.pointerType === 'mouse' ? [e.clientX, e.clientY] : null; });
   cv.addEventListener('pointerleave', () => { ctx.pointer = null; setHover(null); });
 }
 function setHover(h) {
-  const c = ctx, key = h && h.card ? h.card.key : null; c.cv.style.cursor = h && (h.card || (h.zone && h.zone.state)) ? 'pointer' : '';
+  const c = ctx, key = h && h.card ? h.card.key : null; c.cv.style.cursor = h && (h.card || (h.zone && h.zone.state)) || c.pointer && c.creatures.hit(c.pointer[0], c.pointer[1]) ? 'pointer' : '';
   if (key === c.hover) return; c.hover = key; clearTimeout(c.hoverT);
   const X = RB.UI._X, s = S();
   if (!s.pinned && s.hoverEl && s.hoverEl.__r3rect) { s.hoverEl = null; X.hidePreview(); }
@@ -202,7 +221,7 @@ function frame(now) {
 function draw(dt) {
   const c = ctx, t = tierNow(); if (t !== c.tier) { setTier(t); dirty = true; }
   c.t += dt;
-  if (c.w !== innerWidth || c.h !== innerHeight) { c.w = innerWidth; c.h = innerHeight; const dpr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][c.tier]); c.renderer.setPixelRatio(dpr); c.renderer.setSize(c.w, c.h, false); c.post && c.post.setSize(c.w, c.h, dpr); c.safe = ''; dirty = true; }
+  if (c.w !== innerWidth || c.h !== innerHeight) { c.w = innerWidth; c.h = innerHeight; const dpr = Math.min(devicePixelRatio || 1, [1, 1.5, 2][c.tier]); c.renderer.setPixelRatio(dpr); c.renderer.setSize(c.w, c.h, false); c.post && c.post.setSize(c.w, c.h, dpr); c.dom && c.dom.setSize(c.w, c.h, dpr); c.safe = ''; dirty = true; }
   if (dirty) { dirty = false; refresh(); if (dt >= 1) c.cam = Object.assign(c.cam, c.camT); }
   applyCamera(dt);
   if (c.pointer && !S().drag && c.t - c.pickT > .06) { c.pickT = c.t; setHover(pickAt(c.pointer[0], c.pointer[1])); }
@@ -213,13 +232,16 @@ function draw(dt) {
   c.cards.update(dt, tms, c.hover, lean);
   c.parts.setPx(c.h * c.renderer.getPixelRatio() / (2 * Math.tan(c.camera.fov * Math.PI / 360)));
   story.update(tms);
+  c.creatures.update(dt);
   c.parts.update(tms, dt, c.camera);
   for (let i = 0; i < c.zonePool.length; i++) { const m = c.zonePool[i]; if (m.visible && m.userData.pulse) m.material.opacity = m.userData.op * (.75 + .25 * Math.sin(c.t * m.userData.pulse)); }
   placeLabels();
   c.renderer.info.reset();
   c.renderer.autoClear = true;
+  const dom = domLayer(); if (dom) c.camera.layers.set(0); else c.camera.layers.enable(BADGE_LAYER);
   if (c.post) c.post.render(); else c.renderer.render(c.world, c.camera);
-  c.renderer.autoClear = false; c.renderer.setRenderTarget(null); c.renderer.clearDepth(); c.renderer.render(c.cards.scene, c.camera); c.renderer.render(c.parts.scene, c.camera); c.renderer.autoClear = true;
+  c.renderer.autoClear = false; c.renderer.setRenderTarget(null); c.renderer.clearDepth(); c.renderer.render(c.cards.scene, c.camera); if (!dom) c.renderer.render(c.parts.scene, c.camera); c.renderer.autoClear = true;
+  if (dom) dom.render(c.cards, c.camera, c.parts.scene, c.hover);   // card art over the faces, then badges and effects over that
 }
 
 let observer = null, observed = null, inSync = false;
@@ -228,7 +250,7 @@ function sync() {
   const s = S(); if (!s || !s.inGame || !s.view || !s.el.table) return false;
   try {
     if (!ctx) init();
-    const c = ctx, host = s.el.table.parentNode; if (c.cv.parentNode !== host) { host.insertBefore(c.cv, host.firstChild); host.insertBefore(c.hud, c.cv.nextSibling); host.appendChild(c.camBtn); }
+    const c = ctx, host = s.el.table.parentNode; if (c.cv.parentNode !== host) { host.insertBefore(c.cv, host.firstChild); host.insertBefore(c.hud, c.cv.nextSibling); host.appendChild(c.camBtn); if (c.dom) c.cv.after(...c.dom.els); }
     if (!c.on) { c.on = true; document.documentElement.classList.add('r3on'); c.last = 0; c.w = 0; c.safe = ''; }
     // class changes made without a re-render (drag hover, peek, target picking) also refresh the 3D board
     if (observed !== s.el.table) { if (observer) observer.disconnect(); observed = s.el.table; observer = new MutationObserver(() => { dirty = true; }); observer.observe(observed, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); }
@@ -244,11 +266,12 @@ function stop() {
   if (observer) observer.disconnect(), observer = null, observed = null;
   document.documentElement.classList.remove('r3on');
   if (!ctx) return;
-  ctx.on = false; unpatchAll(); ctx.parts.clear(); ctx.cards.dispose(); ctx.layout = null; clearTimeout(ctx.hoverT); ctx.hover = null;
+  ctx.on = false; unpatchAll(); dropFaces(); ctx.parts.clear(); ctx.creatures.hide(); ctx.cards.dispose(); ctx.layout = null; clearTimeout(ctx.hoverT); ctx.hover = null;
   ctx.cv.remove(); ctx.hud.remove(); ctx.camBtn.remove();
   if (hint) { hint.remove(); hint = null; }
 }
 
+bridgeCritters(() => ctx && ctx.on ? ctx.creatures : null);
 const api = RB.R3 = {
   supported, sync, stop,
   // the story layer: ui.js / fxstory.js route every moving effect here while the 3D board is shown
@@ -260,7 +283,8 @@ const api = RB.R3 = {
   // DOM element of the 3D card / zone under a screen point (drag & drop, aim arrows)
   domAt(x, y) { const e = document.elementFromPoint(x, y); if (!ctx || !ctx.on || e !== ctx.cv) return e; const h = pickAt(x, y); return h ? h.el : e; },
   debug: {
-    get ctx() { return ctx; }, get error() { return lastErr; },
+    get ctx() { return ctx; }, get faces() { return ctx && ctx.dom; }, get error() { return lastErr; },
+    get creatures() { return ctx && ctx.creatures; },
     setFpsCap(n) { fpsCap = n; }, setTier(n) { forceTier = n; dirty = true; }, setBiome(b) { biomeForce = b; if (ctx) { ctx.envKey = ''; dirty = true; } },
     clock(ms) { clockOv = ms; return now(); },
     now,

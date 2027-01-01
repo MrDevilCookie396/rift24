@@ -18,4 +18,5 @@ Rebuild: `cd assets/audio/tools && sh fetch-samples.sh && node music.js && node 
 - **three.js** 0.188.0 – MIT, © 2010–2026 three.js authors (https://threejs.org). Bundled (tree-shaken) including the addons EffectComposer, RenderPass, ShaderPass, UnrealBloomPass and BufferGeometryUtils.
 - **esbuild** 0.28.2 – MIT (build tool only, not shipped).
 - All R3 textures, models and shaders (terrain, stone, water, sky, vegetation, card frames) are generated procedurally by the code in `r3/`; no third-party images, models or HDRIs are used.
+- R3 creatures and wildlife (`r3/creatures*.js`: Glimfox, Wisplet, Puffkin, Snipsy, Mosshop, Bloop, butterflies, birds, fish) are original designs of this project, modelled and animated in code; no third-party models or textures.
 - Card images are loaded at runtime from Riot's image server, as in Classic; none are shipped.
